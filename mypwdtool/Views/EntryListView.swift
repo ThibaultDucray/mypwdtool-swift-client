@@ -107,7 +107,8 @@ struct EntryListView: View {
         }
         .navigationTitle("Vault")
         .toolbar {
-            ToolbarItemGroup(placement: .automatic) {
+            // Actions "secondaires" (menus, tri, etc.)
+            ToolbarItemGroup(placement: .secondaryAction) {
                 Menu {
                     ForEach(SortOption.allCases) { option in
                         Button {
@@ -126,14 +127,16 @@ struct EntryListView: View {
                 }
 
                 Menu {
-                    Button {
-                        showCSVImporter = true
-                    } label: {
+                    Button { showCreateSheet = true } label: {
+                        Label("Nouveau", systemImage: "plus.square")
+                    }
+                    .keyboardShortcut("n", modifiers: [.command]) // bonus UX
+                    .help("Nouvelle entrée")
+                    Divider()
+                    Button { showCSVImporter = true } label: {
                         Label("Importer CSV", systemImage: "square.and.arrow.down")
                     }
-                    Button {
-                        showSettings = true
-                    } label: {
+                    Button { showSettings = true } label: {
                         Label("Paramètres", systemImage: "gearshape")
                     }
                     Divider()
@@ -145,14 +148,9 @@ struct EntryListView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-
-                Button {
-                    showCreateSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
             }
         }
+        
         .confirmationDialog("Supprimer cette entrée ?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) {
                 if let entry = entryToDelete {

@@ -19,9 +19,11 @@ struct MasterPasswordView: View {
             Spacer()
 
             // Icon
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 64))
-                .foregroundColor(.accentColor)
+            Image("Logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 128, height: 128)
+
 
             Text(isFirstSetup ? "Créer votre vault" : "Déverrouiller le vault")
                 .font(.title2.bold())

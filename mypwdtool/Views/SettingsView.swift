@@ -42,11 +42,12 @@ struct SettingsView: View {
                     Button("Ouvrir un vault existant…") { showVaultImporter = true }
                         .fileImporter(
                             isPresented: $showVaultImporter,
-                            allowedContentTypes: [.data],
+                            allowedContentTypes: [UTType(filenameExtension: "mpt") ?? .data],
                             allowsMultipleSelection: false
                         ) { result in
                             if case .success(let urls) = result, let url = urls.first {
-                                _ = url.startAccessingSecurityScopedResource()
+                                let accessed = url.startAccessingSecurityScopedResource()
+                                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
                                 performSwitch(to: url)
                             }
                         }
@@ -79,7 +80,7 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                     LabeledContent("Chiffrement", value: "AES-256-GCM")
                     LabeledContent("Dérivation de clé", value: "PBKDF2-SHA256 · 100k iter.")
-                    LabeledContent("Stockage", value: "SQLite · iCloud Drive")
+                    LabeledContent("Stockage", value: "SQLite · cloud ou local")
                 }
 
                 if let msg = successMessage {
@@ -136,8 +137,8 @@ struct SettingsView: View {
     private func openVaultPanel() {
         let panel = NSOpenPanel()
         panel.title = "Ouvrir un vault"
-        panel.message = "Sélectionnez un fichier vault (.sqlite)"
-        panel.allowedContentTypes = [UTType(filenameExtension: "sqlite") ?? .data]
+        panel.message = "Sélectionnez un fichier vault (.mpt)"
+        panel.allowedContentTypes = [UTType(filenameExtension: "mpt") ?? .data]
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -151,8 +152,8 @@ struct SettingsView: View {
         let panel = NSSavePanel()
         panel.title = "Créer un nouveau vault"
         panel.message = "Choisissez l'emplacement du nouveau vault"
-        panel.nameFieldStringValue = "vault.sqlite"
-        panel.allowedContentTypes = [UTType(filenameExtension: "sqlite") ?? .data]
+        panel.nameFieldStringValue = "mptvault.mpt"
+        panel.allowedContentTypes = [UTType(filenameExtension: "mpt") ?? .data]
         panel.canCreateDirectories = true
 
         if panel.runModal() == .OK, let url = panel.url {

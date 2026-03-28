@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 import CryptoKit
-
+import Combine
 // SQLITE_TRANSIENT is a C macro and doesn't bridge to Swift automatically
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -14,14 +14,12 @@ extension Notification.Name {
 enum DatabaseError: LocalizedError {
     case cannotOpenDatabase(String)
     case queryFailed(String)
-    case iCloudUnavailable
     case migrationFailed
 
     var errorDescription: String? {
         switch self {
         case .cannotOpenDatabase(let msg): return "Impossible d'ouvrir la base: \(msg)"
         case .queryFailed(let msg):        return "Erreur SQL: \(msg)"
-        case .iCloudUnavailable:           return "iCloud non disponible — stockage local utilisé"
         case .migrationFailed:             return "Échec de la migration de base"
         }
     }
@@ -29,86 +27,332 @@ enum DatabaseError: LocalizedError {
 
 // MARK: - DatabaseManager
 
-final class DatabaseManager {
+final class DatabaseManager: ObservableObject {
 
     static let shared = DatabaseManager()
     private var db: OpaquePointer?
-    private let dbName = "mypwdtool.sqlite"
-    private static let vaultPathKey     = "vaultPath"
-    private static let vaultBookmarkKey = "vaultBookmark"
+
+    // Key for the DIRECTORY security-scoped bookmark (grants SQLite journal access)
+    private static let vaultDirBookmarkKey = "vaultDirBookmark"
+    // Key for the full vault file path (used alongside the directory bookmark)
+    private static let vaultPathKey        = "vaultPath"
+    // Legacy key — kept for migration from older sessions
+    private static let vaultBookmarkKey    = "vaultBookmark"
+
+    @Published private(set) var isOpen: Bool = false
 
     /// The URL of the currently open vault file.
     private(set) var currentVaultURL: URL?
 
-    /// True when a database connection is active.
-    var isOpen: Bool { db != nil }
-
-    /// Tracked so we can stop security-scoped access when closing.
+    /// The security-scoped resource being accessed (file or directory).
     private var securityScopedURL: URL?
 
     private init() {}
 
-    // MARK: - Open / Setup
+    // MARK: - Public API
 
-    private func isInICloud(_ url: URL) -> Bool {
-        // Heuristique simple: présence de "Mobile Documents" (macOS) ou "/Library/Mobile Documents" (iOS)
-        // Plus fiable: FileManager.default.isUbiquitousItem(at:) mais sur un fichier pas encore créé, ça peut être faux.
-        return url.path.contains("Mobile Documents")
+    /// Called on launch: opens the vault saved from a previous session.
+    @discardableResult
+    func openSavedVault() -> Bool {
+        #if os(macOS)
+        // Directory-bookmark approach (current): access the parent directory so
+        // SQLite can create -journal sibling files within the sandbox.
+        if let dirData = UserDefaults.standard.data(forKey: DatabaseManager.vaultDirBookmarkKey),
+           let filePath = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
+            var stale = false
+            if let secDirURL = try? URL(
+                resolvingBookmarkData: dirData,
+                options: .withSecurityScope,
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            ) {
+                if stale, let refreshed = try? secDirURL.bookmarkData(
+                    options: .withSecurityScope,
+                    includingResourceValuesForKeys: nil,
+                    relativeTo: nil
+                ) {
+                    UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultDirBookmarkKey)
+                }
+                let fileURL = URL(fileURLWithPath: filePath)
+                guard FileManager.default.fileExists(atPath: filePath) else { return false }
+                do {
+                    try openWithDirectoryAccess(fileURL: fileURL, dirURL: secDirURL)
+                    return true
+                } catch {
+                    print("[DB] openSavedVault failed: \(error)")
+                    return false
+                }
+            }
+            // Stale/broken bookmark — clear and fall through
+            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultDirBookmarkKey)
+        }
+
+        // Legacy: file-level bookmark from a previous version
+        if let fileData = UserDefaults.standard.data(forKey: DatabaseManager.vaultBookmarkKey) {
+            var stale = false
+            if let secURL = try? URL(
+                resolvingBookmarkData: fileData,
+                options: .withSecurityScope,
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            ) {
+                if FileManager.default.fileExists(atPath: secURL.path) {
+                    do {
+                        try openWithFileAccess(secURL)
+                        return true
+                    } catch {
+                        print("[DB] openSavedVault (legacy) failed: \(error)")
+                    }
+                }
+            }
+            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
+        }
+        #endif
+
+        // iOS: try restoring via the folder bookmark saved when the vault was created/picked
+        #if os(iOS)
+        if let dirData = UserDefaults.standard.data(forKey: DatabaseManager.vaultDirBookmarkKey),
+           let filePath = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
+            var stale = false
+            if let folderURL = try? URL(
+                resolvingBookmarkData: dirData,
+                bookmarkDataIsStale: &stale
+            ) {
+                if stale, let refreshed = try? folderURL.bookmarkData(
+                    options: .minimalBookmark,
+                    includingResourceValuesForKeys: nil,
+                    relativeTo: nil
+                ) {
+                    UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultDirBookmarkKey)
+                }
+                let fileURL = URL(fileURLWithPath: filePath)
+                guard FileManager.default.fileExists(atPath: filePath) else { return false }
+                close()
+                if folderURL.startAccessingSecurityScopedResource() {
+                    securityScopedURL = folderURL
+                }
+                do {
+                    try openCore(at: fileURL)
+                    return true
+                } catch {
+                    securityScopedURL?.stopAccessingSecurityScopedResource()
+                    securityScopedURL = nil
+                    print("[DB] openSavedVault iOS (bookmark) failed: \(error)")
+                    return false
+                }
+            }
+            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultDirBookmarkKey)
+        }
+
+        // File-level bookmark: used when the vault was opened via fileImporter (not folder picker)
+        if let fileData = UserDefaults.standard.data(forKey: DatabaseManager.vaultBookmarkKey) {
+            var stale = false
+            if let fileURL = try? URL(
+                resolvingBookmarkData: fileData,
+                bookmarkDataIsStale: &stale
+            ) {
+                if stale, let refreshed = try? fileURL.bookmarkData(
+                    options: .minimalBookmark,
+                    includingResourceValuesForKeys: nil,
+                    relativeTo: nil
+                ) {
+                    UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultBookmarkKey)
+                }
+                guard FileManager.default.fileExists(atPath: fileURL.path) else {
+                    UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
+                    return false
+                }
+                close()
+                if fileURL.startAccessingSecurityScopedResource() {
+                    securityScopedURL = fileURL
+                }
+                do {
+                    try openCore(at: fileURL)
+                    return true
+                } catch {
+                    securityScopedURL?.stopAccessingSecurityScopedResource()
+                    securityScopedURL = nil
+                    print("[DB] openSavedVault iOS (file bookmark) failed: \(error)")
+                    return false
+                }
+            }
+            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
+        }
+        #endif
+
+        // Plain path fallback (app-container vaults or last resort)
+        if let path = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
+            let url = URL(fileURLWithPath: path)
+            guard FileManager.default.fileExists(atPath: path) else { return false }
+            do {
+                try openCore(at: url)
+                return true
+            } catch {
+                print("[DB] openSavedVault failed: \(error)")
+                return false
+            }
+        }
+        return false
     }
-    
-    /// Ouvre le vault à `url`.
-    /// `persist: true` uniquement si l'utilisateur a choisi ce vault explicitement
-    /// (via le file picker dans Settings). Les URLs auto-détectées ne sont jamais persistées
-    /// pour éviter les URLs stales qui causent des NOMEM au prochain lancement.
-    func open(at url: URL, persist: Bool = false) throws {
-        close()
 
-        // Acquire security-scoped access for sandbox-external URLs
-        // (startAccessingSecurityScopedResource returns false for non-scoped URLs — harmless).
+    /// Creates a new vault (or opens existing) at a URL from NSSavePanel / NSOpenPanel.
+    /// On iOS, pass the folder URL from UIDocumentPickerViewController (security-scoped
+    /// access already started by the picker delegate).
+    func createVault(at panelURL: URL, folderURL: URL? = nil) throws {
+        try openFromPanelURL(panelURL, folderURL: folderURL)
+    }
+
+    /// Switches to a different vault (user-chosen in Settings).
+    func switchVault(to panelURL: URL, folderURL: URL? = nil) throws {
+        try openFromPanelURL(panelURL, folderURL: folderURL)
+    }
+
+    private func openFromPanelURL(_ panelURL: URL, folderURL: URL? = nil) throws {
+        #if os(macOS)
+        let dirURL = panelURL.deletingLastPathComponent()
+
+        // Ensure the vault file exists so it (and its directory) can be bookmarked.
+        if !FileManager.default.fileExists(atPath: panelURL.path) {
+            FileManager.default.createFile(atPath: panelURL.path, contents: nil)
+        }
+
+        // Bookmark the PARENT DIRECTORY while powerbox access is active.
+        // A directory security-scoped bookmark grants read-write access to all
+        // files within it, including -journal sibling files created by SQLite.
+        if let dirBookmark = try? dirURL.bookmarkData(
+            options: .withSecurityScope,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        ) {
+            UserDefaults.standard.set(dirBookmark, forKey: DatabaseManager.vaultDirBookmarkKey)
+            UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
+            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
+
+            var stale = false
+            if let secDirURL = try? URL(
+                resolvingBookmarkData: dirBookmark,
+                options: .withSecurityScope,
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            ) {
+                try openWithDirectoryAccess(fileURL: panelURL, dirURL: secDirURL)
+                return
+            }
+        }
+        // macOS bookmark creation failed: save plain path and open directly
+        UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
+        try openCore(at: panelURL)
+
+        #else
+        // iOS: if the caller provides a folder URL (from UIDocumentPickerViewController),
+        // security-scoped access is already active. Persist a bookmark so we can
+        // re-access the folder on subsequent launches.
+        if let folder = folderURL {
+            if !FileManager.default.fileExists(atPath: panelURL.path) {
+                FileManager.default.createFile(atPath: panelURL.path, contents: nil)
+            }
+
+            // Bookmark the folder while we still hold security-scoped access.
+            if let bookmark = try? folder.bookmarkData(
+                options: .minimalBookmark,
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            ) {
+                UserDefaults.standard.set(bookmark, forKey: DatabaseManager.vaultDirBookmarkKey)
+                UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
+            }
+
+            // Adopt the security-scoped URL so close() stops access properly.
+            close()
+            securityScopedURL = folder
+            do {
+                try openCore(at: panelURL)
+            } catch {
+                folder.stopAccessingSecurityScopedResource()
+                securityScopedURL = nil
+                throw error
+            }
+            return
+        }
+
+        // Fallback: existing vault opened via fileImporter (security-scoped access already
+        // started by the caller). Save a file-level bookmark for future launches.
+        if let fileBookmark = try? panelURL.bookmarkData(
+            options: .minimalBookmark,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        ) {
+            UserDefaults.standard.set(fileBookmark, forKey: DatabaseManager.vaultBookmarkKey)
+            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultDirBookmarkKey)
+        }
+        UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
+
+        // Adopt the security-scoped URL so close() stops access properly.
+        close()
+        securityScopedURL = panelURL
+        do {
+            try openCore(at: panelURL)
+        } catch {
+            securityScopedURL?.stopAccessingSecurityScopedResource()
+            securityScopedURL = nil
+            throw error
+        }
+        #endif
+    }
+
+    // Opens the DB after starting security-scoped access on the parent directory.
+    private func openWithDirectoryAccess(fileURL: URL, dirURL: URL) throws {
+        close()
+        if dirURL.startAccessingSecurityScopedResource() {
+            securityScopedURL = dirURL
+        }
+        do {
+            try openCore(at: fileURL)
+        } catch {
+            securityScopedURL?.stopAccessingSecurityScopedResource()
+            securityScopedURL = nil
+            throw error
+        }
+    }
+
+    // Opens the DB after starting security-scoped access on the file itself (legacy).
+    private func openWithFileAccess(_ url: URL) throws {
+        close()
         if url.startAccessingSecurityScopedResource() {
             securityScopedURL = url
         }
-
-        guard sqlite3_open(url.path, &db) == SQLITE_OK else {
-            let msg = String(cString: sqlite3_errmsg(db))
+        do {
+            try openCore(at: url)
+        } catch {
             securityScopedURL?.stopAccessingSecurityScopedResource()
             securityScopedURL = nil
+            throw error
+        }
+    }
+
+    // Core open: assumes security-scoped access already started if needed.
+    private func openCore(at url: URL) throws {
+        guard sqlite3_open(url.path, &db) == SQLITE_OK else {
+            let msg = String(cString: sqlite3_errmsg(db))
             throw DatabaseError.cannotOpenDatabase(msg)
         }
-
         do {
-            // mmap_size=0 : désactive le memory-mapped I/O.
-            // Indispensable pour les fichiers iCloud "cloud-only" : un mmap sur
-            // un tel fichier fait renvoyer SQLITE_NOMEM par SQLite.
             execute("PRAGMA mmap_size=0;")
-            // temp_store=MEMORY : évite des fichiers temp dans le dossier iCloud.
             execute("PRAGMA temp_store=MEMORY;")
-
-            if isInICloud(url) {
-                // DELETE évite les -wal/-shm qu'iCloud syncerait séparément.
-                execute("PRAGMA journal_mode=DELETE;")
-                execute("PRAGMA synchronous=FULL;")
-            } else {
-                execute("PRAGMA journal_mode=WAL;")
-                execute("PRAGMA synchronous=NORMAL;")
-            }
+            // MEMORY journal: no -journal sibling file is created, which avoids
+            // sandbox permission errors when the vault is in iCloud Drive or Dropbox.
+            execute("PRAGMA journal_mode=MEMORY;")
+            execute("PRAGMA synchronous=FULL;")
             execute("PRAGMA foreign_keys=ON;")
             try createTables()
         } catch {
-            close()
+            sqlite3_close(db)
+            db = nil
             throw error
         }
-
         currentVaultURL = url
-        if persist {
-            saveVaultReference(url)
-        }
+        isOpen = true
         NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
-    }
-
-    /// Ferme le vault courant et ouvre celui à `url` (choix explicite de l'utilisateur).
-    func switchVault(to url: URL) throws {
-        try open(at: url, persist: true)
     }
 
     func close() {
@@ -118,136 +362,28 @@ final class DatabaseManager {
         }
         securityScopedURL?.stopAccessingSecurityScopedResource()
         securityScopedURL = nil
+        currentVaultURL = nil
+        isOpen = false
     }
 
-    // MARK: - Vault URL helpers
+    // MARK: - Vault reference persistence
 
-    func openAsync() async throws {
-        // Effacer toute URL auto-sauvegardée par l'ancienne logique (avant persist:false).
-        // Seules les URLs choisies explicitement par l'utilisateur (via Settings) doivent rester.
-        if let savedPath = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
-            let savedURL = URL(fileURLWithPath: savedPath)
-            let isStaleLocal = savedURL.path == defaultLocalDatabaseURL().path
-            let isStaleICloud = isInICloud(savedURL)
-            if isStaleLocal || isStaleICloud {
-                print("[DB] openAsync: effacement URL stale = \(savedPath)")
-                UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultPathKey)
-            }
-        }
-
-        let url = try await resolveVaultURL()
-        print("[DB] openAsync: url résolue = \(url.path)")
-
-        if isInICloud(url) {
-            await waitForLocalAvailability(of: url)
-        }
-        do {
-            try open(at: url)     // persist: false → URL auto-détectée, pas sauvegardée
-            print("[DB] openAsync: ouverture réussie à \(url.path)")
-        } catch {
-            print("[DB] openAsync: échec (\(error)), iCloud=\(isInICloud(url))")
-            guard isInICloud(url) else { throw error }
-            // iCloud a échoué → fallback local (pas sauvegardé non plus,
-            // pour retenter iCloud au prochain lancement).
-            let local = defaultLocalDatabaseURL()
-            print("[DB] openAsync: fallback local → \(local.path)")
-            try open(at: local)
-        }
-    }
-
-    /// Si le fichier iCloud existe mais n'est pas encore téléchargé localement,
-    /// déclenche le téléchargement et attend jusqu'à 10 secondes.
-    private func waitForLocalAvailability(of url: URL) async {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-
-        let keys: Set<URLResourceKey> = [.ubiquitousItemDownloadingStatusKey]
-        let isLocal = { () -> Bool in
-            let rv = try? url.resourceValues(forKeys: keys)
-            return rv?.ubiquitousItemDownloadingStatus == .current
-        }
-
-        guard !isLocal() else { return }
-
-        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
-
-        for _ in 0..<20 {   // 20 × 500 ms = 10 s max
-            try? await Task.sleep(for: .milliseconds(500))
-            if isLocal() { return }
-        }
-        // Après 10 s on tente quand même l'ouverture (peut fonctionner ou échouer proprement).
-    }
-
-    private func resolveVaultURL() async throws -> URL {
-        // 1) si l'utilisateur a déjà choisi un vault (ou déjà ouvert), on garde
-        if let saved = loadSavedVaultURL() {
-            print("[DB] resolveVaultURL: URL sauvegardée trouvée = \(saved.path)")
-            return saved
-        }
-
-        // 2) sinon iCloud si dispo
-        if let iCloud = try? await defaultICloudDatabaseURL() {
-            print("[DB] resolveVaultURL: iCloud URL = \(iCloud.path)")
-            return iCloud
-        }
-
-        // 3) fallback local
-        let local = defaultLocalDatabaseURL()
-        print("[DB] resolveVaultURL: fallback local = \(local.path)")
-        return local
-    }
-    
-    /// Persists a user-chosen vault URL. On macOS uses a security-scoped bookmark
-    /// so that the sandbox allows SQLite to create journal/WAL sibling files.
-    private func saveVaultReference(_ url: URL) {
+    var isVaultConfigured: Bool {
         #if os(macOS)
-        if let bookmark = try? url.bookmarkData(
-            options: .withSecurityScope,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        ) {
-            UserDefaults.standard.set(bookmark, forKey: DatabaseManager.vaultBookmarkKey)
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultPathKey)
-            return
-        }
+        if UserDefaults.standard.data(forKey: DatabaseManager.vaultDirBookmarkKey) != nil { return true }
+        if UserDefaults.standard.data(forKey: DatabaseManager.vaultBookmarkKey) != nil { return true }
         #endif
-        // iOS / bookmark creation failed → save plain path
-        UserDefaults.standard.set(url.path, forKey: DatabaseManager.vaultPathKey)
+        return UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) != nil
     }
 
+    // Kept for legacy SourceKit compat — not used in new flow
     private func loadSavedVaultURL() -> URL? {
-        #if os(macOS)
-        // Prefer security-scoped bookmark (survives sandbox resets)
-        if let bookmarkData = UserDefaults.standard.data(forKey: DatabaseManager.vaultBookmarkKey) {
-            var isStale = false
-            if let url = try? URL(
-                resolvingBookmarkData: bookmarkData,
-                options: .withSecurityScope,
-                relativeTo: nil,
-                bookmarkDataIsStale: &isStale
-            ) {
-                if isStale, let refreshed = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
-                    UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultBookmarkKey)
-                }
-                return FileManager.default.fileExists(atPath: url.path) ? url : nil
-            }
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
+        if let path = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
+            let url = URL(fileURLWithPath: path)
+            return FileManager.default.fileExists(atPath: path) ? url : nil
         }
-        #endif
-        guard let path = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) else { return nil }
-        let url = URL(fileURLWithPath: path)
-        return FileManager.default.fileExists(atPath: path) ? url : nil
+        return nil
     }
-    
-    private func defaultICloudDatabaseURL() async throws -> URL {
-        // Appel hors main thread via actor
-        return try await ICloudVaultService.shared.vaultDatabaseURL(dbName: dbName)
-    }
-    
-    private func defaultLocalDatabaseURL() -> URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent(dbName)
-    }
-
 
     // MARK: - Schema
 
@@ -354,7 +490,6 @@ final class DatabaseManager {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
 
-        // Bind all fields except id first (columns 1-11), then id at 12
         sqlite3_bind_text(stmt, 1,  entry.name, -1, SQLITE_TRANSIENT)
         bindOptional(stmt, index: 2, value: entry.username)
         bindOptional(stmt, index: 3, value: entry.website)
@@ -455,7 +590,6 @@ final class DatabaseManager {
 
     // MARK: - Re-encryption (master password change)
 
-    /// Re-encrypts ALL encrypted fields in the database from oldKey to newKey.
     func reEncryptAll(oldKey: SymmetricKey, newKey: SymmetricKey) throws {
         let entries = try fetchAllEntries()
 
@@ -483,7 +617,6 @@ final class DatabaseManager {
                 try updateEntry(updated)
             }
 
-            // Re-encrypt password history
             let historySql = "SELECT id, encrypted_password FROM password_history;"
             var stmt: OpaquePointer?
             defer { sqlite3_finalize(stmt) }

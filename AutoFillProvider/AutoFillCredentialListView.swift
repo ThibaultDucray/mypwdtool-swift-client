@@ -37,13 +37,14 @@ struct AutoFillCredentialListView: View {
     }
 
     // MARK: - macOS
+    // Popup is sized via preferredContentSize in CredentialProviderViewController
+    // (320 × 480 pt). No NavigationStack — toolbar rendering is unreliable in
+    // extension popups.
 
-    // Plain VStack with always-visible header — avoids unreliable NavigationStack
-    // toolbar rendering inside macOS extension popups.
     #if os(macOS)
     private var macOSBody: some View {
         VStack(spacing: 0) {
-            // Header: title + cancel button, always visible
+            // ── Header: title + cancel ────────────────────────────────────
             HStack {
                 Text(host.isEmpty ? "Mots de passe" : host)
                     .font(.headline)
@@ -51,13 +52,34 @@ struct AutoFillCredentialListView: View {
                 Button("Annuler", action: onCancel)
                     .buttonStyle(.plain)
                     .foregroundColor(.accentColor)
+                    .keyboardShortcut(.escape, modifiers: [])
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(Color(nsColor: .windowBackgroundColor))
 
             Divider()
 
+            // ── Search bar ────────────────────────────────────────────────
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(.secondary)
+                TextField("Rechercher…", text: $searchText)
+                    .textFieldStyle(.plain)
+                if !searchText.isEmpty {
+                    Button { searchText = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(nsColor: .controlBackgroundColor))
+
+            Divider()
+
+            // ── Credential list ───────────────────────────────────────────
             if filtered.isEmpty {
                 Spacer()
                 ContentUnavailableView(
@@ -68,23 +90,29 @@ struct AutoFillCredentialListView: View {
             } else {
                 List(filtered) { entry in
                     Button { onSelect(entry) } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Image(systemName: "key.fill")
                                 .foregroundColor(.accentColor)
-                                .frame(width: 24)
+                                .frame(width: 20)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.name).font(.body)
+                                Text(entry.name)
+                                    .font(.body)
+                                    .lineLimit(1)
                                 if let u = entry.username, !u.isEmpty {
-                                    Text(u).font(.caption).foregroundColor(.secondary)
+                                    Text(u)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
                                 }
                             }
                         }
                     }
                     .foregroundColor(.primary)
+                    .buttonStyle(.plain)
                 }
+                .listStyle(.plain)
             }
         }
-        .searchable(text: $searchText, prompt: "Rechercher…")
     }
     #endif
 

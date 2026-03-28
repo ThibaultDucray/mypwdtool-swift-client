@@ -19,58 +19,60 @@ struct AutoFillUnlockView: View {
     }
 
     // MARK: - macOS
+    // Plain VStack — no NavigationStack. Popup is sized via preferredContentSize
+    // in CredentialProviderViewController (300 × 360 pt).
 
-    // Plain VStack — no NavigationStack. NavigationStack toolbars are unreliable
-    // inside macOS extension popups and can render invisible.
     #if os(macOS)
     private var macOSBody: some View {
-        VStack(spacing: 0) {
-            // Header bar with cancel button always visible
+        VStack(spacing: 16) {
+            // ── Header ──────────────────────────────────────────────────
             HStack {
                 Button("Annuler", action: onCancel)
                     .buttonStyle(.plain)
                     .foregroundColor(.accentColor)
+                    .keyboardShortcut(.escape, modifiers: [])
                 Spacer()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Color(nsColor: .windowBackgroundColor))
 
             Divider()
 
-            VStack(spacing: 20) {
-                Spacer()
-
+            // ── Logo + title ─────────────────────────────────────────────
+            VStack(spacing: 8) {
                 Image("Logo")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 60, height: 60)
+                    .frame(width: 52, height: 52)
 
                 Text("My Pwd Tool")
-                    .font(.title3.bold())
+                    .font(.headline)
+            }
 
-                VStack(spacing: 6) {
-                    SecureField("Mot de passe maître", text: $password)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($focused)
-                        .onSubmit(unlock)
+            // ── Password field ───────────────────────────────────────────
+            VStack(alignment: .leading, spacing: 4) {
+                SecureField("Mot de passe maître", text: $password)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focused)
+                    .onSubmit(unlock)
 
-                    if let err = errorMsg {
-                        Text(err)
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
+                if let err = errorMsg {
+                    Text(err)
+                        .font(.caption)
+                        .foregroundColor(.red)
                 }
-                .frame(maxWidth: 260)
+            }
 
+            // ── Action buttons ───────────────────────────────────────────
+            HStack {
+                Button("Annuler", action: onCancel)
+                    .keyboardShortcut(.escape, modifiers: [])
+                Spacer()
                 Button("Déverrouiller", action: unlock)
                     .buttonStyle(.borderedProminent)
                     .disabled(password.isEmpty)
-
-                Spacer()
+                    .keyboardShortcut(.return, modifiers: [])
             }
-            .padding(.horizontal, 24)
         }
+        .padding(20)
         .onAppear { focused = true }
     }
     #endif

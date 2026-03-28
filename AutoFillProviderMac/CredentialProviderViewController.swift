@@ -75,6 +75,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     // MARK: - Private
 
     private func showUnlock(onUnlock: @escaping () -> Void) {
+        preferredContentSize = NSSize(width: 300, height: 360)
         embed(AutoFillUnlockView(
             onUnlock: onUnlock,
             onCancel: { [weak self] in
@@ -85,6 +86,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     private func showList(host: String) {
+        preferredContentSize = NSSize(width: 320, height: 480)
         embed(AutoFillCredentialListView(
             host: host,
             onSelect: { [weak self] entry in self?.provide(entry: entry) },

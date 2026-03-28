@@ -26,31 +26,29 @@ struct CSVImporter {
 
     /// Imports entries from CSV data, encrypts sensitive fields with the provided key.
     static func importEntries(from data: Data, key: SymmetricKey) throws -> [Entry] {
-        guard let csv = String(data: data, encoding: .utf8) else {
+        guard var csv = String(data: data, encoding: .utf8) else {
             throw CSVImportError.invalidFormat("Encodage non UTF-8")
         }
+        // Strip UTF-8 BOM and normalize line endings (\r\n and \r → \n)
+        if csv.hasPrefix("\u{FEFF}") { csv = String(csv.dropFirst()) }
+        csv = csv.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
 
-        var lines = csv.components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        var rows = parseCSV(csv)
+        rows = rows.filter { !$0.isEmpty && !($0.count == 1 && $0[0].isEmpty) }
 
-        guard !lines.isEmpty else {
+        guard !rows.isEmpty else {
             throw CSVImportError.invalidFormat("Fichier vide")
         }
 
-        // Parse header (strip UTF-8 BOM if present)
-        var firstLine = lines.removeFirst()
-        if firstLine.hasPrefix("\u{FEFF}") { firstLine = String(firstLine.dropFirst()) }
-        let headers = parseCSVRow(firstLine).map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
+        let headers = rows.removeFirst().map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
         print("[CSV] headers détectés: \(headers)")
         let idx = try columnIndices(from: headers)
         print("[CSV] colonnes: name=\(idx.name) website=\(String(describing: idx.website)) username=\(String(describing: idx.username)) password=\(String(describing: idx.password)) note=\(String(describing: idx.note))")
-        print("[CSV] lignes de données: \(lines.count)")
+        print("[CSV] lignes de données: \(rows.count)")
 
         var entries: [Entry] = []
 
-        for (lineNum, line) in lines.enumerated() {
-            let cols = parseCSVRow(line)
+        for (lineNum, cols) in rows.enumerated() {
             print("[CSV] ligne \(lineNum): \(cols.count) colonnes, name='\(cols.count > idx.name ? cols[idx.name] : "?")'")
             guard cols.count >= (idx.name + 1) else { continue }
 
@@ -122,41 +120,51 @@ struct CSVImporter {
         idx < cols.count ? cols[idx] : ""
     }
 
-    /// Minimal RFC 4180-compliant CSV row parser (handles quoted fields with commas/newlines inside).
-    static func parseCSVRow(_ row: String) -> [String] {
+    /// RFC 4180-compliant CSV parser. Handles quoted fields with embedded commas,
+    /// newlines, and escaped quotes (""). Returns one array of fields per row.
+    static func parseCSV(_ text: String) -> [[String]] {
+        var rows: [[String]] = []
         var fields: [String] = []
         var current = ""
         var inQuotes = false
-        var i = row.startIndex
+        var i = text.startIndex
 
-        while i < row.endIndex {
-            let c = row[i]
+        while i < text.endIndex {
+            let c = text[i]
             if inQuotes {
                 if c == "\"" {
-                    let next = row.index(after: i)
-                    if next < row.endIndex && row[next] == "\"" {
-                        current.append("\"")
-                        i = row.index(after: next)
+                    let next = text.index(after: i)
+                    if next < text.endIndex && text[next] == "\"" {
+                        current.append("\"")   // escaped ""
+                        i = text.index(after: next)
                         continue
                     } else {
                         inQuotes = false
                     }
                 } else {
-                    current.append(c)
+                    current.append(c)          // newlines inside quotes are kept
                 }
             } else {
-                if c == "\"" {
+                switch c {
+                case "\"":
                     inQuotes = true
-                } else if c == "," {
+                case ",":
                     fields.append(current)
                     current = ""
-                } else {
+                case "\n":
+                    fields.append(current)
+                    rows.append(fields)
+                    fields = []
+                    current = ""
+                default:
                     current.append(c)
                 }
             }
-            i = row.index(after: i)
+            i = text.index(after: i)
         }
+        // last row (no trailing newline)
         fields.append(current)
-        return fields
+        if !fields.isEmpty { rows.append(fields) }
+        return rows
     }
 }

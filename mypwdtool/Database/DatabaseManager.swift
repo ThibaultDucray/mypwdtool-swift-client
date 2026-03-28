@@ -198,6 +198,22 @@ final class DatabaseManager: ObservableObject {
                 return false
             }
         }
+
+        // App Group vault copy — used by extension processes.
+        // Extensions are sandboxed and cannot open iCloud Drive paths directly.
+        // The main app copies the vault file here via copyVaultToAppGroup() on each
+        // successful write-mode open and on every close().
+        if let appGroupURL = DatabaseManager.appGroupVaultURL,
+           FileManager.default.fileExists(atPath: appGroupURL.path) {
+            do {
+                try openCore(at: appGroupURL, readOnly: readOnly)
+                return true
+            } catch {
+                print("[DB] openSavedVault (App Group copy) failed: \(error)")
+                return false
+            }
+        }
+
         return false
     }
 
@@ -233,6 +249,9 @@ final class DatabaseManager: ObservableObject {
             UserDefaults.standard.set(dirBookmark, forKey: DatabaseManager.vaultDirBookmarkKey)
             UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
             UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
+            // Sync the plain path to App Group immediately so the AutoFill extension
+            // can find the vault without depending on a successful write-mode open.
+            syncToAppGroup()
 
             var stale = false
             if let secDirURL = try? URL(
@@ -386,8 +405,36 @@ final class DatabaseManager: ObservableObject {
         }
         currentVaultURL = url
         isOpen = true
-        if !readOnly { syncToAppGroup() }
+        if !readOnly {
+            syncToAppGroup()
+            copyVaultToAppGroup()
+        }
         NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
+    }
+
+    /// URL of the vault snapshot kept in the shared App Group container.
+    /// AutoFill extensions read from here — they cannot access iCloud Drive directly.
+    static var appGroupVaultURL: URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: AppGroup.suiteName)?
+            .appendingPathComponent("mptvault_extension.mpt")
+    }
+
+    /// Copies the open vault file into the App Group container so extensions can read it.
+    /// Called after every successful write-mode open and before every close.
+    private func copyVaultToAppGroup() {
+        guard
+            let src = currentVaultURL,
+            let dst = DatabaseManager.appGroupVaultURL,
+            src != dst
+        else { return }
+        let fm = FileManager.default
+        do {
+            if fm.fileExists(atPath: dst.path) { try fm.removeItem(at: dst) }
+            try fm.copyItem(at: src, to: dst)
+        } catch {
+            print("[DB] copyVaultToAppGroup failed: \(error)")
+        }
     }
 
     /// Copies the current vault location from UserDefaults.standard to the App Group
@@ -411,6 +458,9 @@ final class DatabaseManager: ObservableObject {
         if db != nil {
             sqlite3_close(db)
             db = nil
+            // Snapshot the vault for extension reads while security-scoped access
+            // is still active (must happen before stopAccessingSecurityScopedResource).
+            copyVaultToAppGroup()
         }
         securityScopedURL?.stopAccessingSecurityScopedResource()
         securityScopedURL = nil

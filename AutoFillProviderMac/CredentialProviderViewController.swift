@@ -7,7 +7,21 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // super.viewDidLoad() loads CredentialProviderViewController.xib — the
+        // Xcode-template placeholder with "AutoFillProviderMac" label and sample
+        // buttons. Remove those subviews so they neither show through nor intercept
+        // events when our SwiftUI overlay is not yet embedded.
+        view.subviews.forEach { $0.removeFromSuperview() }
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         DatabaseManager.shared.openSavedVault(readOnly: true)
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        // The extension window must be key before SwiftUI can receive mouse / keyboard
+        // events. Without this, every button in the embedded view is non-responsive.
+        view.window?.makeKey()
     }
 
     // MARK: - Credential list
@@ -113,15 +127,36 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     private func embed<V: View>(_ swiftUIView: V) {
+        // Remove view from superview before removing VC from parent, otherwise
+        // AppKit raises a warning and can leave the view hierarchy in a bad state.
         children.forEach {
-            $0.removeFromParent()
             $0.view.removeFromSuperview()
+            $0.removeFromParent()
         }
         let host = NSHostingController(rootView: swiftUIView)
+        // wantsLayer is required so the view draws its own background rather than
+        // inheriting the transparent / vibrancy surface of the extension window.
+        host.view.wantsLayer = true
+        host.view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         addChild(host)
-        host.view.frame = view.bounds
-        host.view.autoresizingMask = [.width, .height]
+        // Use Auto Layout so the hosted view always fills the container even if
+        // view.bounds is still zero at the time embed() is called.
+        host.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        // Deferred so the window exists by the time these run.
+        // makeKey: routes mouse/keyboard events to this window.
+        // makeFirstResponder: routes those events into the SwiftUI host.
+        DispatchQueue.main.async { [weak self, weak host] in
+            guard let self, let host else { return }
+            self.view.window?.makeKey()
+            self.view.window?.makeFirstResponder(host)
+        }
     }
 }
 

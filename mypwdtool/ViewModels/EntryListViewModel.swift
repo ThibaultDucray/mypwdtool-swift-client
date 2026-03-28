@@ -11,6 +11,26 @@ final class EntryListViewModel: ObservableObject {
     @Published var isLoading: Bool = false
 
     private let db = DatabaseManager.shared
+    private var cancellables = Set<AnyCancellable>()
+
+    init() {
+        // Chargement immédiat seulement si le DB est déjà ouvert.
+        // Si openAsync() est encore en cours (premier lancement), on attend
+        // la notification databaseDidOpen plutôt que d'appeler fetchAllEntries
+        // sur un db nil (ce qui renvoie "out of memory" via sqlite3_errmsg(nil)).
+        if db.isOpen {
+            loadEntries()
+        }
+
+        // Rechargement à chaque (ré)ouverture du DB — notamment après fallback
+        // iCloud→local ou changement de vault.
+        NotificationCenter.default
+            .publisher(for: .databaseDidOpen)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.loadEntries() }
+            }
+            .store(in: &cancellables)
+    }
 
     // MARK: - Computed: filtered + sorted entries
 
@@ -77,11 +97,13 @@ final class EntryListViewModel: ObservableObject {
         }
         do {
             let imported = try CSVImporter.importEntries(from: data, key: key)
+            print("[Import] \(imported.count) entrée(s) à insérer")
             for entry in imported {
                 try db.insertEntry(entry)
             }
             loadEntries()
         } catch {
+            print("[Import] erreur: \(error)")
             errorMessage = error.localizedDescription
         }
     }

@@ -28,7 +28,7 @@ struct EntryListView: View {
                 ContentUnavailableView("Sélectionnez une entrée", systemImage: "key.fill")
             }
         }
-        .onAppear { viewModel.loadEntries() }
+        .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
         .sheet(isPresented: $showCreateSheet) {
             NavigationStack {
                 EntryDetailView(
@@ -49,8 +49,13 @@ struct EntryListView: View {
             allowsMultipleSelection: false
         ) { result in
             if case .success(let urls) = result, let url = urls.first {
-                if let data = try? Data(contentsOf: url) {
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    let data = try Data(contentsOf: url)
                     viewModel.importCSV(data: data)
+                } catch {
+                    viewModel.errorMessage = "Impossible de lire le fichier: \(error.localizedDescription)"
                 }
             }
         }

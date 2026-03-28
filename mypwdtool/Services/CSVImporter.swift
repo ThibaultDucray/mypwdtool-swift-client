@@ -19,12 +19,10 @@ enum CSVImportError: LocalizedError {
 
 // MARK: - CSVImporter
 
-/// Parses a CSV with columns: name, username, password, note, [password_history (;-separated)]
-/// All optional except `name`.
+/// Parses a CSV with columns (header row required, case-insensitive):
+///   Title, Url, Username, Password, Notes
+/// "Title" is the only mandatory column.
 struct CSVImporter {
-
-    /// Expected CSV header (case-insensitive)
-    static let expectedHeaders = ["name", "username", "password", "note", "password_history"]
 
     /// Imports entries from CSV data, encrypts sensitive fields with the provided key.
     static func importEntries(from data: Data, key: SymmetricKey) throws -> [Entry] {
@@ -40,23 +38,29 @@ struct CSVImporter {
             throw CSVImportError.invalidFormat("Fichier vide")
         }
 
-        // Parse header
-        let headers = parseCSVRow(lines.removeFirst()).map { $0.lowercased() }
+        // Parse header (strip UTF-8 BOM if present)
+        var firstLine = lines.removeFirst()
+        if firstLine.hasPrefix("\u{FEFF}") { firstLine = String(firstLine.dropFirst()) }
+        let headers = parseCSVRow(firstLine).map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
+        print("[CSV] headers détectés: \(headers)")
         let idx = try columnIndices(from: headers)
+        print("[CSV] colonnes: name=\(idx.name) website=\(String(describing: idx.website)) username=\(String(describing: idx.username)) password=\(String(describing: idx.password)) note=\(String(describing: idx.note))")
+        print("[CSV] lignes de données: \(lines.count)")
 
         var entries: [Entry] = []
 
         for (lineNum, line) in lines.enumerated() {
             let cols = parseCSVRow(line)
+            print("[CSV] ligne \(lineNum): \(cols.count) colonnes, name='\(cols.count > idx.name ? cols[idx.name] : "?")'")
             guard cols.count >= (idx.name + 1) else { continue }
 
             let name = col(cols, idx.name)
             guard !name.isEmpty else { continue }
 
-            let username    = idx.username.map    { col(cols, $0) }
-            let rawPassword = idx.password.map    { col(cols, $0) }
-            let rawNote     = idx.note.map        { col(cols, $0) }
-            let rawHistory  = idx.history.map     { col(cols, $0) }
+            let username    = idx.username.map { col(cols, $0) }
+            let website     = idx.website.map  { col(cols, $0) }
+            let rawPassword = idx.password.map { col(cols, $0) }
+            let rawNote     = idx.note.map     { col(cols, $0) }
 
             let encPassword = try rawPassword.flatMap { $0.isEmpty ? nil : $0 }.map {
                 try encryptOrThrow($0, key: key, line: lineNum)
@@ -68,24 +72,15 @@ struct CSVImporter {
             let entry = Entry(
                 name: name,
                 username: username?.isEmpty == false ? username : nil,
+                website: website?.isEmpty == false ? website : nil,
                 encryptedPassword: encPassword,
                 encryptedNote: encNote,
                 entryType: .login
             )
             entries.append(entry)
-
-            // History entries
-            if let rawH = rawHistory, !rawH.isEmpty {
-                // History passwords separated by ";"
-                let histPasswords = rawH.components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                for hp in histPasswords {
-                    let encHp = try encryptOrThrow(hp, key: key, line: lineNum)
-                    let hist = PasswordHistoryEntry(entryId: entry.id, encryptedPassword: encHp)
-                    try DatabaseManager.shared.insertPasswordHistory(hist)
-                }
-            }
         }
 
+        print("[CSV] entrées créées: \(entries.count)")
         return entries
     }
 
@@ -101,22 +96,25 @@ struct CSVImporter {
 
     private struct ColumnIndices {
         var name: Int
+        var website: Int?
         var username: Int?
         var password: Int?
         var note: Int?
-        var history: Int?
     }
 
     private static func columnIndices(from headers: [String]) throws -> ColumnIndices {
-        guard let nameIdx = headers.firstIndex(of: "name") else {
-            throw CSVImportError.invalidFormat("Colonne 'name' manquante")
+        // Accepted aliases (case-insensitive, already lowercased by caller)
+        func find(_ candidates: String...) -> Int? { headers.firstIndex(where: { candidates.contains($0) }) }
+
+        guard let nameIdx = find("title", "name") else {
+            throw CSVImportError.invalidFormat("Colonne 'Title' manquante")
         }
         return ColumnIndices(
             name:     nameIdx,
-            username: headers.firstIndex(of: "username"),
-            password: headers.firstIndex(of: "password"),
-            note:     headers.firstIndex(of: "note"),
-            history:  headers.firstIndex(of: "password_history")
+            website:  find("url", "website", "uri"),
+            username: find("username", "login", "user"),
+            password: find("password", "pwd"),
+            note:     find("notes", "note", "comment", "comments")
         )
     }
 

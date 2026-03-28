@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import Combine
+import AuthenticationServices
 
 // MARK: - MasterPasswordManager
 
@@ -126,6 +127,25 @@ final class MasterPasswordManager: ObservableObject {
         unlockTime   = Date()
         isUnlocked   = true
         scheduleExpiryTimer()
+        populateCredentialStore()
+    }
+
+    /// Registers all login entries in the system's AutoFill credential identity store
+    /// so they appear in the QuickType bar without opening the extension.
+    private func populateCredentialStore() {
+        guard let entries = try? DatabaseManager.shared.fetchAllEntries() else { return }
+        var identities: [ASPasswordCredentialIdentity] = []
+        for entry in entries where entry.entryType == .login {
+            guard let website = entry.website, !website.isEmpty else { continue }
+            let serviceID = ASCredentialServiceIdentifier(identifier: website, type: .URL)
+            let identity  = ASPasswordCredentialIdentity(
+                serviceIdentifier: serviceID,
+                user: entry.username ?? "",
+                recordIdentifier: entry.id.uuidString
+            )
+            identities.append(identity)
+        }
+        ASCredentialIdentityStore.shared.replaceCredentialIdentities(with: identities) { _, _ in }
     }
 
     private func scheduleExpiryTimer() {

@@ -6,11 +6,99 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		103F92282F77DD1100B39135 /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 103F92272F77DD1100B39135 /* AuthenticationServices.framework */; };
+		103F92332F77DD1200B39135 /* AutoFillProvider.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 103F92252F77DD1100B39135 /* AutoFillProvider.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		103F92442F77DD8D00B39135 /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 103F92272F77DD1100B39135 /* AuthenticationServices.framework */; };
+		103F924F2F77DD8D00B39135 /* AutoFillProviderMac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		103F92312F77DD1200B39135 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1054FF792F76F11900F83A9C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 103F92242F77DD1100B39135;
+			remoteInfo = AutoFillProvider;
+		};
+		103F924D2F77DD8D00B39135 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1054FF792F76F11900F83A9C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 103F92422F77DD8D00B39135;
+			remoteInfo = AutoFillProviderMac;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		103F92382F77DD1200B39135 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				103F92332F77DD1200B39135 /* AutoFillProvider.appex in Embed Foundation Extensions */,
+				103F924F2F77DD8D00B39135 /* AutoFillProviderMac.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		103F92252F77DD1100B39135 /* AutoFillProvider.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFillProvider.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		103F92272F77DD1100B39135 /* AuthenticationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AuthenticationServices.framework; path = System/Library/Frameworks/AuthenticationServices.framework; sourceTree = SDKROOT; };
+		103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFillProviderMac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1054FF812F76F11900F83A9C /* My Pwd Tool.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "My Pwd Tool.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		103F92372F77DD1200B39135 /* Exceptions for "AutoFillProvider" folder in "AutoFillProvider" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 103F92242F77DD1100B39135 /* AutoFillProvider */;
+		};
+		103F92532F77DD8D00B39135 /* Exceptions for "AutoFillProviderMac" folder in "AutoFillProviderMac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;
+		};
+		103F925A2F77DE4100B39135 /* Exceptions for "mypwdtool" folder in "AutoFillProvider" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				Crypto/CryptoManager.swift,
+				Database/DatabaseManager.swift,
+				Models/Entry.swift,
+				Services/MasterPasswordManager.swift,
+				Shared/AppGroup.swift,
+			);
+			target = 103F92242F77DD1100B39135 /* AutoFillProvider */;
+		};
+		103F925B2F77DE4100B39135 /* Exceptions for "mypwdtool" folder in "AutoFillProviderMac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				Crypto/CryptoManager.swift,
+				Database/DatabaseManager.swift,
+				Models/Entry.swift,
+				Services/MasterPasswordManager.swift,
+				Shared/AppGroup.swift,
+			);
+			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;
+		};
+		103F92682F77DFA000B39135 /* Exceptions for "AutoFillProvider" folder in "AutoFillProviderMac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AutoFillCredentialListView.swift,
+				AutoFillUnlockView.swift,
+			);
+			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;
+		};
 		109A4B432F7716A000692029 /* Exceptions for "mypwdtool" folder in "mypwdtool" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -21,10 +109,29 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		103F92292F77DD1100B39135 /* AutoFillProvider */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				103F92372F77DD1200B39135 /* Exceptions for "AutoFillProvider" folder in "AutoFillProvider" target */,
+				103F92682F77DFA000B39135 /* Exceptions for "AutoFillProvider" folder in "AutoFillProviderMac" target */,
+			);
+			path = AutoFillProvider;
+			sourceTree = "<group>";
+		};
+		103F92452F77DD8D00B39135 /* AutoFillProviderMac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				103F92532F77DD8D00B39135 /* Exceptions for "AutoFillProviderMac" folder in "AutoFillProviderMac" target */,
+			);
+			path = AutoFillProviderMac;
+			sourceTree = "<group>";
+		};
 		1054FF832F76F11900F83A9C /* mypwdtool */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				109A4B432F7716A000692029 /* Exceptions for "mypwdtool" folder in "mypwdtool" target */,
+				103F925A2F77DE4100B39135 /* Exceptions for "mypwdtool" folder in "AutoFillProvider" target */,
+				103F925B2F77DE4100B39135 /* Exceptions for "mypwdtool" folder in "AutoFillProviderMac" target */,
 			);
 			path = mypwdtool;
 			sourceTree = "<group>";
@@ -32,6 +139,22 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		103F92222F77DD1100B39135 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				103F92282F77DD1100B39135 /* AuthenticationServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		103F92402F77DD8D00B39135 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				103F92442F77DD8D00B39135 /* AuthenticationServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1054FF7E2F76F11900F83A9C /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -42,10 +165,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		103F92262F77DD1100B39135 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				103F92272F77DD1100B39135 /* AuthenticationServices.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		1054FF782F76F11900F83A9C = {
 			isa = PBXGroup;
 			children = (
 				1054FF832F76F11900F83A9C /* mypwdtool */,
+				103F92292F77DD1100B39135 /* AutoFillProvider */,
+				103F92452F77DD8D00B39135 /* AutoFillProviderMac */,
+				103F92262F77DD1100B39135 /* Frameworks */,
 				1054FF822F76F11900F83A9C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -54,6 +188,8 @@
 			isa = PBXGroup;
 			children = (
 				1054FF812F76F11900F83A9C /* My Pwd Tool.app */,
+				103F92252F77DD1100B39135 /* AutoFillProvider.appex */,
+				103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -61,6 +197,50 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		103F92242F77DD1100B39135 /* AutoFillProvider */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 103F92342F77DD1200B39135 /* Build configuration list for PBXNativeTarget "AutoFillProvider" */;
+			buildPhases = (
+				103F92212F77DD1100B39135 /* Sources */,
+				103F92222F77DD1100B39135 /* Frameworks */,
+				103F92232F77DD1100B39135 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				103F92292F77DD1100B39135 /* AutoFillProvider */,
+			);
+			name = AutoFillProvider;
+			packageProductDependencies = (
+			);
+			productName = AutoFillProvider;
+			productReference = 103F92252F77DD1100B39135 /* AutoFillProvider.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		103F92422F77DD8D00B39135 /* AutoFillProviderMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 103F92502F77DD8D00B39135 /* Build configuration list for PBXNativeTarget "AutoFillProviderMac" */;
+			buildPhases = (
+				103F923F2F77DD8D00B39135 /* Sources */,
+				103F92402F77DD8D00B39135 /* Frameworks */,
+				103F92412F77DD8D00B39135 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				103F92452F77DD8D00B39135 /* AutoFillProviderMac */,
+			);
+			name = AutoFillProviderMac;
+			packageProductDependencies = (
+			);
+			productName = AutoFillProviderMac;
+			productReference = 103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		1054FF802F76F11900F83A9C /* mypwdtool */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1054FF8C2F76F11B00F83A9C /* Build configuration list for PBXNativeTarget "mypwdtool" */;
@@ -68,10 +248,13 @@
 				1054FF7D2F76F11900F83A9C /* Sources */,
 				1054FF7E2F76F11900F83A9C /* Frameworks */,
 				1054FF7F2F76F11900F83A9C /* Resources */,
+				103F92382F77DD1200B39135 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				103F92322F77DD1200B39135 /* PBXTargetDependency */,
+				103F924E2F77DD8D00B39135 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				1054FF832F76F11900F83A9C /* mypwdtool */,
@@ -93,6 +276,12 @@
 				LastSwiftUpdateCheck = 2640;
 				LastUpgradeCheck = 2640;
 				TargetAttributes = {
+					103F92242F77DD1100B39135 = {
+						CreatedOnToolsVersion = 26.4;
+					};
+					103F92422F77DD8D00B39135 = {
+						CreatedOnToolsVersion = 26.4;
+					};
 					1054FF802F76F11900F83A9C = {
 						CreatedOnToolsVersion = 26.4;
 					};
@@ -113,11 +302,27 @@
 			projectRoot = "";
 			targets = (
 				1054FF802F76F11900F83A9C /* mypwdtool */,
+				103F92242F77DD1100B39135 /* AutoFillProvider */,
+				103F92422F77DD8D00B39135 /* AutoFillProviderMac */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		103F92232F77DD1100B39135 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		103F92412F77DD8D00B39135 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1054FF7F2F76F11900F83A9C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -128,6 +333,20 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		103F92212F77DD1100B39135 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		103F923F2F77DD8D00B39135 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1054FF7D2F76F11900F83A9C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -137,7 +356,153 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		103F92322F77DD1200B39135 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = 103F92242F77DD1100B39135 /* AutoFillProvider */;
+			targetProxy = 103F92312F77DD1200B39135 /* PBXContainerItemProxy */;
+		};
+		103F924E2F77DD8D00B39135 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				macos,
+			);
+			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;
+			targetProxy = 103F924D2F77DD8D00B39135 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		103F92352F77DD1200B39135 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AutoFillProvider/AutoFillProvider.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UNL3JQNL44;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AutoFillProvider/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = AutoFillProvider;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.AutoFillProvider;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		103F92362F77DD1200B39135 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AutoFillProvider/AutoFillProvider.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UNL3JQNL44;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AutoFillProvider/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = AutoFillProvider;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.AutoFillProvider;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		103F92512F77DD8D00B39135 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AutoFillProviderMac/AutoFillProviderMac.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UNL3JQNL44;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AutoFillProviderMac/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = AutoFillProviderMac;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.AutoFillProviderMac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		103F92522F77DD8D00B39135 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AutoFillProviderMac/AutoFillProviderMac.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UNL3JQNL44;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AutoFillProviderMac/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = AutoFillProviderMac;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.AutoFillProviderMac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 		1054FF8A2F76F11B00F83A9C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -355,6 +720,24 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		103F92342F77DD1200B39135 /* Build configuration list for PBXNativeTarget "AutoFillProvider" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				103F92352F77DD1200B39135 /* Debug */,
+				103F92362F77DD1200B39135 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		103F92502F77DD8D00B39135 /* Build configuration list for PBXNativeTarget "AutoFillProviderMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				103F92512F77DD8D00B39135 /* Debug */,
+				103F92522F77DD8D00B39135 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		1054FF7C2F76F11900F83A9C /* Build configuration list for PBXProject "mypwdtool" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

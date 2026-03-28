@@ -52,8 +52,9 @@ final class DatabaseManager: ObservableObject {
     // MARK: - Public API
 
     /// Called on launch: opens the vault saved from a previous session.
+    /// Pass readOnly: true in extension contexts to avoid holding write locks.
     @discardableResult
-    func openSavedVault() -> Bool {
+    func openSavedVault(readOnly: Bool = false) -> Bool {
         #if os(macOS)
         // Directory-bookmark approach (current): access the parent directory so
         // SQLite can create -journal sibling files within the sandbox.
@@ -73,10 +74,15 @@ final class DatabaseManager: ObservableObject {
                 ) {
                     UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultDirBookmarkKey)
                 }
-                let fileURL = URL(fileURLWithPath: filePath)
-                guard FileManager.default.fileExists(atPath: filePath) else { return false }
+                // Derive the file URL from the resolved security-scoped directory URL.
+                // Using the stored plain path with sqlite3_open can fail with SQLITE_READONLY
+                // if the OS canonical path of the resolved bookmark differs from the stored
+                // string (common with iCloud Drive symlinks).
+                let filename = URL(fileURLWithPath: filePath).lastPathComponent
+                let fileURL  = secDirURL.appendingPathComponent(filename)
+                guard FileManager.default.fileExists(atPath: fileURL.path) else { return false }
                 do {
-                    try openWithDirectoryAccess(fileURL: fileURL, dirURL: secDirURL)
+                    try openWithDirectoryAccess(fileURL: fileURL, dirURL: secDirURL, readOnly: readOnly)
                     return true
                 } catch {
                     print("[DB] openSavedVault failed: \(error)")
@@ -98,7 +104,7 @@ final class DatabaseManager: ObservableObject {
             ) {
                 if FileManager.default.fileExists(atPath: secURL.path) {
                     do {
-                        try openWithFileAccess(secURL)
+                        try openWithFileAccess(secURL, readOnly: readOnly)
                         return true
                     } catch {
                         print("[DB] openSavedVault (legacy) failed: \(error)")
@@ -132,7 +138,7 @@ final class DatabaseManager: ObservableObject {
                     securityScopedURL = folderURL
                 }
                 do {
-                    try openCore(at: fileURL)
+                    try openCore(at: fileURL, readOnly: readOnly)
                     return true
                 } catch {
                     securityScopedURL?.stopAccessingSecurityScopedResource()
@@ -167,7 +173,7 @@ final class DatabaseManager: ObservableObject {
                     securityScopedURL = fileURL
                 }
                 do {
-                    try openCore(at: fileURL)
+                    try openCore(at: fileURL, readOnly: readOnly)
                     return true
                 } catch {
                     securityScopedURL?.stopAccessingSecurityScopedResource()
@@ -185,7 +191,7 @@ final class DatabaseManager: ObservableObject {
             let url = URL(fileURLWithPath: path)
             guard FileManager.default.fileExists(atPath: path) else { return false }
             do {
-                try openCore(at: url)
+                try openCore(at: url, readOnly: readOnly)
                 return true
             } catch {
                 print("[DB] openSavedVault failed: \(error)")
@@ -235,7 +241,10 @@ final class DatabaseManager: ObservableObject {
                 relativeTo: nil,
                 bookmarkDataIsStale: &stale
             ) {
-                try openWithDirectoryAccess(fileURL: panelURL, dirURL: secDirURL)
+                // Use URL derived from the resolved security-scoped dir URL (not the
+                // raw panel URL) so the sandbox canonical path matches the file access.
+                let fileURL = secDirURL.appendingPathComponent(panelURL.lastPathComponent)
+                try openWithDirectoryAccess(fileURL: fileURL, dirURL: secDirURL)
                 return
             }
         }
@@ -301,28 +310,29 @@ final class DatabaseManager: ObservableObject {
     }
 
     // Opens the DB after starting security-scoped access on the parent directory.
-    private func openWithDirectoryAccess(fileURL: URL, dirURL: URL) throws {
+    private func openWithDirectoryAccess(fileURL: URL, dirURL: URL, readOnly: Bool = false) throws {
         close()
-        if dirURL.startAccessingSecurityScopedResource() {
-            securityScopedURL = dirURL
-        }
+        let accessed = dirURL.startAccessingSecurityScopedResource()
+        if accessed { securityScopedURL = dirURL }
         do {
-            try openCore(at: fileURL)
+            try openCore(at: fileURL, readOnly: readOnly)
         } catch {
-            securityScopedURL?.stopAccessingSecurityScopedResource()
-            securityScopedURL = nil
+            if accessed {
+                dirURL.stopAccessingSecurityScopedResource()
+                securityScopedURL = nil
+            }
             throw error
         }
     }
 
     // Opens the DB after starting security-scoped access on the file itself (legacy).
-    private func openWithFileAccess(_ url: URL) throws {
+    private func openWithFileAccess(_ url: URL, readOnly: Bool = false) throws {
         close()
         if url.startAccessingSecurityScopedResource() {
             securityScopedURL = url
         }
         do {
-            try openCore(at: url)
+            try openCore(at: url, readOnly: readOnly)
         } catch {
             securityScopedURL?.stopAccessingSecurityScopedResource()
             securityScopedURL = nil
@@ -331,10 +341,34 @@ final class DatabaseManager: ObservableObject {
     }
 
     // Core open: assumes security-scoped access already started if needed.
-    private func openCore(at url: URL) throws {
-        guard sqlite3_open(url.path, &db) == SQLITE_OK else {
+    // Pass readOnly: true in extension contexts to avoid holding write locks.
+    private func openCore(at url: URL, readOnly: Bool = false) throws {
+        let flags: Int32 = readOnly
+            ? SQLITE_OPEN_READONLY
+            : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+
+        // iCloud Drive (~/Library/Mobile Documents/) is managed by the FileProvider daemon,
+        // which intercepts open(2) O_RDWR and fcntl(F_WRLCK) unless the process has
+        // signalled write intent through NSFileCoordinator. NSOpenPanel does this
+        // automatically; the security-scoped bookmark restore path does not. Calling
+        // coordinate(writingItemAt:) with an empty block primes FileProvider so that the
+        // subsequent sqlite3_open_v2 call can acquire the write lock.
+        if !readOnly {
+            var coordError: NSError?
+            NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &coordError) { _ in }
+        }
+
+        let opened = sqlite3_open_v2(url.path, &db, flags, nil)
+        guard opened == SQLITE_OK else {
             let msg = String(cString: sqlite3_errmsg(db))
             throw DatabaseError.cannotOpenDatabase(msg)
+        }
+        // Confirm the database is actually writable (FileProvider can silently cause
+        // sqlite3_open_v2 to fall back to read-only even when SQLITE_OK is returned).
+        if !readOnly && sqlite3_db_readonly(db, nil) != 0 {
+            sqlite3_close(db)
+            db = nil
+            throw DatabaseError.cannotOpenDatabase("La base s'est ouverte en lecture seule (iCloud Drive). Réouvrez le coffre via le sélecteur de fichiers.")
         }
         do {
             execute("PRAGMA mmap_size=0;")
@@ -344,7 +378,7 @@ final class DatabaseManager: ObservableObject {
             execute("PRAGMA journal_mode=MEMORY;")
             execute("PRAGMA synchronous=FULL;")
             execute("PRAGMA foreign_keys=ON;")
-            try createTables()
+            if !readOnly { try createTables() }
         } catch {
             sqlite3_close(db)
             db = nil
@@ -352,7 +386,25 @@ final class DatabaseManager: ObservableObject {
         }
         currentVaultURL = url
         isOpen = true
+        if !readOnly { syncToAppGroup() }
         NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
+    }
+
+    /// Copies the current vault location from UserDefaults.standard to the App Group
+    /// container so the AutoFill extensions can find the vault file.
+    private func syncToAppGroup() {
+        let src = UserDefaults.standard
+        let dst = AppGroup.defaults
+        let dataKeys   = [DatabaseManager.vaultDirBookmarkKey, DatabaseManager.vaultBookmarkKey]
+        let stringKeys = [DatabaseManager.vaultPathKey]
+        for key in dataKeys   {
+            if let v = src.data(forKey: key)   { dst.set(v, forKey: key) }
+            else                               { dst.removeObject(forKey: key) }
+        }
+        for key in stringKeys {
+            if let v = src.string(forKey: key) { dst.set(v, forKey: key) }
+            else                               { dst.removeObject(forKey: key) }
+        }
     }
 
     func close() {

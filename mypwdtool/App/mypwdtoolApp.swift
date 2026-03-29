@@ -1,5 +1,22 @@
 import SwiftUI
 
+extension Notification.Name {
+    static let newEntryRequested = Notification.Name("newEntryRequested")
+}
+
+// MARK: - Commands
+
+struct AppCommands: Commands {
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Nouvelle entrée") {
+                NotificationCenter.default.post(name: .newEntryRequested, object: nil)
+            }
+            .keyboardShortcut("n")
+        }
+    }
+}
+
 @main
 struct mypwdtoolApp: App {
 
@@ -18,6 +35,7 @@ struct mypwdtoolApp: App {
                 .environmentObject(mpManager)
                 .environmentObject(db)
         }
+        .commands { AppCommands() }
 
         #if os(macOS)
         .windowStyle(.titleBar)

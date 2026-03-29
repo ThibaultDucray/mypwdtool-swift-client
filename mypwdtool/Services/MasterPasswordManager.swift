@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 import Combine
 import AuthenticationServices
+import LocalAuthentication
 
 // MARK: - MasterPasswordManager
 
@@ -120,6 +121,29 @@ final class MasterPasswordManager: ObservableObject {
         if elapsed >= Double(expiryHours) { lock() }
     }
 
+    // MARK: - Biometric unlock
+
+    /// Whether the device has biometrics enrolled and a saved key is available.
+    var canUnlockWithBiometrics: Bool {
+        BiometricKeyStore.isAvailable && BiometricKeyStore.hasKey
+    }
+
+    var biometryType: LABiometryType { BiometricKeyStore.biometryType }
+
+    /// Tries to unlock with biometrics. Returns `true` on success.
+    /// On failure (user cancel, no biometrics, key missing) returns `false` — caller
+    /// should fall through to the master-password UI.
+    @MainActor
+    func unlockWithBiometrics() async -> Bool {
+        do {
+            let key = try await BiometricKeyStore.load(reason: "Déverrouiller My Pwd Tool")
+            unlock(key: key)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     // MARK: - Private
 
     private func unlock(key: SymmetricKey) {
@@ -127,6 +151,8 @@ final class MasterPasswordManager: ObservableObject {
         unlockTime   = Date()
         isUnlocked   = true
         scheduleExpiryTimer()
+        // Persist key for biometric re-unlock (after expiry or app relaunch).
+        BiometricKeyStore.save(key)
         populateCredentialStore()
     }
 
@@ -145,7 +171,7 @@ final class MasterPasswordManager: ObservableObject {
             )
             identities.append(identity)
         }
-        ASCredentialIdentityStore.shared.replaceCredentialIdentities(with: identities) { _, _ in }
+        Task { try? await ASCredentialIdentityStore.shared.replaceCredentialIdentities(identities) }
     }
 
     private func scheduleExpiryTimer() {

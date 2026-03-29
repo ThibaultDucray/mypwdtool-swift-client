@@ -29,6 +29,9 @@ struct EntryListView: View {
             }
         }
         .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
+        .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in
+            showCreateSheet = true
+        }
         .sheet(isPresented: $showCreateSheet) {
             NavigationStack {
                 EntryDetailView(

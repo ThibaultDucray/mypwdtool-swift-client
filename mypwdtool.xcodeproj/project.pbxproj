@@ -74,6 +74,7 @@
 				Crypto/CryptoManager.swift,
 				Database/DatabaseManager.swift,
 				Models/Entry.swift,
+				Services/BiometricKeyStore.swift,
 				Services/MasterPasswordManager.swift,
 				Shared/AppGroup.swift,
 			);
@@ -86,6 +87,7 @@
 				Crypto/CryptoManager.swift,
 				Database/DatabaseManager.swift,
 				Models/Entry.swift,
+				Services/BiometricKeyStore.swift,
 				Services/MasterPasswordManager.swift,
 				Shared/AppGroup.swift,
 			);

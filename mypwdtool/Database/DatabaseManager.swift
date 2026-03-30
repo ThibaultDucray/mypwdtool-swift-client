@@ -496,19 +496,42 @@ final class DatabaseManager: ObservableObject {
             value TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS vault (
+            vault_id       TEXT PRIMARY KEY,
+            schema_version INTEGER NOT NULL DEFAULT 1,
+            created_at     TEXT NOT NULL,
+            updated_at     TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS vault_kdf (
+            vault_id       TEXT NOT NULL PRIMARY KEY,
+            kdf_algorithm  TEXT NOT NULL DEFAULT 'PBKDF2_SHA256',
+            kdf_salt       BLOB NOT NULL,
+            kdf_iterations INTEGER NOT NULL DEFAULT 400000,
+            FOREIGN KEY (vault_id) REFERENCES vault(vault_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS vault_keys (
+            vault_id    TEXT NOT NULL PRIMARY KEY,
+            wrapped_dek BLOB NOT NULL,
+            updated_at  TEXT NOT NULL,
+            FOREIGN KEY (vault_id) REFERENCES vault(vault_id)
+        );
+
         CREATE TABLE IF NOT EXISTS entries (
-            id                   TEXT PRIMARY KEY,
-            name                 TEXT NOT NULL,
-            username             TEXT,
-            website              TEXT,
-            encrypted_password   TEXT,
-            encrypted_note       TEXT,
+            id                    TEXT PRIMARY KEY,
+            name                  TEXT NOT NULL,
+            username              TEXT,
+            website               TEXT,
+            encrypted_password    TEXT,
+            encrypted_note        TEXT,
             encrypted_card_number TEXT,
             encrypted_card_expiry TEXT,
             encrypted_card_cvv    TEXT,
-            entry_type           TEXT NOT NULL DEFAULT 'login',
-            created_at           TEXT NOT NULL,
-            updated_at           TEXT NOT NULL
+            entry_type            TEXT NOT NULL DEFAULT 'login',
+            created_at            TEXT NOT NULL,
+            updated_at            TEXT NOT NULL,
+            crypto_version        INTEGER NOT NULL DEFAULT 0
         );
 
         CREATE TABLE IF NOT EXISTS password_history (
@@ -522,6 +545,20 @@ final class DatabaseManager: ObservableObject {
 
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+
+        // Add crypto_version column to entries if upgrading from an older schema
+        // (CREATE TABLE IF NOT EXISTS won't add new columns to existing tables)
+        sqlite3_exec(db,
+            "ALTER TABLE entries ADD COLUMN crypto_version INTEGER NOT NULL DEFAULT 0;",
+            nil, nil, nil)
+        // Add new v1 tables to existing databases that predate them
+        for ddl in [
+            "CREATE TABLE IF NOT EXISTS vault (vault_id TEXT PRIMARY KEY, schema_version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);",
+            "CREATE TABLE IF NOT EXISTS vault_kdf (vault_id TEXT NOT NULL PRIMARY KEY, kdf_algorithm TEXT NOT NULL DEFAULT 'PBKDF2_SHA256', kdf_salt BLOB NOT NULL, kdf_iterations INTEGER NOT NULL DEFAULT 400000, FOREIGN KEY (vault_id) REFERENCES vault(vault_id));",
+            "CREATE TABLE IF NOT EXISTS vault_keys (vault_id TEXT NOT NULL PRIMARY KEY, wrapped_dek BLOB NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY (vault_id) REFERENCES vault(vault_id));"
+        ] {
+            sqlite3_exec(db, ddl, nil, nil, nil)
         }
     }
 
@@ -559,8 +596,8 @@ final class DatabaseManager: ObservableObject {
         INSERT INTO entries
             (id, name, username, website, encrypted_password, encrypted_note,
              encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
-             entry_type, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?);
+             entry_type, created_at, updated_at, crypto_version)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -582,7 +619,7 @@ final class DatabaseManager: ObservableObject {
             name = ?, username = ?, website = ?,
             encrypted_password = ?, encrypted_note = ?,
             encrypted_card_number = ?, encrypted_card_expiry = ?, encrypted_card_cvv = ?,
-            entry_type = ?, created_at = ?, updated_at = ?
+            entry_type = ?, created_at = ?, updated_at = ?, crypto_version = ?
         WHERE id = ?;
         """
         var stmt: OpaquePointer?
@@ -603,7 +640,8 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 9,  entry.entryType.rawValue, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 10, iso8601(entry.createdAt), -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 11, iso8601(entry.updatedAt), -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 12, entry.id.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int(stmt,  12, Int32(entry.cryptoVersion))
+        sqlite3_bind_text(stmt, 13, entry.id.uuidString, -1, SQLITE_TRANSIENT)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
@@ -690,52 +728,203 @@ final class DatabaseManager: ObservableObject {
         return results
     }
 
-    // MARK: - Re-encryption (master password change)
+    // MARK: - Vault metadata (v1)
 
-    func reEncryptAll(oldKey: SymmetricKey, newKey: SymmetricKey) throws {
+    /// Returns the vault_id stored in the `vault` table, or nil if not yet initialised.
+    var vaultID: UUID? {
+        let sql = "SELECT vault_id FROM vault LIMIT 1;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK,
+              sqlite3_step(stmt) == SQLITE_ROW,
+              let ptr = sqlite3_column_text(stmt, 0)
+        else { return nil }
+        return UUID(uuidString: String(cString: ptr))
+    }
+
+    /// Returns true if the v1 schema (vault table with a row) is present.
+    var isV1Schema: Bool { vaultID != nil }
+
+    /// Returns true if a wrapped DEK is stored for this vault.
+    var hasWrappedDEK: Bool {
+        let sql = "SELECT COUNT(*) FROM vault_keys;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK,
+              sqlite3_step(stmt) == SQLITE_ROW
+        else { return false }
+        return sqlite3_column_int(stmt, 0) > 0
+    }
+
+    struct KDFParams {
+        let salt: Data
+        let iterations: Int
+        let algorithm: String
+    }
+
+    func getKDFParams() -> KDFParams? {
+        let sql = "SELECT kdf_salt, kdf_iterations, kdf_algorithm FROM vault_kdf LIMIT 1;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK,
+              sqlite3_step(stmt) == SQLITE_ROW
+        else { return nil }
+        guard let saltPtr = sqlite3_column_blob(stmt, 0) else { return nil }
+        let saltLen = Int(sqlite3_column_bytes(stmt, 0))
+        let salt = Data(bytes: saltPtr, count: saltLen)
+        let iterations = Int(sqlite3_column_int(stmt, 1))
+        let algorithm = sqlite3_column_text(stmt, 2).map { String(cString: $0) } ?? "PBKDF2_SHA256"
+        return KDFParams(salt: salt, iterations: iterations, algorithm: algorithm)
+    }
+
+    func getWrappedDEK() -> Data? {
+        let sql = "SELECT wrapped_dek FROM vault_keys LIMIT 1;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK,
+              sqlite3_step(stmt) == SQLITE_ROW,
+              let ptr = sqlite3_column_blob(stmt, 0)
+        else { return nil }
+        let len = Int(sqlite3_column_bytes(stmt, 0))
+        return Data(bytes: ptr, count: len)
+    }
+
+    /// Creates the vault row and stores KDF params + wrapped DEK (first v1 setup or after v0→v1 migration).
+    func saveV1Keys(vaultID: UUID, kdfSalt: Data, kdfIterations: Int, wrappedDEK: Data) {
+        let now = iso8601(Date())
+        let vid = vaultID.uuidString
+
+        sqlite3_exec(db, "BEGIN;", nil, nil, nil)
+
+        // Insert or replace vault row
+        var s1: OpaquePointer?
+        defer { sqlite3_finalize(s1) }
+        sqlite3_prepare_v2(db,
+            "INSERT OR REPLACE INTO vault (vault_id, schema_version, created_at, updated_at) VALUES (?,1,?,?);",
+            -1, &s1, nil)
+        sqlite3_bind_text(s1, 1, vid,  -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(s1, 2, now,  -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(s1, 3, now,  -1, SQLITE_TRANSIENT)
+        sqlite3_step(s1)
+
+        // Insert or replace KDF params
+        var s2: OpaquePointer?
+        defer { sqlite3_finalize(s2) }
+        sqlite3_prepare_v2(db,
+            "INSERT OR REPLACE INTO vault_kdf (vault_id, kdf_algorithm, kdf_salt, kdf_iterations) VALUES (?,'PBKDF2_SHA256',?,?);",
+            -1, &s2, nil)
+        sqlite3_bind_text(s2, 1, vid, -1, SQLITE_TRANSIENT)
+        kdfSalt.withUnsafeBytes { _ = sqlite3_bind_blob(s2, 2, $0.baseAddress, Int32($0.count), SQLITE_TRANSIENT) }
+        sqlite3_bind_int(s2, 3, Int32(kdfIterations))
+        sqlite3_step(s2)
+
+        // Insert or replace wrapped DEK
+        var s3: OpaquePointer?
+        defer { sqlite3_finalize(s3) }
+        sqlite3_prepare_v2(db,
+            "INSERT OR REPLACE INTO vault_keys (vault_id, wrapped_dek, updated_at) VALUES (?,?,?);",
+            -1, &s3, nil)
+        sqlite3_bind_text(s3, 1, vid, -1, SQLITE_TRANSIENT)
+        wrappedDEK.withUnsafeBytes { _ = sqlite3_bind_blob(s3, 2, $0.baseAddress, Int32($0.count), SQLITE_TRANSIENT) }
+        sqlite3_bind_text(s3, 3, now, -1, SQLITE_TRANSIENT)
+        sqlite3_step(s3)
+
+        sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+    }
+
+    /// Updates only the wrapped DEK and KDF params (password change — no entry re-encryption).
+    func rewrapDEK(vaultID: UUID, newKDFSalt: Data, newIterations: Int, newWrappedDEK: Data) {
+        let now = iso8601(Date())
+        let vid = vaultID.uuidString
+        sqlite3_exec(db, "BEGIN;", nil, nil, nil)
+
+        var s1: OpaquePointer?
+        defer { sqlite3_finalize(s1) }
+        sqlite3_prepare_v2(db,
+            "INSERT OR REPLACE INTO vault_kdf (vault_id, kdf_algorithm, kdf_salt, kdf_iterations) VALUES (?,'PBKDF2_SHA256',?,?);",
+            -1, &s1, nil)
+        sqlite3_bind_text(s1, 1, vid, -1, SQLITE_TRANSIENT)
+        newKDFSalt.withUnsafeBytes { _ = sqlite3_bind_blob(s1, 2, $0.baseAddress, Int32($0.count), SQLITE_TRANSIENT) }
+        sqlite3_bind_int(s1, 3, Int32(newIterations))
+        sqlite3_step(s1)
+
+        var s2: OpaquePointer?
+        defer { sqlite3_finalize(s2) }
+        sqlite3_prepare_v2(db,
+            "INSERT OR REPLACE INTO vault_keys (vault_id, wrapped_dek, updated_at) VALUES (?,?,?);",
+            -1, &s2, nil)
+        sqlite3_bind_text(s2, 1, vid, -1, SQLITE_TRANSIENT)
+        newWrappedDEK.withUnsafeBytes { _ = sqlite3_bind_blob(s2, 2, $0.baseAddress, Int32($0.count), SQLITE_TRANSIENT) }
+        sqlite3_bind_text(s2, 3, now, -1, SQLITE_TRANSIENT)
+        sqlite3_step(s2)
+
+        sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+    }
+
+    // MARK: - V0 → V1 one-shot migration
+
+    /// Re-encrypts all entry fields from the v0 key (KEK=MP-derived) to the v1 DEK with AAD.
+    /// Called once after the first unlock of a v0 vault. Sets crypto_version=1 on each entry.
+    func migrateEntriesV0toV1(v0Key: SymmetricKey, dek: SymmetricKey, vaultID: UUID) throws {
         let entries = try fetchAllEntries()
 
         sqlite3_exec(db, "BEGIN TRANSACTION;", nil, nil, nil)
-
         do {
             for entry in entries {
+                guard entry.cryptoVersion == 0 else { continue }
                 var updated = entry
 
                 if let enc = entry.encryptedPassword {
-                    updated.encryptedPassword = try CryptoManager.reEncrypt(enc, oldKey: oldKey, newKey: newKey)
+                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
+                    updated.encryptedPassword = try CryptoManager.encryptV1(plain, key: dek,
+                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
                 }
                 if let enc = entry.encryptedNote {
-                    updated.encryptedNote = try CryptoManager.reEncrypt(enc, oldKey: oldKey, newKey: newKey)
+                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
+                    updated.encryptedNote = try CryptoManager.encryptV1(plain, key: dek,
+                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "note"))
                 }
                 if let enc = entry.encryptedCardNumber {
-                    updated.encryptedCardNumber = try CryptoManager.reEncrypt(enc, oldKey: oldKey, newKey: newKey)
+                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
+                    updated.encryptedCardNumber = try CryptoManager.encryptV1(plain, key: dek,
+                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "card_number"))
                 }
                 if let enc = entry.encryptedCardExpiry {
-                    updated.encryptedCardExpiry = try CryptoManager.reEncrypt(enc, oldKey: oldKey, newKey: newKey)
+                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
+                    updated.encryptedCardExpiry = try CryptoManager.encryptV1(plain, key: dek,
+                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "card_expiry"))
                 }
                 if let enc = entry.encryptedCardCVV {
-                    updated.encryptedCardCVV = try CryptoManager.reEncrypt(enc, oldKey: oldKey, newKey: newKey)
+                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
+                    updated.encryptedCardCVV = try CryptoManager.encryptV1(plain, key: dek,
+                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "card_cvv"))
                 }
+                updated.cryptoVersion = 1
                 try updateEntry(updated)
             }
 
-            let historySql = "SELECT id, encrypted_password FROM password_history;"
+            // Migrate password_history blobs
+            let histSQL = "SELECT id, entry_id, encrypted_password FROM password_history;"
             var stmt: OpaquePointer?
             defer { sqlite3_finalize(stmt) }
-            if sqlite3_prepare_v2(db, historySql, -1, &stmt, nil) == SQLITE_OK {
+            if sqlite3_prepare_v2(db, histSQL, -1, &stmt, nil) == SQLITE_OK {
                 while sqlite3_step(stmt) == SQLITE_ROW {
                     guard
-                        let histId = col(stmt, 0),
-                        let enc    = col(stmt, 1),
-                        let newEnc = try? CryptoManager.reEncrypt(enc, oldKey: oldKey, newKey: newKey)
+                        let histIDStr  = col(stmt, 0),
+                        let entryIDStr = col(stmt, 1),
+                        let entryUUID  = UUID(uuidString: entryIDStr),
+                        let enc        = col(stmt, 2),
+                        let plain      = try? CryptoManager.decrypt(enc, key: v0Key)
                     else { continue }
-                    let updateSql = "UPDATE password_history SET encrypted_password = ? WHERE id = ?;"
-                    var upStmt: OpaquePointer?
-                    defer { sqlite3_finalize(upStmt) }
-                    if sqlite3_prepare_v2(db, updateSql, -1, &upStmt, nil) == SQLITE_OK {
-                        sqlite3_bind_text(upStmt, 1, newEnc, -1, SQLITE_TRANSIENT)
-                        sqlite3_bind_text(upStmt, 2, histId, -1, SQLITE_TRANSIENT)
-                        sqlite3_step(upStmt)
+                    let newEnc = try CryptoManager.encryptV1(plain, key: dek,
+                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entryUUID, fieldName: "password_history"))
+                    let upSQL = "UPDATE password_history SET encrypted_password = ? WHERE id = ?;"
+                    var up: OpaquePointer?
+                    defer { sqlite3_finalize(up) }
+                    if sqlite3_prepare_v2(db, upSQL, -1, &up, nil) == SQLITE_OK {
+                        sqlite3_bind_text(up, 1, newEnc, -1, SQLITE_TRANSIENT)
+                        sqlite3_bind_text(up, 2, histIDStr, -1, SQLITE_TRANSIENT)
+                        sqlite3_step(up)
                     }
                 }
             }
@@ -766,6 +955,7 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 10, entry.entryType.rawValue, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 11, iso8601(entry.createdAt), -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 12, iso8601(entry.updatedAt), -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int(stmt,  13, Int32(entry.cryptoVersion))
     }
 
     private func bindOptional(_ stmt: OpaquePointer?, index: Int32, value: String?) {
@@ -783,15 +973,17 @@ final class DatabaseManager: ObservableObject {
 
     private func rowToEntry(_ stmt: OpaquePointer?) -> Entry? {
         guard
-            let idStr  = col(stmt, 0).flatMap({ UUID(uuidString: $0) }),
-            let name   = col(stmt, 1),
-            let typeStr = col(stmt, 9),
-            let type   = EntryType(rawValue: typeStr),
+            let idStr      = col(stmt, 0).flatMap({ UUID(uuidString: $0) }),
+            let name       = col(stmt, 1),
+            let typeStr    = col(stmt, 9),
+            let type       = EntryType(rawValue: typeStr),
             let createdStr = col(stmt, 10),
             let updatedStr = col(stmt, 11),
-            let created = fromISO8601(createdStr),
-            let updated = fromISO8601(updatedStr)
+            let created    = fromISO8601(createdStr),
+            let updated    = fromISO8601(updatedStr)
         else { return nil }
+
+        let cryptoVersion = Int(sqlite3_column_int(stmt, 12))
 
         return Entry(
             id: idStr,
@@ -805,7 +997,8 @@ final class DatabaseManager: ObservableObject {
             encryptedCardCVV: col(stmt, 8),
             entryType: type,
             createdAt: created,
-            updatedAt: updated
+            updatedAt: updated,
+            cryptoVersion: cryptoVersion
         )
     }
 

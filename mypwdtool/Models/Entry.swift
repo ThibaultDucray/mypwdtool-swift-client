@@ -22,6 +22,8 @@ struct Entry: Identifiable, Equatable, Hashable {
     var entryType: EntryType
     var createdAt: Date
     var updatedAt: Date
+    /// 0 = v0 (direct MP-derived key, no AAD), 1 = v1 (DEK + AAD)
+    var cryptoVersion: Int
 
     init(
         id: UUID = UUID(),
@@ -35,7 +37,8 @@ struct Entry: Identifiable, Equatable, Hashable {
         encryptedCardCVV: String? = nil,
         entryType: EntryType = .login,
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        cryptoVersion: Int = 1
     ) {
         self.id = id
         self.name = name
@@ -49,6 +52,7 @@ struct Entry: Identifiable, Equatable, Hashable {
         self.entryType = entryType
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.cryptoVersion = cryptoVersion
     }
 }
 

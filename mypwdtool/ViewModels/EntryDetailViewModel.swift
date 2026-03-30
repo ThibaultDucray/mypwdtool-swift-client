@@ -35,7 +35,7 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var generatedPassword: String = ""
     @Published var errorMessage: String?
     @Published var isSaved: Bool = false
-
+    
     // History (decrypted for display)
     @Published var passwordHistory: [(date: Date, password: String)] = []
 
@@ -67,11 +67,11 @@ final class EntryDetailViewModel: ObservableObject {
         website   = entry.website ?? ""
         entryType = entry.entryType
 
-        password  = (try? entry.encryptedPassword.flatMap { try CryptoManager.decrypt($0, key: key) }) ?? ""
-        note      = (try? entry.encryptedNote.flatMap     { try CryptoManager.decrypt($0, key: key) }) ?? ""
-        cardNumber = (try? entry.encryptedCardNumber.flatMap { try CryptoManager.decrypt($0, key: key) }) ?? ""
-        cardExpiry = (try? entry.encryptedCardExpiry.flatMap { try CryptoManager.decrypt($0, key: key) }) ?? ""
-        cardCVV    = (try? entry.encryptedCardCVV.flatMap    { try CryptoManager.decrypt($0, key: key) }) ?? ""
+        password   = (try? entry.encryptedPassword.flatMap  { try decryptField($0, entry: entry, field: "password",     key: key) }) ?? ""
+        note       = (try? entry.encryptedNote.flatMap      { try decryptField($0, entry: entry, field: "note",         key: key) }) ?? ""
+        cardNumber = (try? entry.encryptedCardNumber.flatMap { try decryptField($0, entry: entry, field: "card_number",  key: key) }) ?? ""
+        cardExpiry = (try? entry.encryptedCardExpiry.flatMap { try decryptField($0, entry: entry, field: "card_expiry",  key: key) }) ?? ""
+        cardCVV    = (try? entry.encryptedCardCVV.flatMap    { try decryptField($0, entry: entry, field: "card_cvv",     key: key) }) ?? ""
 
         loadPasswordHistory(entryId: entry.id)
     }
@@ -89,15 +89,24 @@ final class EntryDetailViewModel: ObservableObject {
         }
 
         do {
-            let encPassword    = try encryptIfNotEmpty(password, key: key)
-            let encNote        = try encryptIfNotEmpty(note,     key: key)
-            let encCardNumber  = try encryptIfNotEmpty(cardNumber, key: key)
-            let encCardExpiry  = try encryptIfNotEmpty(cardExpiry, key: key)
-            let encCardCVV     = try encryptIfNotEmpty(cardCVV,    key: key)
+            guard let vaultID = db.vaultID else {
+                errorMessage = "Vault non initialisé"
+                return
+            }
+            // New entries always use a fresh UUID so we can build AAD before insert
+            let targetID: UUID
+            if case .edit(let existing) = mode { targetID = existing.id } else { targetID = UUID() }
+
+            let encPassword   = try encryptFieldIfNotEmpty(password,    entryID: targetID, vaultID: vaultID, field: "password",    key: key)
+            let encNote       = try encryptFieldIfNotEmpty(note,        entryID: targetID, vaultID: vaultID, field: "note",        key: key)
+            let encCardNumber = try encryptFieldIfNotEmpty(cardNumber,  entryID: targetID, vaultID: vaultID, field: "card_number", key: key)
+            let encCardExpiry = try encryptFieldIfNotEmpty(cardExpiry,  entryID: targetID, vaultID: vaultID, field: "card_expiry", key: key)
+            let encCardCVV    = try encryptFieldIfNotEmpty(cardCVV,     entryID: targetID, vaultID: vaultID, field: "card_cvv",    key: key)
 
             switch mode {
             case .create:
                 let entry = Entry(
+                    id: targetID,
                     name: name.trimmingCharacters(in: .whitespaces),
                     username: nullIfEmpty(username),
                     website: nullIfEmpty(website),
@@ -106,30 +115,34 @@ final class EntryDetailViewModel: ObservableObject {
                     encryptedCardNumber: encCardNumber,
                     encryptedCardExpiry: encCardExpiry,
                     encryptedCardCVV: encCardCVV,
-                    entryType: entryType
+                    entryType: entryType,
+                    cryptoVersion: 1
                 )
                 try db.insertEntry(entry)
 
             case .edit(let existing):
-                // If password changed, archive old password in history
-                let oldDecryptedPassword = (try? existing.encryptedPassword.flatMap { try CryptoManager.decrypt($0, key: key) })
+                // Archive old password in history (already v1-encrypted; keep blob as-is)
+                let oldDecrypted = (try? existing.encryptedPassword.flatMap {
+                    try decryptField($0, entry: existing, field: "password", key: key)
+                })
                 let newPassword = nullIfEmpty(password)
-                if oldDecryptedPassword != newPassword, let oldEnc = existing.encryptedPassword {
+                if oldDecrypted != newPassword, let oldEnc = existing.encryptedPassword {
                     let hist = PasswordHistoryEntry(entryId: existing.id, encryptedPassword: oldEnc)
                     try db.insertPasswordHistory(hist)
                 }
 
                 var updated = existing
-                updated.name              = name.trimmingCharacters(in: .whitespaces)
-                updated.username          = nullIfEmpty(username)
-                updated.website           = nullIfEmpty(website)
-                updated.encryptedPassword = encPassword
-                updated.encryptedNote     = encNote
+                updated.name                = name.trimmingCharacters(in: .whitespaces)
+                updated.username            = nullIfEmpty(username)
+                updated.website             = nullIfEmpty(website)
+                updated.encryptedPassword   = encPassword
+                updated.encryptedNote       = encNote
                 updated.encryptedCardNumber = encCardNumber
                 updated.encryptedCardExpiry = encCardExpiry
                 updated.encryptedCardCVV    = encCardCVV
-                updated.entryType         = entryType
-                updated.updatedAt         = Date()
+                updated.entryType           = entryType
+                updated.updatedAt           = Date()
+                updated.cryptoVersion       = 1
                 try db.updateEntry(updated)
             }
 
@@ -166,19 +179,34 @@ final class EntryDetailViewModel: ObservableObject {
     // MARK: - Password History
 
     private func loadPasswordHistory(entryId: UUID) {
-        guard let key = MasterPasswordManager.shared.key else { return }
+        guard let key = MasterPasswordManager.shared.key,
+              let vaultID = db.vaultID else { return }
         let rawHistory = (try? db.fetchPasswordHistory(for: entryId)) ?? []
         passwordHistory = rawHistory.compactMap { h in
-            guard let pwd = try? CryptoManager.decrypt(h.encryptedPassword, key: key) else { return nil }
-            return (date: h.changedAt, password: pwd)
+            let aad = CryptoManager.aad(vaultID: vaultID, entryID: entryId, fieldName: "password_history")
+            let plain = (try? CryptoManager.decryptV1(h.encryptedPassword, key: key, aad: aad))
+                     ?? (try? CryptoManager.decrypt(h.encryptedPassword, key: key))
+            return plain.map { (date: h.changedAt, password: $0) }
         }
     }
 
-    // MARK: - Private helpers
+    // MARK: - Crypto helpers
 
-    private func encryptIfNotEmpty(_ text: String, key: SymmetricKey) throws -> String? {
+    /// Decrypts a field blob, auto-selecting v1 (AAD) or v0 based on entry.cryptoVersion.
+    private func decryptField(_ blob: String, entry: Entry, field: String, key: SymmetricKey) throws -> String {
+        if entry.cryptoVersion == 1, let vaultID = db.vaultID {
+            return try CryptoManager.decryptV1(blob, key: key,
+                aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
+        }
+        return try CryptoManager.decrypt(blob, key: key)
+    }
+
+    /// Encrypts a field with v1 (DEK + AAD). Returns nil if text is empty.
+    private func encryptFieldIfNotEmpty(_ text: String, entryID: UUID, vaultID: UUID,
+                                        field: String, key: SymmetricKey) throws -> String? {
         guard !text.isEmpty else { return nil }
-        return try CryptoManager.encrypt(text, key: key)
+        return try CryptoManager.encryptV1(text, key: key,
+            aad: CryptoManager.aad(vaultID: vaultID, entryID: entryID, fieldName: field))
     }
 
     private func nullIfEmpty(_ text: String) -> String? {

@@ -1,5 +1,6 @@
 import AuthenticationServices
 import SwiftUI
+import CryptoKit
 
 final class CredentialProviderViewController: ASCredentialProviderViewController {
 
@@ -101,7 +102,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         guard
             let key    = MasterPasswordManager.shared.key,
             let encPwd = entry.encryptedPassword,
-            let pwd    = try? CryptoManager.decrypt(encPwd, key: key)
+            let pwd    = decryptPassword(encPwd, entry: entry, key: key)
         else {
             DatabaseManager.shared.close()
             extensionContext.cancelRequest(
@@ -123,9 +124,17 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let entries = try? DatabaseManager.shared.fetchAllEntries(),
             let entry   = entries.first(where: { $0.id == entryId }),
             let encPwd  = entry.encryptedPassword,
-            let pwd     = try? CryptoManager.decrypt(encPwd, key: key)
+            let pwd     = decryptPassword(encPwd, entry: entry, key: key)
         else { return nil }
         return ASPasswordCredential(user: entry.username ?? "", password: pwd)
+    }
+
+    private func decryptPassword(_ blob: String, entry: Entry, key: SymmetricKey) -> String? {
+        if entry.cryptoVersion == 1, let vaultID = DatabaseManager.shared.vaultID {
+            return try? CryptoManager.decryptV1(blob, key: key,
+                aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
+        }
+        return try? CryptoManager.decrypt(blob, key: key)
     }
 
     private func embed<V: View>(_ swiftUIView: V) {

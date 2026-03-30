@@ -78,9 +78,10 @@ struct SettingsView: View {
 
                 Section("À propos") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
-                    LabeledContent("Chiffrement", value: "AES-256-GCM")
-                    LabeledContent("Dérivation de clé", value: "PBKDF2-SHA256 · 100k iter.")
-                    LabeledContent("Stockage", value: "SQLite · cloud ou local")
+                    LabeledContent("Chiffrement", value: "AES-256-GCM (DEK + KEK)")
+                    LabeledContent("Dérivation de clé", value: "PBKDF2-SHA256 · 400k iter.")
+                    LabeledContent("Données associées", value: "vault · entrée · champ")
+                    LabeledContent("Stockage", value: "SQLite · iCloud ou local")
                 }
 
                 if let msg = successMessage {
@@ -185,7 +186,7 @@ struct ChangeMasterPasswordView: View {
                     SecureField("Nouveau mot de passe", text: $newPassword)
                     SecureField("Confirmer le nouveau mot de passe", text: $confirmPassword)
                 } footer: {
-                    Text("Le changement re-chiffre toutes les entrées avec le nouveau mot de passe.")
+                    Text("Seule la clé de chiffrement (KEK) est recalculée. Les données restent inchangées.")
                         .font(.caption)
                 }
                 if let err = errorMessage {

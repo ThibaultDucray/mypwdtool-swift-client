@@ -78,7 +78,7 @@ struct EntryDetailView: View {
                     TextEditor(text: $viewModel.note)
                         .frame(minHeight: 80)
                 }
-
+                
                 if !viewModel.passwordHistory.isEmpty {
                     Section {
                         Button {
@@ -131,6 +131,7 @@ struct EntryDetailView: View {
                 Section("Informations") {
                     if let entry = (viewModel as AnyObject) as? EntryDetailViewModel {
                         // show dates if available through viewModel
+                        Text("Hello World")
                     }
                 }
             }

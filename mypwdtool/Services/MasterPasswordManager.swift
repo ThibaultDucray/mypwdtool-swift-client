@@ -6,7 +6,7 @@ import LocalAuthentication
 
 // MARK: - MasterPasswordManager
 
-/// Holds the derived AES key in memory. Never persists the master password or key.
+/// Holds the vault's DEK in memory. Never persists the master password or DEK.
 final class MasterPasswordManager: ObservableObject {
 
     static let shared = MasterPasswordManager()
@@ -14,7 +14,7 @@ final class MasterPasswordManager: ObservableObject {
     @Published private(set) var isUnlocked: Bool = false
     @Published private(set) var expiryHours: Int = AppSettings.defaultExpiryHours
 
-    private var symmetricKey: SymmetricKey?
+    private var symmetricKey: SymmetricKey?   // DEK while unlocked
     private var unlockTime: Date?
     private var expiryTimer: Timer?
 
@@ -26,36 +26,49 @@ final class MasterPasswordManager: ObservableObject {
 
     var key: SymmetricKey? { symmetricKey }
 
-    /// Sets up the app for first launch: generates salt, derives key, stores verification token.
+    /// First-time vault setup: generate DEK, derive KEK, wrap DEK, store.
     func setupMasterPassword(_ password: String) throws {
         let salt = CryptoManager.generateSalt()
-        let key  = try CryptoManager.deriveKey(from: password, salt: salt)
-        let token = try CryptoManager.createVerificationToken(key: key)
+        let kek  = try CryptoManager.deriveKey(from: password, salt: salt, iterations: 400_000)
+        let dek  = CryptoManager.generateDEK()
+        let wrappedDEK = try CryptoManager.wrapDEK(dek, withKEK: kek)
+        let vaultID = UUID()
 
         let db = DatabaseManager.shared
-        db.setSetting("pbkdf2_salt", value: salt.base64EncodedString())
-        db.setSetting("verification_token", value: token)
+        db.saveV1Keys(vaultID: vaultID, kdfSalt: salt, kdfIterations: 400_000, wrappedDEK: wrappedDEK)
 
-        unlock(key: key)
+        unlock(key: dek)
     }
 
     /// Attempts to unlock with the provided password. Returns true on success.
     @discardableResult
     func unlock(password: String) throws -> Bool {
-        guard
-            let saltB64  = DatabaseManager.shared.getSetting("pbkdf2_salt"),
-            let salt     = Data(base64Encoded: saltB64),
-            let token    = DatabaseManager.shared.getSetting("verification_token")
-        else { return false }
+        let db = DatabaseManager.shared
 
-        let key = try CryptoManager.deriveKey(from: password, salt: salt)
-        guard CryptoManager.verifyMasterPassword(token: token, key: key) else { return false }
+        // ── V1 path ──────────────────────────────────────────────────────────
+        if db.isV1Schema {
+            if db.hasWrappedDEK {
+                // Normal v1 unlock: derive KEK, unwrap DEK
+                guard let params = db.getKDFParams(), let wrappedDEK = db.getWrappedDEK() else {
+                    return false
+                }
+                let kek = try CryptoManager.deriveKey(from: password, salt: params.salt,
+                                                      iterations: params.iterations)
+                let dek = try CryptoManager.unwrapDEK(wrappedDEK, withKEK: kek)
+                unlock(key: dek)
+                return true
+            } else {
+                // Schema was migrated but no wrapped DEK yet (first unlock after v0→v1 schema migration).
+                // Fall through to v0 verify, then create DEK and migrate entries.
+                return try migrateV0Vault(password: password, db: db)
+            }
+        }
 
-        unlock(key: key)
-        return true
+        // ── V0 path (schema not yet migrated — should not normally happen post-install) ──
+        return try migrateV0Vault(password: password, db: db)
     }
 
-    /// Locks the vault (clears key from memory).
+    /// Locks the vault (clears DEK from memory).
     func lock() {
         symmetricKey = nil
         unlockTime   = nil
@@ -64,43 +77,38 @@ final class MasterPasswordManager: ObservableObject {
         expiryTimer = nil
     }
 
-    /// Returns true if the master password has been set (salt exists in DB).
     var hasMasterPassword: Bool {
-        DatabaseManager.shared.getSetting("pbkdf2_salt") != nil
+        let db = DatabaseManager.shared
+        if db.isV1Schema { return db.hasWrappedDEK }
+        return DatabaseManager.shared.getSetting("pbkdf2_salt") != nil
     }
 
-    /// Changes the master password: re-derives key, re-encrypts all data, updates stored token.
+    /// Changes master password: derives old KEK, unwraps DEK, derives new KEK, rewraps.
+    /// No entry re-encryption needed in v1.
     func changeMasterPassword(current currentPassword: String, new newPassword: String) throws {
-        guard
-            let saltB64 = DatabaseManager.shared.getSetting("pbkdf2_salt"),
-            let salt    = Data(base64Encoded: saltB64),
-            let token   = DatabaseManager.shared.getSetting("verification_token")
+        let db = DatabaseManager.shared
+        guard db.isV1Schema, db.hasWrappedDEK,
+              let vaultID  = db.vaultID,
+              let params   = db.getKDFParams(),
+              let wrapped  = db.getWrappedDEK()
         else { throw CryptoError.decryptionFailed }
 
-        let oldKey = try CryptoManager.deriveKey(from: currentPassword, salt: salt)
-        guard CryptoManager.verifyMasterPassword(token: token, key: oldKey) else {
-            throw CryptoError.decryptionFailed
-        }
+        let oldKEK = try CryptoManager.deriveKey(from: currentPassword, salt: params.salt,
+                                                  iterations: params.iterations)
+        let dek    = try CryptoManager.unwrapDEK(wrapped, withKEK: oldKEK)
 
-        // New salt + new key
-        let newSalt  = CryptoManager.generateSalt()
-        let newKey   = try CryptoManager.deriveKey(from: newPassword, salt: newSalt)
-        let newToken = try CryptoManager.createVerificationToken(key: newKey)
+        let newSalt    = CryptoManager.generateSalt()
+        let newKEK     = try CryptoManager.deriveKey(from: newPassword, salt: newSalt, iterations: 400_000)
+        let newWrapped = try CryptoManager.wrapDEK(dek, withKEK: newKEK)
 
-        // Re-encrypt all data
-        try DatabaseManager.shared.reEncryptAll(oldKey: oldKey, newKey: newKey)
+        db.rewrapDEK(vaultID: vaultID, newKDFSalt: newSalt, newIterations: 400_000,
+                     newWrappedDEK: newWrapped)
 
-        // Persist new salt & token
-        let db = DatabaseManager.shared
-        db.setSetting("pbkdf2_salt", value: newSalt.base64EncodedString())
-        db.setSetting("verification_token", value: newToken)
-
-        // Keep session alive with new key
-        unlock(key: newKey)
+        BiometricKeyStore.clear()
+        unlock(key: dek)
     }
 
     /// Call after switching to a different vault file.
-    /// Locks the session and reloads settings (e.g. expiry hours) from the new vault.
     func vaultDidChange() {
         lock()
         loadExpiryHours()
@@ -111,7 +119,6 @@ final class MasterPasswordManager: ObservableObject {
     func setExpiryHours(_ hours: Int) {
         expiryHours = hours
         DatabaseManager.shared.setSetting("expiry_hours", value: "\(hours)")
-        // Restart timer if currently unlocked
         if isUnlocked { scheduleExpiryTimer() }
     }
 
@@ -123,16 +130,12 @@ final class MasterPasswordManager: ObservableObject {
 
     // MARK: - Biometric unlock
 
-    /// Whether the device has biometrics enrolled and a saved key is available.
     var canUnlockWithBiometrics: Bool {
         BiometricKeyStore.isAvailable && BiometricKeyStore.hasKey
     }
 
     var biometryType: LABiometryType { BiometricKeyStore.biometryType }
 
-    /// Tries to unlock with biometrics. Returns `true` on success.
-    /// On failure (user cancel, no biometrics, key missing) returns `false` — caller
-    /// should fall through to the master-password UI.
     @MainActor
     func unlockWithBiometrics() async -> Bool {
         do {
@@ -151,13 +154,42 @@ final class MasterPasswordManager: ObservableObject {
         unlockTime   = Date()
         isUnlocked   = true
         scheduleExpiryTimer()
-        // Persist key for biometric re-unlock (after expiry or app relaunch).
         BiometricKeyStore.save(key)
         populateCredentialStore()
     }
 
-    /// Registers all login entries in the system's AutoFill credential identity store
-    /// so they appear in the QuickType bar without opening the extension.
+    /// V0 vault unlock + one-shot migration to v1.
+    /// Reads the v0 salt+token from the settings table, verifies the password,
+    /// then creates a DEK, re-encrypts all entries, and stores v1 keys.
+    private func migrateV0Vault(password: String, db: DatabaseManager) throws -> Bool {
+        guard
+            let saltB64 = db.getSetting("pbkdf2_salt"),
+            let salt    = Data(base64Encoded: saltB64),
+            let token   = db.getSetting("verification_token")
+        else { return false }
+
+        let v0Key = try CryptoManager.deriveKey(from: password, salt: salt, iterations: 100_000)
+        guard CryptoManager.verifyMasterPassword(token: token, key: v0Key) else { return false }
+
+        // Generate v1 keys
+        let newSalt    = CryptoManager.generateSalt()
+        let kek        = try CryptoManager.deriveKey(from: password, salt: newSalt, iterations: 400_000)
+        let dek        = CryptoManager.generateDEK()
+        let wrappedDEK = try CryptoManager.wrapDEK(dek, withKEK: kek)
+        let vaultID    = db.vaultID ?? UUID()   // reuse existing if schema was already seeded
+
+        // Migrate all entry blobs from v0Key → DEK
+        try db.migrateEntriesV0toV1(v0Key: v0Key, dek: dek, vaultID: vaultID)
+
+        // Persist v1 keys and clean up v0 settings
+        db.saveV1Keys(vaultID: vaultID, kdfSalt: newSalt, kdfIterations: 400_000, wrappedDEK: wrappedDEK)
+        db.setSetting("pbkdf2_salt", value: "")          // neutralise; schema keeps the column
+        db.setSetting("verification_token", value: "")
+
+        unlock(key: dek)
+        return true
+    }
+
     private func populateCredentialStore() {
         guard let entries = try? DatabaseManager.shared.fetchAllEntries() else { return }
         var identities: [ASPasswordCredentialIdentity] = []

@@ -6,9 +6,14 @@ struct AutoFillUnlockView: View {
     let onUnlock: () -> Void
     let onCancel: () -> Void
 
-    @State private var password    = ""
+    @State private var password      = ""
     @State private var errorMsg: String?
+    @State private var isBioLoading  = false
     @FocusState private var focused: Bool
+
+    private var showBiometric: Bool {
+        MasterPasswordManager.shared.canUnlockWithBiometrics
+    }
 
     var body: some View {
         #if os(macOS)
@@ -47,6 +52,28 @@ struct AutoFillUnlockView: View {
                     .font(.headline)
             }
 
+            // ── Biometric button ─────────────────────────────────────────
+            if showBiometric {
+                let mpManager = MasterPasswordManager.shared
+                Button(action: { Task { await triggerBiometricAsync() } }) {
+                    Label(
+                        isBioLoading
+                            ? "Vérification…"
+                            : "Déverrouiller avec \(mpManager.biometryType.localizedName)",
+                        systemImage: mpManager.biometryType.systemImageName
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isBioLoading)
+
+                HStack {
+                    VStack { Divider() }
+                    Text("ou").font(.caption).foregroundColor(.secondary)
+                    VStack { Divider() }
+                }
+            }
+
             // ── Password field ───────────────────────────────────────────
             VStack(alignment: .leading, spacing: 4) {
                 SecureField("Mot de passe maître", text: $password)
@@ -73,7 +100,14 @@ struct AutoFillUnlockView: View {
             }
         }
         .padding(20)
-        .onAppear { focused = true }
+        .task {
+            if showBiometric {
+                try? await Task.sleep(for: .milliseconds(300))
+                await triggerBiometricAsync()
+            } else {
+                focused = true
+            }
+        }
     }
     #endif
 
@@ -93,6 +127,31 @@ struct AutoFillUnlockView: View {
                 Text("My Pwd Tool")
                     .font(.title2.bold())
 
+                // ── Biometric button ─────────────────────────────────────
+                if showBiometric {
+                    let mpManager = MasterPasswordManager.shared
+                    Button(action: { Task { await triggerBiometricAsync() } }) {
+                        Label(
+                            isBioLoading
+                                ? "Vérification…"
+                                : "Déverrouiller avec \(mpManager.biometryType.localizedName)",
+                            systemImage: mpManager.biometryType.systemImageName
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(isBioLoading)
+                    .padding(.horizontal, 32)
+
+                    HStack {
+                        VStack { Divider() }
+                        Text("ou").font(.caption).foregroundColor(.secondary)
+                        VStack { Divider() }
+                    }
+                    .padding(.horizontal, 32)
+                }
+
                 VStack(spacing: 8) {
                     SecureField("Mot de passe maître", text: $password)
                         .textFieldStyle(.roundedBorder)
@@ -107,13 +166,28 @@ struct AutoFillUnlockView: View {
                 }
                 .padding(.horizontal, 32)
 
-                Button("Déverrouiller", action: unlock)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(password.isEmpty)
+                Group {
+                    if showBiometric {
+                        Button("Déverrouiller", action: unlock)
+                            .buttonStyle(.bordered)
+                    } else {
+                        Button("Déverrouiller", action: unlock)
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+                .controlSize(.large)
+                .disabled(password.isEmpty)
 
                 Spacer()
             }
-            .onAppear { focused = true }
+            .task {
+                if showBiometric {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    await triggerBiometricAsync()
+                } else {
+                    focused = true
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler", action: onCancel)
@@ -124,6 +198,15 @@ struct AutoFillUnlockView: View {
     #endif
 
     // MARK: - Logic
+
+    @MainActor
+    private func triggerBiometricAsync() async {
+        guard !isBioLoading else { return }
+        isBioLoading = true
+        let ok = await MasterPasswordManager.shared.unlockWithBiometrics()
+        isBioLoading = false
+        if ok { onUnlock() }
+    }
 
     private func unlock() {
         errorMsg = nil

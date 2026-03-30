@@ -1,8 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
-#if os(macOS)
-import AppKit
-#endif
 
 struct SettingsView: View {
 
@@ -13,46 +9,12 @@ struct SettingsView: View {
     @State private var showChangePassword = false
     @State private var errorMessage: String?
     @State private var successMessage: String?
-    @State private var currentVaultURL: URL? = DatabaseManager.shared.currentVaultURL
-
-#if os(iOS)
-    @State private var showVaultImporter = false
-#endif
 
     private let expiryOptions = [1, 2, 4, 8, 12, 24, 48]
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Vault") {
-                    if let url = currentVaultURL {
-                        LabeledContent("Fichier", value: url.lastPathComponent)
-                        LabeledContent("Emplacement") {
-                            Text(url.deletingLastPathComponent().path
-                                    .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                                .foregroundColor(.secondary)
-                                .font(.caption)
-                        }
-                    }
-
-#if os(macOS)
-                    Button("Ouvrir un vault existant…") { openVaultPanel() }
-                    Button("Créer un nouveau vault…")  { newVaultPanel() }
-#else
-                    Button("Ouvrir un vault existant…") { showVaultImporter = true }
-                        .fileImporter(
-                            isPresented: $showVaultImporter,
-                            allowedContentTypes: [UTType(filenameExtension: "mpt") ?? .data],
-                            allowsMultipleSelection: false
-                        ) { result in
-                            if case .success(let urls) = result, let url = urls.first {
-                                let accessed = url.startAccessingSecurityScopedResource()
-                                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-                                performSwitch(to: url)
-                            }
-                        }
-#endif
-                }
 
                 Section("Sécurité") {
                     Picker("Re-demander le mot de passe après", selection: $expiryHours) {
@@ -121,47 +83,6 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Vault switching
-
-    private func performSwitch(to url: URL) {
-        do {
-            try DatabaseManager.shared.switchVault(to: url)
-            currentVaultURL = url
-            mpManager.vaultDidChange()
-            dismiss()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-#if os(macOS)
-    private func openVaultPanel() {
-        let panel = NSOpenPanel()
-        panel.title = "Ouvrir un vault"
-        panel.message = "Sélectionnez un fichier vault (.mpt)"
-        panel.allowedContentTypes = [UTType(filenameExtension: "mpt") ?? .data]
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-
-        if panel.runModal() == .OK, let url = panel.url {
-            performSwitch(to: url)
-        }
-    }
-
-    private func newVaultPanel() {
-        let panel = NSSavePanel()
-        panel.title = "Créer un nouveau vault"
-        panel.message = "Choisissez l'emplacement du nouveau vault"
-        panel.nameFieldStringValue = "mptvault.mpt"
-        panel.allowedContentTypes = [UTType(filenameExtension: "mpt") ?? .data]
-        panel.canCreateDirectories = true
-
-        if panel.runModal() == .OK, let url = panel.url {
-            performSwitch(to: url)
-        }
-    }
-#endif
 }
 
 // MARK: - ChangeMasterPasswordView

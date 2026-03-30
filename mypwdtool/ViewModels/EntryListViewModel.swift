@@ -91,12 +91,13 @@ final class EntryListViewModel: ObservableObject {
     // MARK: - CSV Import
 
     func importCSV(data: Data) {
-        guard let key = MasterPasswordManager.shared.key else {
+        guard let key = MasterPasswordManager.shared.key,
+              let vaultID = db.vaultID else {
             errorMessage = "Vault verrouillé"
             return
         }
         do {
-            let imported = try CSVImporter.importEntries(from: data, key: key)
+            let imported = try CSVImporter.importEntries(from: data, key: key, vaultID: vaultID)
             print("[Import] \(imported.count) entrée(s) à insérer")
             for entry in imported {
                 try db.insertEntry(entry)

@@ -35,6 +35,10 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var generatedPassword: String = ""
     @Published var errorMessage: String?
     @Published var isSaved: Bool = false
+
+    // Changelog
+    @Published var createdAt: Date?
+    @Published var updatedAt: Date?
     
     // History (decrypted for display)
     @Published var passwordHistory: [(date: Date, password: String)] = []
@@ -73,6 +77,9 @@ final class EntryDetailViewModel: ObservableObject {
         cardExpiry = (try? entry.encryptedCardExpiry.flatMap { try decryptField($0, entry: entry, field: "card_expiry",  key: key) }) ?? ""
         cardCVV    = (try? entry.encryptedCardCVV.flatMap    { try decryptField($0, entry: entry, field: "card_cvv",     key: key) }) ?? ""
 
+        createdAt = entry.createdAt
+        updatedAt = entry.updatedAt
+        
         loadPasswordHistory(entryId: entry.id)
     }
 
@@ -115,8 +122,7 @@ final class EntryDetailViewModel: ObservableObject {
                     encryptedCardNumber: encCardNumber,
                     encryptedCardExpiry: encCardExpiry,
                     encryptedCardCVV: encCardCVV,
-                    entryType: entryType,
-                    cryptoVersion: 1
+                    entryType: entryType
                 )
                 try db.insertEntry(entry)
 
@@ -142,7 +148,6 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.encryptedCardCVV    = encCardCVV
                 updated.entryType           = entryType
                 updated.updatedAt           = Date()
-                updated.cryptoVersion       = 1
                 try db.updateEntry(updated)
             }
 
@@ -184,28 +189,24 @@ final class EntryDetailViewModel: ObservableObject {
         let rawHistory = (try? db.fetchPasswordHistory(for: entryId)) ?? []
         passwordHistory = rawHistory.compactMap { h in
             let aad = CryptoManager.aad(vaultID: vaultID, entryID: entryId, fieldName: "password_history")
-            let plain = (try? CryptoManager.decryptV1(h.encryptedPassword, key: key, aad: aad))
-                     ?? (try? CryptoManager.decrypt(h.encryptedPassword, key: key))
+            let plain = try? CryptoManager.decrypt(h.encryptedPassword, key: key, aad: aad)
             return plain.map { (date: h.changedAt, password: $0) }
         }
     }
 
     // MARK: - Crypto helpers
 
-    /// Decrypts a field blob, auto-selecting v1 (AAD) or v0 based on entry.cryptoVersion.
     private func decryptField(_ blob: String, entry: Entry, field: String, key: SymmetricKey) throws -> String {
-        if entry.cryptoVersion == 1, let vaultID = db.vaultID {
-            return try CryptoManager.decryptV1(blob, key: key,
-                aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
-        }
-        return try CryptoManager.decrypt(blob, key: key)
+        guard let vaultID = db.vaultID else { throw CryptoError.decryptionFailed }
+        return try CryptoManager.decrypt(blob, key: key,
+            aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
     }
 
-    /// Encrypts a field with v1 (DEK + AAD). Returns nil if text is empty.
+    /// Encrypts a field with AAD. Returns nil if text is empty.
     private func encryptFieldIfNotEmpty(_ text: String, entryID: UUID, vaultID: UUID,
                                         field: String, key: SymmetricKey) throws -> String? {
         guard !text.isEmpty else { return nil }
-        return try CryptoManager.encryptV1(text, key: key,
+        return try CryptoManager.encrypt(text, key: key,
             aad: CryptoManager.aad(vaultID: vaultID, entryID: entryID, fieldName: field))
     }
 

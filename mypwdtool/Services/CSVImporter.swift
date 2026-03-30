@@ -25,7 +25,7 @@ enum CSVImportError: LocalizedError {
 struct CSVImporter {
 
     /// Imports entries from CSV data, encrypts sensitive fields with the provided key.
-    static func importEntries(from data: Data, key: SymmetricKey) throws -> [Entry] {
+    static func importEntries(from data: Data, key: SymmetricKey, vaultID: UUID) throws -> [Entry] {
         guard var csv = String(data: data, encoding: .utf8) else {
             throw CSVImportError.invalidFormat("Encodage non UTF-8")
         }
@@ -60,14 +60,17 @@ struct CSVImporter {
             let rawPassword = idx.password.map { col(cols, $0) }
             let rawNote     = idx.note.map     { col(cols, $0) }
 
+            let entryID = UUID()
+
             let encPassword = try rawPassword.flatMap { $0.isEmpty ? nil : $0 }.map {
-                try encryptOrThrow($0, key: key, line: lineNum)
+                try encryptOrThrow($0, key: key, vaultID: vaultID, entryID: entryID, field: "password", line: lineNum)
             }
             let encNote = try rawNote.flatMap { $0.isEmpty ? nil : $0 }.map {
-                try encryptOrThrow($0, key: key, line: lineNum)
+                try encryptOrThrow($0, key: key, vaultID: vaultID, entryID: entryID, field: "note", line: lineNum)
             }
 
             let entry = Entry(
+                id: entryID,
                 name: name,
                 username: username?.isEmpty == false ? username : nil,
                 website: website?.isEmpty == false ? website : nil,
@@ -84,9 +87,12 @@ struct CSVImporter {
 
     // MARK: - Private helpers
 
-    private static func encryptOrThrow(_ s: String, key: SymmetricKey, line: Int) throws -> String {
+    private static func encryptOrThrow(_ s: String, key: SymmetricKey,
+                                       vaultID: UUID, entryID: UUID, field: String,
+                                       line: Int) throws -> String {
         do {
-            return try CryptoManager.encrypt(s, key: key)
+            return try CryptoManager.encrypt(s, key: key,
+                aad: CryptoManager.aad(vaultID: vaultID, entryID: entryID, fieldName: field))
         } catch {
             throw CSVImportError.encryptionFailed
         }

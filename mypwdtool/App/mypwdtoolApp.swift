@@ -60,13 +60,7 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if !db.isOpen {
-                // No vault configured yet (first launch) or vault file missing.
-                VaultSetupView()
-                    #if os(macOS)
-                    .frame(minWidth: 480, minHeight: 400)
-                    #endif
-            } else if !mpManager.isUnlocked {
+            if !mpManager.isUnlocked {
                 MasterPasswordView()
                     #if os(macOS)
                     .frame(minWidth: 400, minHeight: 500)
@@ -75,14 +69,12 @@ struct RootView: View {
                 EntryListView()
             }
         }
-        .animation(.default, value: db.isOpen)
         .animation(.default, value: mpManager.isUnlocked)
         .onChange(of: scenePhase) { _, newPhase in
-            switch newPhase {
-            case .inactive, .background:
+            if case .active = newPhase {
+                if !db.isOpen { db.openSavedVault() }
+            } else {
                 mpManager.checkAndLockIfExpired()
-                if !mpManager.isUnlocked { db.close() }
-            default: break
             }
         }
         #if os(iOS)
@@ -90,7 +82,6 @@ struct RootView: View {
             NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification)
         ) { _ in
             mpManager.checkAndLockIfExpired()
-            if !mpManager.isUnlocked { db.close() }
         }
         #endif
     }

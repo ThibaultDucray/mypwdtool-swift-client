@@ -32,396 +32,101 @@ final class DatabaseManager: ObservableObject {
     static let shared = DatabaseManager()
     private var db: OpaquePointer?
 
-    // Key for the DIRECTORY security-scoped bookmark (grants SQLite journal access)
-    private static let vaultDirBookmarkKey = "vaultDirBookmark"
-    // Key for the full vault file path (used alongside the directory bookmark)
-    private static let vaultPathKey        = "vaultPath"
-    // Legacy key — kept for migration from older sessions
-    private static let vaultBookmarkKey    = "vaultBookmark"
-
     @Published private(set) var isOpen: Bool = false
-
-    /// The URL of the currently open vault file.
     private(set) var currentVaultURL: URL?
-
-    /// The security-scoped resource being accessed (file or directory).
-    private var securityScopedURL: URL?
 
     private init() {}
 
-    // MARK: - Public API
+    // MARK: - Vault location
 
-    /// Called on launch: opens the vault saved from a previous session.
-    /// Pass readOnly: true in extension contexts to avoid holding write locks.
+    /// Fixed vault path in the app's Application Support sandbox directory.
+    /// Each process (main app, extensions) resolves this to its own container,
+    /// so extensions fall back to the App Group copy automatically.
+    static var defaultVaultURL: URL {
+        let dir = FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("mypwdtool", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("vault.mpt")
+    }
+
+    // MARK: - Open / Close
+
+    /// Opens (and creates if needed) the vault at the fixed sandbox location.
+    /// Extensions call this with readOnly: true — they cannot access the main app's
+    /// sandbox, so the call fails silently and the App Group copy is used instead.
     @discardableResult
     func openSavedVault(readOnly: Bool = false) -> Bool {
-        #if os(macOS)
-        // Directory-bookmark approach (current): access the parent directory so
-        // SQLite can create -journal sibling files within the sandbox.
-        if let dirData = UserDefaults.standard.data(forKey: DatabaseManager.vaultDirBookmarkKey),
-           let filePath = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
-            var stale = false
-            if let secDirURL = try? URL(
-                resolvingBookmarkData: dirData,
-                options: .withSecurityScope,
-                relativeTo: nil,
-                bookmarkDataIsStale: &stale
-            ) {
-                if stale, let refreshed = try? secDirURL.bookmarkData(
-                    options: .withSecurityScope,
-                    includingResourceValuesForKeys: nil,
-                    relativeTo: nil
-                ) {
-                    UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultDirBookmarkKey)
-                }
-                // Derive the file URL from the resolved security-scoped directory URL.
-                // Using the stored plain path with sqlite3_open can fail with SQLITE_READONLY
-                // if the OS canonical path of the resolved bookmark differs from the stored
-                // string (common with iCloud Drive symlinks).
-                let filename = URL(fileURLWithPath: filePath).lastPathComponent
-                let fileURL  = secDirURL.appendingPathComponent(filename)
-                guard FileManager.default.fileExists(atPath: fileURL.path) else { return false }
-                do {
-                    try openWithDirectoryAccess(fileURL: fileURL, dirURL: secDirURL, readOnly: readOnly)
-                    return true
-                } catch {
-                    print("[DB] openSavedVault failed: \(error)")
-                    return false
-                }
-            }
-            // Stale/broken bookmark — clear and fall through
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultDirBookmarkKey)
-        }
-
-        // Legacy: file-level bookmark from a previous version
-        if let fileData = UserDefaults.standard.data(forKey: DatabaseManager.vaultBookmarkKey) {
-            var stale = false
-            if let secURL = try? URL(
-                resolvingBookmarkData: fileData,
-                options: .withSecurityScope,
-                relativeTo: nil,
-                bookmarkDataIsStale: &stale
-            ) {
-                if FileManager.default.fileExists(atPath: secURL.path) {
-                    do {
-                        try openWithFileAccess(secURL, readOnly: readOnly)
-                        return true
-                    } catch {
-                        print("[DB] openSavedVault (legacy) failed: \(error)")
-                    }
-                }
-            }
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
-        }
-        #endif
-
-        // iOS: try restoring via the folder bookmark saved when the vault was created/picked
-        #if os(iOS)
-        if let dirData = UserDefaults.standard.data(forKey: DatabaseManager.vaultDirBookmarkKey),
-           let filePath = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
-            var stale = false
-            if let folderURL = try? URL(
-                resolvingBookmarkData: dirData,
-                bookmarkDataIsStale: &stale
-            ) {
-                if stale, let refreshed = try? folderURL.bookmarkData(
-                    options: .minimalBookmark,
-                    includingResourceValuesForKeys: nil,
-                    relativeTo: nil
-                ) {
-                    UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultDirBookmarkKey)
-                }
-                let fileURL = URL(fileURLWithPath: filePath)
-                guard FileManager.default.fileExists(atPath: filePath) else { return false }
-                close()
-                if folderURL.startAccessingSecurityScopedResource() {
-                    securityScopedURL = folderURL
-                }
-                do {
-                    try openCore(at: fileURL, readOnly: readOnly)
-                    return true
-                } catch {
-                    securityScopedURL?.stopAccessingSecurityScopedResource()
-                    securityScopedURL = nil
-                    print("[DB] openSavedVault iOS (bookmark) failed: \(error)")
-                    return false
-                }
-            }
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultDirBookmarkKey)
-        }
-
-        // File-level bookmark: used when the vault was opened via fileImporter (not folder picker)
-        if let fileData = UserDefaults.standard.data(forKey: DatabaseManager.vaultBookmarkKey) {
-            var stale = false
-            if let fileURL = try? URL(
-                resolvingBookmarkData: fileData,
-                bookmarkDataIsStale: &stale
-            ) {
-                if stale, let refreshed = try? fileURL.bookmarkData(
-                    options: .minimalBookmark,
-                    includingResourceValuesForKeys: nil,
-                    relativeTo: nil
-                ) {
-                    UserDefaults.standard.set(refreshed, forKey: DatabaseManager.vaultBookmarkKey)
-                }
-                guard FileManager.default.fileExists(atPath: fileURL.path) else {
-                    UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
-                    return false
-                }
-                close()
-                if fileURL.startAccessingSecurityScopedResource() {
-                    securityScopedURL = fileURL
-                }
-                do {
-                    try openCore(at: fileURL, readOnly: readOnly)
-                    return true
-                } catch {
-                    securityScopedURL?.stopAccessingSecurityScopedResource()
-                    securityScopedURL = nil
-                    print("[DB] openSavedVault iOS (file bookmark) failed: \(error)")
-                    return false
-                }
-            }
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
-        }
-        #endif
-
-        // Plain path fallback (app-container vaults or last resort)
-        if let path = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
-            let url = URL(fileURLWithPath: path)
-            guard FileManager.default.fileExists(atPath: path) else { return false }
+        let url = DatabaseManager.defaultVaultURL
+        // In an extension process the main app's Application Support is unreachable;
+        // sqlite3_open_v2 will fail and we fall through to the App Group copy.
+        if !readOnly || FileManager.default.fileExists(atPath: url.path) {
             do {
                 try openCore(at: url, readOnly: readOnly)
                 return true
             } catch {
                 print("[DB] openSavedVault failed: \(error)")
-                return false
             }
         }
-
-        // App Group vault copy — used by extension processes.
-        // Extensions are sandboxed and cannot open iCloud Drive paths directly.
-        // The main app copies the vault file here via copyVaultToAppGroup() on each
-        // successful write-mode open and on every close().
-        if let appGroupURL = DatabaseManager.appGroupVaultURL,
-           FileManager.default.fileExists(atPath: appGroupURL.path) {
+        // Extension fallback: read from App Group snapshot written by the main app.
+        if let agURL = DatabaseManager.appGroupVaultURL,
+           FileManager.default.fileExists(atPath: agURL.path) {
             do {
-                try openCore(at: appGroupURL, readOnly: readOnly)
+                try openCore(at: agURL, readOnly: true)
                 return true
             } catch {
-                print("[DB] openSavedVault (App Group copy) failed: \(error)")
-                return false
+                print("[DB] openSavedVault (App Group) failed: \(error)")
             }
         }
-
         return false
     }
 
-    /// Creates a new vault (or opens existing) at a URL from NSSavePanel / NSOpenPanel.
-    /// On iOS, pass the folder URL from UIDocumentPickerViewController (security-scoped
-    /// access already started by the picker delegate).
-    func createVault(at panelURL: URL, folderURL: URL? = nil) throws {
-        try openFromPanelURL(panelURL, folderURL: folderURL)
-    }
-
-    /// Switches to a different vault (user-chosen in Settings).
-    func switchVault(to panelURL: URL, folderURL: URL? = nil) throws {
-        try openFromPanelURL(panelURL, folderURL: folderURL)
-    }
-
-    private func openFromPanelURL(_ panelURL: URL, folderURL: URL? = nil) throws {
-        #if os(macOS)
-        let dirURL = panelURL.deletingLastPathComponent()
-
-        // Ensure the vault file exists so it (and its directory) can be bookmarked.
-        if !FileManager.default.fileExists(atPath: panelURL.path) {
-            FileManager.default.createFile(atPath: panelURL.path, contents: nil)
-        }
-
-        // Bookmark the PARENT DIRECTORY while powerbox access is active.
-        // A directory security-scoped bookmark grants read-write access to all
-        // files within it, including -journal sibling files created by SQLite.
-        if let dirBookmark = try? dirURL.bookmarkData(
-            options: .withSecurityScope,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        ) {
-            UserDefaults.standard.set(dirBookmark, forKey: DatabaseManager.vaultDirBookmarkKey)
-            UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultBookmarkKey)
-            // Sync the plain path to App Group immediately so the AutoFill extension
-            // can find the vault without depending on a successful write-mode open.
-            syncToAppGroup()
-
-            var stale = false
-            if let secDirURL = try? URL(
-                resolvingBookmarkData: dirBookmark,
-                options: .withSecurityScope,
-                relativeTo: nil,
-                bookmarkDataIsStale: &stale
-            ) {
-                // Use URL derived from the resolved security-scoped dir URL (not the
-                // raw panel URL) so the sandbox canonical path matches the file access.
-                let fileURL = secDirURL.appendingPathComponent(panelURL.lastPathComponent)
-                try openWithDirectoryAccess(fileURL: fileURL, dirURL: secDirURL)
-                return
-            }
-        }
-        // macOS bookmark creation failed: save plain path and open directly
-        UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
-        try openCore(at: panelURL)
-
-        #else
-        // iOS: if the caller provides a folder URL (from UIDocumentPickerViewController),
-        // security-scoped access is already active. Persist a bookmark so we can
-        // re-access the folder on subsequent launches.
-        if let folder = folderURL {
-            if !FileManager.default.fileExists(atPath: panelURL.path) {
-                FileManager.default.createFile(atPath: panelURL.path, contents: nil)
-            }
-
-            // Bookmark the folder while we still hold security-scoped access.
-            if let bookmark = try? folder.bookmarkData(
-                options: .minimalBookmark,
-                includingResourceValuesForKeys: nil,
-                relativeTo: nil
-            ) {
-                UserDefaults.standard.set(bookmark, forKey: DatabaseManager.vaultDirBookmarkKey)
-                UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
-            }
-
-            // Adopt the security-scoped URL so close() stops access properly.
-            close()
-            securityScopedURL = folder
-            do {
-                try openCore(at: panelURL)
-            } catch {
-                folder.stopAccessingSecurityScopedResource()
-                securityScopedURL = nil
-                throw error
-            }
-            return
-        }
-
-        // Fallback: existing vault opened via fileImporter (security-scoped access already
-        // started by the caller). Save a file-level bookmark for future launches.
-        if let fileBookmark = try? panelURL.bookmarkData(
-            options: .minimalBookmark,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        ) {
-            UserDefaults.standard.set(fileBookmark, forKey: DatabaseManager.vaultBookmarkKey)
-            UserDefaults.standard.removeObject(forKey: DatabaseManager.vaultDirBookmarkKey)
-        }
-        UserDefaults.standard.set(panelURL.path, forKey: DatabaseManager.vaultPathKey)
-
-        // Adopt the security-scoped URL so close() stops access properly.
-        close()
-        securityScopedURL = panelURL
-        do {
-            try openCore(at: panelURL)
-        } catch {
-            securityScopedURL?.stopAccessingSecurityScopedResource()
-            securityScopedURL = nil
-            throw error
-        }
-        #endif
-    }
-
-    // Opens the DB after starting security-scoped access on the parent directory.
-    private func openWithDirectoryAccess(fileURL: URL, dirURL: URL, readOnly: Bool = false) throws {
-        close()
-        let accessed = dirURL.startAccessingSecurityScopedResource()
-        if accessed { securityScopedURL = dirURL }
-        do {
-            try openCore(at: fileURL, readOnly: readOnly)
-        } catch {
-            if accessed {
-                dirURL.stopAccessingSecurityScopedResource()
-                securityScopedURL = nil
-            }
-            throw error
-        }
-    }
-
-    // Opens the DB after starting security-scoped access on the file itself (legacy).
-    private func openWithFileAccess(_ url: URL, readOnly: Bool = false) throws {
-        close()
-        if url.startAccessingSecurityScopedResource() {
-            securityScopedURL = url
-        }
-        do {
-            try openCore(at: url, readOnly: readOnly)
-        } catch {
-            securityScopedURL?.stopAccessingSecurityScopedResource()
-            securityScopedURL = nil
-            throw error
-        }
-    }
-
-    // Core open: assumes security-scoped access already started if needed.
-    // Pass readOnly: true in extension contexts to avoid holding write locks.
     private func openCore(at url: URL, readOnly: Bool = false) throws {
+        close()
         let flags: Int32 = readOnly
             ? SQLITE_OPEN_READONLY
             : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
 
-        // iCloud Drive (~/Library/Mobile Documents/) is managed by the FileProvider daemon,
-        // which intercepts open(2) O_RDWR and fcntl(F_WRLCK) unless the process has
-        // signalled write intent through NSFileCoordinator. NSOpenPanel does this
-        // automatically; the security-scoped bookmark restore path does not. Calling
-        // coordinate(writingItemAt:) with an empty block primes FileProvider so that the
-        // subsequent sqlite3_open_v2 call can acquire the write lock.
-        if !readOnly {
-            var coordError: NSError?
-            NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &coordError) { _ in }
-        }
-
-        let opened = sqlite3_open_v2(url.path, &db, flags, nil)
-        guard opened == SQLITE_OK else {
+        guard sqlite3_open_v2(url.path, &db, flags, nil) == SQLITE_OK else {
             let msg = String(cString: sqlite3_errmsg(db))
+            sqlite3_close(db); db = nil
             throw DatabaseError.cannotOpenDatabase(msg)
         }
-        // Confirm the database is actually writable (FileProvider can silently cause
-        // sqlite3_open_v2 to fall back to read-only even when SQLITE_OK is returned).
-        if !readOnly && sqlite3_db_readonly(db, nil) != 0 {
-            sqlite3_close(db)
-            db = nil
-            throw DatabaseError.cannotOpenDatabase("La base s'est ouverte en lecture seule (iCloud Drive). Réouvrez le coffre via le sélecteur de fichiers.")
-        }
         do {
-            execute("PRAGMA mmap_size=0;")
-            execute("PRAGMA temp_store=MEMORY;")
-            // MEMORY journal: no -journal sibling file is created, which avoids
-            // sandbox permission errors when the vault is in iCloud Drive or Dropbox.
-            execute("PRAGMA journal_mode=MEMORY;")
+            execute("PRAGMA journal_mode=DELETE;")
             execute("PRAGMA synchronous=FULL;")
             execute("PRAGMA foreign_keys=ON;")
             if !readOnly { try createTables() }
         } catch {
-            sqlite3_close(db)
-            db = nil
+            sqlite3_close(db); db = nil
             throw error
         }
         currentVaultURL = url
         isOpen = true
-        if !readOnly {
-            syncToAppGroup()
-            copyVaultToAppGroup()
-        }
+        if !readOnly { copyVaultToAppGroup() }
         NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
     }
 
-    /// URL of the vault snapshot kept in the shared App Group container.
-    /// AutoFill extensions read from here — they cannot access iCloud Drive directly.
+    func close() {
+        guard db != nil else { return }
+        copyVaultToAppGroup()
+        sqlite3_close(db)
+        db = nil
+        currentVaultURL = nil
+        isOpen = false
+    }
+
+    // MARK: - App Group copy for AutoFill extensions
+
+    /// URL of the vault snapshot in the shared App Group container.
+    /// AutoFill extensions read from here since they cannot access the main app sandbox.
     static var appGroupVaultURL: URL? {
         FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: AppGroup.suiteName)?
             .appendingPathComponent("mptvault_extension.mpt")
     }
 
-    /// Copies the open vault file into the App Group container so extensions can read it.
-    /// Called after every successful write-mode open and before every close.
+    /// Copies the open vault into the App Group container so extensions can read it.
     private func copyVaultToAppGroup() {
         guard
             let src = currentVaultURL,
@@ -435,56 +140,6 @@ final class DatabaseManager: ObservableObject {
         } catch {
             print("[DB] copyVaultToAppGroup failed: \(error)")
         }
-    }
-
-    /// Copies the current vault location from UserDefaults.standard to the App Group
-    /// container so the AutoFill extensions can find the vault file.
-    private func syncToAppGroup() {
-        let src = UserDefaults.standard
-        let dst = AppGroup.defaults
-        let dataKeys   = [DatabaseManager.vaultDirBookmarkKey, DatabaseManager.vaultBookmarkKey]
-        let stringKeys = [DatabaseManager.vaultPathKey]
-        for key in dataKeys   {
-            if let v = src.data(forKey: key)   { dst.set(v, forKey: key) }
-            else                               { dst.removeObject(forKey: key) }
-        }
-        for key in stringKeys {
-            if let v = src.string(forKey: key) { dst.set(v, forKey: key) }
-            else                               { dst.removeObject(forKey: key) }
-        }
-    }
-
-    func close() {
-        if db != nil {
-            sqlite3_close(db)
-            db = nil
-            // Snapshot the vault for extension reads while security-scoped access
-            // is still active (must happen before stopAccessingSecurityScopedResource).
-            copyVaultToAppGroup()
-        }
-        securityScopedURL?.stopAccessingSecurityScopedResource()
-        securityScopedURL = nil
-        currentVaultURL = nil
-        isOpen = false
-    }
-
-    // MARK: - Vault reference persistence
-
-    var isVaultConfigured: Bool {
-        #if os(macOS)
-        if UserDefaults.standard.data(forKey: DatabaseManager.vaultDirBookmarkKey) != nil { return true }
-        if UserDefaults.standard.data(forKey: DatabaseManager.vaultBookmarkKey) != nil { return true }
-        #endif
-        return UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) != nil
-    }
-
-    // Kept for legacy SourceKit compat — not used in new flow
-    private func loadSavedVaultURL() -> URL? {
-        if let path = UserDefaults.standard.string(forKey: DatabaseManager.vaultPathKey) {
-            let url = URL(fileURLWithPath: path)
-            return FileManager.default.fileExists(atPath: path) ? url : nil
-        }
-        return nil
     }
 
     // MARK: - Schema
@@ -530,8 +185,7 @@ final class DatabaseManager: ObservableObject {
             encrypted_card_cvv    TEXT,
             entry_type            TEXT NOT NULL DEFAULT 'login',
             created_at            TEXT NOT NULL,
-            updated_at            TEXT NOT NULL,
-            crypto_version        INTEGER NOT NULL DEFAULT 0
+            updated_at            TEXT NOT NULL
         );
 
         CREATE TABLE IF NOT EXISTS password_history (
@@ -545,20 +199,6 @@ final class DatabaseManager: ObservableObject {
 
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
-        }
-
-        // Add crypto_version column to entries if upgrading from an older schema
-        // (CREATE TABLE IF NOT EXISTS won't add new columns to existing tables)
-        sqlite3_exec(db,
-            "ALTER TABLE entries ADD COLUMN crypto_version INTEGER NOT NULL DEFAULT 0;",
-            nil, nil, nil)
-        // Add new v1 tables to existing databases that predate them
-        for ddl in [
-            "CREATE TABLE IF NOT EXISTS vault (vault_id TEXT PRIMARY KEY, schema_version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);",
-            "CREATE TABLE IF NOT EXISTS vault_kdf (vault_id TEXT NOT NULL PRIMARY KEY, kdf_algorithm TEXT NOT NULL DEFAULT 'PBKDF2_SHA256', kdf_salt BLOB NOT NULL, kdf_iterations INTEGER NOT NULL DEFAULT 400000, FOREIGN KEY (vault_id) REFERENCES vault(vault_id));",
-            "CREATE TABLE IF NOT EXISTS vault_keys (vault_id TEXT NOT NULL PRIMARY KEY, wrapped_dek BLOB NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY (vault_id) REFERENCES vault(vault_id));"
-        ] {
-            sqlite3_exec(db, ddl, nil, nil, nil)
         }
     }
 
@@ -596,8 +236,8 @@ final class DatabaseManager: ObservableObject {
         INSERT INTO entries
             (id, name, username, website, encrypted_password, encrypted_note,
              encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
-             entry_type, created_at, updated_at, crypto_version)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?);
+             entry_type, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -619,7 +259,7 @@ final class DatabaseManager: ObservableObject {
             name = ?, username = ?, website = ?,
             encrypted_password = ?, encrypted_note = ?,
             encrypted_card_number = ?, encrypted_card_expiry = ?, encrypted_card_cvv = ?,
-            entry_type = ?, created_at = ?, updated_at = ?, crypto_version = ?
+            entry_type = ?, created_at = ?, updated_at = ?
         WHERE id = ?;
         """
         var stmt: OpaquePointer?
@@ -640,8 +280,7 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 9,  entry.entryType.rawValue, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 10, iso8601(entry.createdAt), -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 11, iso8601(entry.updatedAt), -1, SQLITE_TRANSIENT)
-        sqlite3_bind_int(stmt,  12, Int32(entry.cryptoVersion))
-        sqlite3_bind_text(stmt, 13, entry.id.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 12, entry.id.uuidString, -1, SQLITE_TRANSIENT)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
@@ -863,79 +502,6 @@ final class DatabaseManager: ObservableObject {
 
     // MARK: - V0 → V1 one-shot migration
 
-    /// Re-encrypts all entry fields from the v0 key (KEK=MP-derived) to the v1 DEK with AAD.
-    /// Called once after the first unlock of a v0 vault. Sets crypto_version=1 on each entry.
-    func migrateEntriesV0toV1(v0Key: SymmetricKey, dek: SymmetricKey, vaultID: UUID) throws {
-        let entries = try fetchAllEntries()
-
-        sqlite3_exec(db, "BEGIN TRANSACTION;", nil, nil, nil)
-        do {
-            for entry in entries {
-                guard entry.cryptoVersion == 0 else { continue }
-                var updated = entry
-
-                if let enc = entry.encryptedPassword {
-                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
-                    updated.encryptedPassword = try CryptoManager.encryptV1(plain, key: dek,
-                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
-                }
-                if let enc = entry.encryptedNote {
-                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
-                    updated.encryptedNote = try CryptoManager.encryptV1(plain, key: dek,
-                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "note"))
-                }
-                if let enc = entry.encryptedCardNumber {
-                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
-                    updated.encryptedCardNumber = try CryptoManager.encryptV1(plain, key: dek,
-                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "card_number"))
-                }
-                if let enc = entry.encryptedCardExpiry {
-                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
-                    updated.encryptedCardExpiry = try CryptoManager.encryptV1(plain, key: dek,
-                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "card_expiry"))
-                }
-                if let enc = entry.encryptedCardCVV {
-                    let plain = try CryptoManager.decrypt(enc, key: v0Key)
-                    updated.encryptedCardCVV = try CryptoManager.encryptV1(plain, key: dek,
-                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "card_cvv"))
-                }
-                updated.cryptoVersion = 1
-                try updateEntry(updated)
-            }
-
-            // Migrate password_history blobs
-            let histSQL = "SELECT id, entry_id, encrypted_password FROM password_history;"
-            var stmt: OpaquePointer?
-            defer { sqlite3_finalize(stmt) }
-            if sqlite3_prepare_v2(db, histSQL, -1, &stmt, nil) == SQLITE_OK {
-                while sqlite3_step(stmt) == SQLITE_ROW {
-                    guard
-                        let histIDStr  = col(stmt, 0),
-                        let entryIDStr = col(stmt, 1),
-                        let entryUUID  = UUID(uuidString: entryIDStr),
-                        let enc        = col(stmt, 2),
-                        let plain      = try? CryptoManager.decrypt(enc, key: v0Key)
-                    else { continue }
-                    let newEnc = try CryptoManager.encryptV1(plain, key: dek,
-                        aad: CryptoManager.aad(vaultID: vaultID, entryID: entryUUID, fieldName: "password_history"))
-                    let upSQL = "UPDATE password_history SET encrypted_password = ? WHERE id = ?;"
-                    var up: OpaquePointer?
-                    defer { sqlite3_finalize(up) }
-                    if sqlite3_prepare_v2(db, upSQL, -1, &up, nil) == SQLITE_OK {
-                        sqlite3_bind_text(up, 1, newEnc, -1, SQLITE_TRANSIENT)
-                        sqlite3_bind_text(up, 2, histIDStr, -1, SQLITE_TRANSIENT)
-                        sqlite3_step(up)
-                    }
-                }
-            }
-
-            sqlite3_exec(db, "COMMIT;", nil, nil, nil)
-        } catch {
-            sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
-            throw error
-        }
-    }
-
     // MARK: - Helpers
 
     private func execute(_ sql: String) {
@@ -955,7 +521,6 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 10, entry.entryType.rawValue, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 11, iso8601(entry.createdAt), -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 12, iso8601(entry.updatedAt), -1, SQLITE_TRANSIENT)
-        sqlite3_bind_int(stmt,  13, Int32(entry.cryptoVersion))
     }
 
     private func bindOptional(_ stmt: OpaquePointer?, index: Int32, value: String?) {
@@ -983,8 +548,6 @@ final class DatabaseManager: ObservableObject {
             let updated    = fromISO8601(updatedStr)
         else { return nil }
 
-        let cryptoVersion = Int(sqlite3_column_int(stmt, 12))
-
         return Entry(
             id: idStr,
             name: name,
@@ -997,8 +560,7 @@ final class DatabaseManager: ObservableObject {
             encryptedCardCVV: col(stmt, 8),
             entryType: type,
             createdAt: created,
-            updatedAt: updated,
-            cryptoVersion: cryptoVersion
+            updatedAt: updated
         )
     }
 

@@ -44,28 +44,14 @@ final class MasterPasswordManager: ObservableObject {
     @discardableResult
     func unlock(password: String) throws -> Bool {
         let db = DatabaseManager.shared
-
-        // ── V1 path ──────────────────────────────────────────────────────────
-        if db.isV1Schema {
-            if db.hasWrappedDEK {
-                // Normal v1 unlock: derive KEK, unwrap DEK
-                guard let params = db.getKDFParams(), let wrappedDEK = db.getWrappedDEK() else {
-                    return false
-                }
-                let kek = try CryptoManager.deriveKey(from: password, salt: params.salt,
-                                                      iterations: params.iterations)
-                let dek = try CryptoManager.unwrapDEK(wrappedDEK, withKEK: kek)
-                unlock(key: dek)
-                return true
-            } else {
-                // Schema was migrated but no wrapped DEK yet (first unlock after v0→v1 schema migration).
-                // Fall through to v0 verify, then create DEK and migrate entries.
-                return try migrateV0Vault(password: password, db: db)
-            }
+        guard let params = db.getKDFParams(), let wrappedDEK = db.getWrappedDEK() else {
+            return false
         }
-
-        // ── V0 path (schema not yet migrated — should not normally happen post-install) ──
-        return try migrateV0Vault(password: password, db: db)
+        let kek = try CryptoManager.deriveKey(from: password, salt: params.salt,
+                                              iterations: params.iterations)
+        let dek = try CryptoManager.unwrapDEK(wrappedDEK, withKEK: kek)
+        unlock(key: dek)
+        return true
     }
 
     /// Locks the vault (clears DEK from memory).
@@ -78,9 +64,7 @@ final class MasterPasswordManager: ObservableObject {
     }
 
     var hasMasterPassword: Bool {
-        let db = DatabaseManager.shared
-        if db.isV1Schema { return db.hasWrappedDEK }
-        return DatabaseManager.shared.getSetting("pbkdf2_salt") != nil
+        DatabaseManager.shared.hasWrappedDEK
     }
 
     /// Changes master password: derives old KEK, unwraps DEK, derives new KEK, rewraps.
@@ -156,38 +140,6 @@ final class MasterPasswordManager: ObservableObject {
         scheduleExpiryTimer()
         BiometricKeyStore.save(key)
         populateCredentialStore()
-    }
-
-    /// V0 vault unlock + one-shot migration to v1.
-    /// Reads the v0 salt+token from the settings table, verifies the password,
-    /// then creates a DEK, re-encrypts all entries, and stores v1 keys.
-    private func migrateV0Vault(password: String, db: DatabaseManager) throws -> Bool {
-        guard
-            let saltB64 = db.getSetting("pbkdf2_salt"),
-            let salt    = Data(base64Encoded: saltB64),
-            let token   = db.getSetting("verification_token")
-        else { return false }
-
-        let v0Key = try CryptoManager.deriveKey(from: password, salt: salt, iterations: 100_000)
-        guard CryptoManager.verifyMasterPassword(token: token, key: v0Key) else { return false }
-
-        // Generate v1 keys
-        let newSalt    = CryptoManager.generateSalt()
-        let kek        = try CryptoManager.deriveKey(from: password, salt: newSalt, iterations: 400_000)
-        let dek        = CryptoManager.generateDEK()
-        let wrappedDEK = try CryptoManager.wrapDEK(dek, withKEK: kek)
-        let vaultID    = db.vaultID ?? UUID()   // reuse existing if schema was already seeded
-
-        // Migrate all entry blobs from v0Key → DEK
-        try db.migrateEntriesV0toV1(v0Key: v0Key, dek: dek, vaultID: vaultID)
-
-        // Persist v1 keys and clean up v0 settings
-        db.saveV1Keys(vaultID: vaultID, kdfSalt: newSalt, kdfIterations: 400_000, wrappedDEK: wrappedDEK)
-        db.setSetting("pbkdf2_salt", value: "")          // neutralise; schema keeps the column
-        db.setSetting("verification_token", value: "")
-
-        unlock(key: dek)
-        return true
     }
 
     private func populateCredentialStore() {

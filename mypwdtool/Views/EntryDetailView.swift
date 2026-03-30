@@ -131,7 +131,8 @@ struct EntryDetailView: View {
                 Section("Informations") {
                     if let entry = (viewModel as AnyObject) as? EntryDetailViewModel {
                         // show dates if available through viewModel
-                        Text("Hello World")
+                        Text("Created at: \(entry.createdAt?.formatted(.dateTime.day().month().year()) ?? "unknown")")
+                        Text("Updated at: \(entry.updatedAt?.formatted(.dateTime.day().month().year()) ?? "unknown")")
                     }
                 }
             }

@@ -115,8 +115,16 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     private func decryptPassword(_ blob: String, entry: Entry, key: SymmetricKey) -> String? {
         guard let vaultID = DatabaseManager.shared.vaultID else { return nil }
-        return try? CryptoManager.decrypt(blob, key: key,
-            aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
+        //
+        do {
+            let s = try CryptoManager.decrypt(blob, key: key, aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
+            return s
+        } catch let e {
+            print(e)
+        }
+        return nil
+        //return try? CryptoManager.decrypt(blob, key: key,
+        //    aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
     }
 
     private func embed<V: View>(_ swiftUIView: V) {

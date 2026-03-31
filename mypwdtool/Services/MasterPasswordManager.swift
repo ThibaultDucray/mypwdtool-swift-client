@@ -139,6 +139,7 @@ final class MasterPasswordManager: ObservableObject {
         isUnlocked   = true
         scheduleExpiryTimer()
         BiometricKeyStore.save(key)
+        DatabaseManager.shared.flushToAppGroup()
         populateCredentialStore()
     }
 

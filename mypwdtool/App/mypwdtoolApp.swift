@@ -71,18 +71,18 @@ struct RootView: View {
         }
         .animation(.default, value: mpManager.isUnlocked)
         .onChange(of: scenePhase) { _, newPhase in
-            if case .active = newPhase {
+            switch newPhase {
+            case .active:
                 if !db.isOpen { db.openSavedVault() }
-            } else {
+            case .background:
                 mpManager.checkAndLockIfExpired()
+                #if os(iOS)
+                // Flush the App Group copy so the AutoFill extension sees fresh data.
+                db.close()
+                #endif
+            default:
+                break
             }
         }
-        #if os(iOS)
-        .onReceive(
-            NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification)
-        ) { _ in
-            mpManager.checkAndLockIfExpired()
-        }
-        #endif
     }
 }

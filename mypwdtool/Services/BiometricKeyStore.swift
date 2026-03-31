@@ -16,8 +16,10 @@ import CryptoKit
 ///   but is wiped when the device is restored or the vault's master password changes.
 enum BiometricKeyStore {
 
-    private static let service = "com.thibaultducray.mypwdtool.vault"
-    private static let account = "master_key"
+    private static let service     = "com.thibaultducray.mypwdtool.vault"
+    private static let account     = "master_key"
+    /// Shared between the main app and all extensions via the App Group.
+    private static let accessGroup = AppGroup.suiteName   // "group.com.thibaultducray.mypwdtool"
 
     // MARK: - Biometry availability
 
@@ -40,6 +42,7 @@ enum BiometricKeyStore {
             kSecClass as String:               kSecClassGenericPassword,
             kSecAttrService as String:         service,
             kSecAttrAccount as String:         account,
+            kSecAttrAccessGroup as String:     accessGroup,
             // Do NOT show UI — errSecInteractionNotAllowed means the item exists
             // but is guarded by an access control we can't evaluate silently.
             kSecUseAuthenticationContext as String: { let c = LAContext(); c.interactionNotAllowed = true; return c }(),
@@ -62,15 +65,17 @@ enum BiometricKeyStore {
             kSecClass as String:               kSecClassGenericPassword,
             kSecAttrService as String:         service,
             kSecAttrAccount as String:         account,
+            kSecAttrAccessGroup as String:     accessGroup,
             kSecUseAuthenticationContext as String: { let c = LAContext(); c.interactionNotAllowed = true; return c }(),
         ]
         SecItemDelete(deleteQuery as CFDictionary)
 
         let addQuery: [String: Any] = [
-            kSecClass as String:      kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecValueData as String:   keyData,
+            kSecClass as String:          kSecClassGenericPassword,
+            kSecAttrService as String:    service,
+            kSecAttrAccount as String:    account,
+            kSecAttrAccessGroup as String: accessGroup,
+            kSecValueData as String:      keyData,
             // Readable only while the device is unlocked; never migrated off-device.
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         ]
@@ -102,6 +107,7 @@ enum BiometricKeyStore {
             kSecClass as String:                  kSecClassGenericPassword,
             kSecAttrService as String:            service,
             kSecAttrAccount as String:            account,
+            kSecAttrAccessGroup as String:        accessGroup,
             kSecReturnData as String:             true,
             kSecMatchLimit as String:             kSecMatchLimitOne,
             kSecUseAuthenticationContext as String: context,
@@ -123,6 +129,7 @@ enum BiometricKeyStore {
             kSecClass as String:               kSecClassGenericPassword,
             kSecAttrService as String:         service,
             kSecAttrAccount as String:         account,
+            kSecAttrAccessGroup as String:     accessGroup,
             kSecUseAuthenticationContext as String: { let c = LAContext(); c.interactionNotAllowed = true; return c }(),
         ]
         SecItemDelete(query as CFDictionary)

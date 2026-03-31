@@ -126,6 +126,10 @@ final class DatabaseManager: ObservableObject {
             .appendingPathComponent("mptvault_extension.mpt")
     }
 
+    /// Called by MasterPasswordManager after every successful unlock/setup so the
+    /// extension always has a fresh snapshot even before the app is backgrounded.
+    func flushToAppGroup() { copyVaultToAppGroup() }
+
     /// Copies the open vault into the App Group container so extensions can read it.
     private func copyVaultToAppGroup() {
         guard

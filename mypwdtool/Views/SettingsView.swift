@@ -38,6 +38,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    NavigationLink(destination: SyncSettingsView()) {
+                        Label("Synchronisation", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+
                 Section("À propos") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                     LabeledContent("Chiffrement", value: "AES-256-GCM (DEK + KEK)")

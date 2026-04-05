@@ -67,6 +67,7 @@ final class EntryListViewModel: ObservableObject {
         do {
             try db.deleteEntry(id: entry.id)
             entries.removeAll { $0.id == entry.id }
+            SyncManager.shared.enqueueDelete(entryId: entry.id)
         } catch {
             errorMessage = error.localizedDescription
         }

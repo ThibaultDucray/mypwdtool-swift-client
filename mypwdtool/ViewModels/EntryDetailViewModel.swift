@@ -125,6 +125,7 @@ final class EntryDetailViewModel: ObservableObject {
                     entryType: entryType
                 )
                 try db.insertEntry(entry)
+                SyncManager.shared.enqueueUpsert(entry)
 
             case .edit(let existing):
                 // Archive old password in history (already v1-encrypted; keep blob as-is)
@@ -149,6 +150,7 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.entryType           = entryType
                 updated.updatedAt           = Date()
                 try db.updateEntry(updated)
+                SyncManager.shared.enqueueUpsert(updated)
             }
 
             isSaved = true

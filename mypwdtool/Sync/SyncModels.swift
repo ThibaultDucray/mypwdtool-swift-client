@@ -1,0 +1,141 @@
+import Foundation
+
+// MARK: - SyncStatus
+
+enum SyncStatus {
+    case disabled       // sync not configured
+    case idle           // configured, not syncing
+    case syncing        // actively syncing
+    case error(String)  // last sync error
+
+    var isActive: Bool {
+        if case .syncing = self { return true }
+        return false
+    }
+}
+
+// MARK: - ServerLimits
+
+/// Limits as returned by GET /limits
+struct ServerLimits: Codable {
+    var maxMessageBytes: Int
+    var maxMessagesPerDay: Int
+    var defaultTtlSeconds: Int
+    var maxTtlSeconds: Int
+    var maxRecipientsPerMessage: Int
+
+    enum CodingKeys: String, CodingKey {
+        case maxMessageBytes        = "max_message_bytes"
+        case maxMessagesPerDay      = "max_messages_per_day"
+        case defaultTtlSeconds      = "default_ttl_seconds"
+        case maxTtlSeconds          = "max_ttl_seconds"
+        case maxRecipientsPerMessage = "max_recipients_per_message"
+    }
+
+    static let `default` = ServerLimits(
+        maxMessageBytes: 262144,
+        maxMessagesPerDay: 20000,
+        defaultTtlSeconds: 1296000,
+        maxTtlSeconds: 2592000,
+        maxRecipientsPerMessage: 50
+    )
+}
+
+// MARK: - SyncPeer
+
+/// A peer device in our sync group
+struct SyncPeer: Codable, Identifiable {
+    var id: String { inboxId }
+    var inboxId: String
+    var deviceName: String
+    var addedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case inboxId    = "inbox_id"
+        case deviceName = "device_name"
+        case addedAt    = "added_at"
+    }
+}
+
+// MARK: - SyncOp
+
+enum SyncOp: String, Codable {
+    case upsert
+    case delete
+    case deviceHello = "device_hello"
+}
+
+// MARK: - SyncPayload
+
+/// The payload placed inside the relay ciphertext (plaintext before SGK encryption)
+struct SyncPayload: Codable {
+    var schema: Int = 1
+    var eventId: String           // UUIDv4, for idempotency
+    var senderDeviceId: String
+    var senderCounter: Int
+    var op: SyncOp
+    // for upsert + delete:
+    var entryId: String?
+    var updatedAt: String?        // ISO8601
+    // for upsert only (plaintext sensitive fields):
+    var name: String?
+    var username: String?
+    var website: String?
+    var password: String?
+    var note: String?
+    var cardNumber: String?
+    var cardExpiry: String?
+    var cardCVV: String?
+    var entryType: String?
+    var createdAt: String?
+    // for device_hello:
+    var inboxId: String?
+    var deviceName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case schema, op
+        case eventId        = "event_id"
+        case senderDeviceId = "sender_device_id"
+        case senderCounter  = "sender_counter"
+        case entryId        = "entry_id"
+        case updatedAt      = "updated_at"
+        case name, username, website, password, note
+        case cardNumber     = "card_number"
+        case cardExpiry     = "card_expiry"
+        case cardCVV        = "card_cvv"
+        case entryType      = "entry_type"
+        case createdAt      = "created_at"
+        case inboxId        = "inbox_id"
+        case deviceName     = "device_name"
+    }
+}
+
+// MARK: - PairingCode
+
+/// The pairing code shared between devices (base64url-encoded JSON)
+struct PairingCode: Codable {
+    var version: Int = 1
+    var serverURL: String
+    var streamId: String
+    var sgk: String               // base64url 32 bytes
+    var inboxId: String           // sender's inbox (so recipient can reply)
+    var deviceName: String
+
+    enum CodingKeys: String, CodingKey {
+        case version    = "v"
+        case serverURL  = "url"
+        case streamId   = "stream_id"
+        case sgk
+        case inboxId    = "inbox_id"
+        case deviceName = "device_name"
+    }
+}
+
+// MARK: - SyncProgress
+
+/// Progress during initial bulk sync
+struct SyncProgress {
+    var sent: Int
+    var total: Int
+    var isReceiving: Bool
+}

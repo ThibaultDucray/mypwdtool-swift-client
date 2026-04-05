@@ -36,6 +36,20 @@ final class SyncManager: ObservableObject {
     #else
     private let pollInterval: Duration = .seconds(60)    // 1 min on macOS
     #endif
+    private let fastPollInterval: Duration = .seconds(10)
+
+    /// Deadline-based fast poll: active while Date() < fastPollDeadline.
+    /// Set by enableFastPoll(for:) — e.g. 3 minutes after joining.
+    private var fastPollDeadline: Date? = nil
+
+    /// Message-count-based fast poll: true when the last batch was full (100 msgs),
+    /// meaning there are likely more messages waiting. Reverts on a non-full batch.
+    private var fastPollOnFullBatch = false
+
+    private var isInFastPollMode: Bool {
+        fastPollOnFullBatch ||
+        fastPollDeadline.map { Date() < $0 } ?? false
+    }
 
     // ≈ 16 messages/second — comfortably under the 20 req/s relay limit
     private let sendDelay: Duration = .milliseconds(60)
@@ -64,6 +78,16 @@ final class SyncManager: ObservableObject {
     func stopEngine() {
         pollTask?.cancel();  pollTask = nil
         drainTask?.cancel(); drainTask = nil
+    }
+
+    /// Switches to 10-second polling for `duration` (default 3 min).
+    /// Cancels any in-progress sleep so the next poll fires immediately.
+    private func enableFastPoll(for duration: TimeInterval = 180) {
+        fastPollDeadline = Date().addingTimeInterval(duration)
+        // Cancel the current poll task (which may be sleeping) and restart it
+        // so the first poll of the fast window happens right now.
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in await self?.pollLoop() }
     }
 
     // MARK: - Enqueue entry change and send immediately
@@ -163,6 +187,7 @@ final class SyncManager: ObservableObject {
 
         isConfigured = true
         startEngine()
+        enableFastPoll()     // 10 s polling for 3 min while bulk sync messages are in flight
 
         // Announce ourselves so the initiator learns our inbox
         try await sendHello(client: client, store: store)
@@ -222,13 +247,22 @@ final class SyncManager: ObservableObject {
 
                 if !response.messages.isEmpty {
                     await processMessages(response.messages, store: store, client: client)
+                    // Full batch → more messages likely queued; stay in fast mode
+                    fastPollOnFullBatch = (response.messages.count >= 100)
+                } else {
+                    fastPollOnFullBatch = false   // inbox empty, clear count-based fast poll
                 }
                 if !response.nextCursor.isEmpty {
                     store.cursor = response.nextCursor
                 }
 
-                // Sleep until the next poll
-                try await Task.sleep(for: pollInterval)
+                // Expire deadline-based fast poll
+                if let deadline = fastPollDeadline, Date() >= deadline {
+                    fastPollDeadline = nil
+                }
+
+                let interval = isInFastPollMode ? fastPollInterval : pollInterval
+                try await Task.sleep(for: interval)
 
             } catch is CancellationError {
                 break
@@ -445,6 +479,7 @@ final class SyncManager: ObservableObject {
             let newPeer = SyncPeer(inboxId: newInboxId, deviceName: newDeviceName, addedAt: Date())
             peers.append(newPeer)
             store.peers = peers
+            enableFastPoll()     // 10 s polling for 3 min while we exchange bulk entries
             // Push our full entry list back to the new device only
             Task { await self.bulkSyncAllEntries(recipientInboxIds: [newInboxId],
                                                   client: client, store: store) }

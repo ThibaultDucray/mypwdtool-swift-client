@@ -30,10 +30,19 @@ final class SyncManager: ObservableObject {
     private var drainTask: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
 
+    // Short-poll intervals (connection is never held open)
+    #if os(iOS)
+    private let pollInterval: Duration = .seconds(120)   // 2 min while foreground
+    #else
+    private let pollInterval: Duration = .seconds(60)    // 1 min on macOS
+    #endif
+
+    // ≈ 16 messages/second — comfortably under the 20 req/s relay limit
+    private let sendDelay: Duration = .milliseconds(60)
+
     private init() {
         isConfigured = SyncStore.shared.isConfigured
 
-        // Start/stop polling whenever the vault locks or unlocks
         MasterPasswordManager.shared.$isUnlocked
             .receive(on: RunLoop.main)
             .sink { [weak self] unlocked in
@@ -155,7 +164,12 @@ final class SyncManager: ObservableObject {
         isConfigured = true
         startEngine()
 
+        // Announce ourselves so the initiator learns our inbox
         try await sendHello(client: client, store: store)
+
+        // Push all our local entries to the initiator (and any other existing peers)
+        Task { await self.bulkSyncAllEntries(recipientInboxIds: peers.map { $0.inboxId },
+                                              client: client, store: store) }
     }
 
     // MARK: - Disable sync
@@ -164,7 +178,13 @@ final class SyncManager: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         stopEngine()
+
         let store = SyncStore.shared
+        // Notify peers before deregistering so they can remove us from their list
+        if store.isConfigured, let sendToken = store.sendToken, !store.peers.isEmpty {
+            let client = makeClient(serverURL: store.serverURL)
+            try? await sendLeave(client: client, store: store, sendToken: sendToken)
+        }
         if !store.serverURL.isEmpty, let token = store.sendToken {
             try? await makeClient(serverURL: store.serverURL).deregisterDevice(sendToken: token)
         }
@@ -172,32 +192,32 @@ final class SyncManager: ObservableObject {
         isConfigured = false
     }
 
-    // MARK: - Poll loop
+    // MARK: - Poll loop (short-poll: connect → check → disconnect → sleep)
+    //
+    // wait_ms=0 so the server responds immediately; we sleep locally between
+    // polls. This avoids holding a persistent connection per device open on
+    // the relay server.
 
     private func pollLoop() async {
         let store = SyncStore.shared
         guard let recvToken = store.recvToken, !store.inboxId.isEmpty else { return }
         let client = makeClient(serverURL: store.serverURL)
+
         #if os(iOS)
-        print("Starting poll loop iOS")
+        print("[Sync] poll loop started (iOS, interval \(pollInterval))")
         #else
-        print("Starting poll loop MacOS")
+        print("[Sync] poll loop started (macOS, interval \(pollInterval))")
         #endif
-        
+
         while !Task.isCancelled {
             do {
                 let cursor = store.cursor.isEmpty ? nil : store.cursor
-                #if os(iOS)
-                let waitMs = 20_000
-                #else
-                let waitMs = 25_000
-                #endif
                 let response = try await client.pollMessages(
                     recvToken: recvToken,
                     inboxId: store.inboxId,
                     after: cursor,
                     limit: 100,
-                    waitMs: waitMs
+                    waitMs: 0           // ← no held connection
                 )
 
                 if !response.messages.isEmpty {
@@ -206,7 +226,10 @@ final class SyncManager: ObservableObject {
                 if !response.nextCursor.isEmpty {
                     store.cursor = response.nextCursor
                 }
-                // No sleep: long-poll already blocked for waitMs; re-poll immediately
+
+                // Sleep until the next poll
+                try await Task.sleep(for: pollInterval)
+
             } catch is CancellationError {
                 break
             } catch RelayError.tokenExpired {
@@ -222,18 +245,20 @@ final class SyncManager: ObservableObject {
     // MARK: - Outbox drain
 
     private func drainOutbox() async {
-        // Initial drain on start, then wait for kicks
         await sendOutboxItems()
     }
 
     private func kickDrain() {
         drainTask?.cancel()
         drainTask = Task { [weak self] in
+            // Small debounce so rapid consecutive saves are batched
             try? await Task.sleep(for: .milliseconds(100))
             await self?.sendOutboxItems()
         }
     }
 
+    /// Drains the shared outbox and sends each item to all current peers,
+    /// respecting the relay's 20 req/s rate limit.
     private func sendOutboxItems() async {
         let store = SyncStore.shared
         guard let sendToken = store.sendToken,
@@ -243,9 +268,48 @@ final class SyncManager: ObservableObject {
         let items = SyncOutbox.shared.drain()
         guard !items.isEmpty else { return }
 
-        let client    = makeClient(serverURL: store.serverURL)
+        let client     = makeClient(serverURL: store.serverURL)
         let recipients = store.peers.map { $0.inboxId }
-        let iso        = ISO8601DateFormatter()
+
+        await sendItems(items, toInboxIds: recipients,
+                        client: client, store: store,
+                        sendToken: sendToken, sgk: sgk)
+    }
+
+    // MARK: - Bulk sync (send all DB entries to specific inboxes)
+
+    /// Fetches every entry in the local vault and sends upsert events to
+    /// `recipientInboxIds` only. Used after pairing so both sides converge
+    /// without flooding unrelated peers.
+    private func bulkSyncAllEntries(recipientInboxIds: [String],
+                                     client: RelayAPIClient,
+                                     store: SyncStore) async {
+        guard let sendToken = store.sendToken,
+              let sgk       = store.sgk,
+              !recipientInboxIds.isEmpty,
+              let entries   = try? DatabaseManager.shared.fetchAllEntries(),
+              !entries.isEmpty else { return }
+
+        let items = entries.map {
+            SyncOutbox.Item(op: .upsert, entryId: $0.id, updatedAt: $0.updatedAt, entry: $0)
+        }
+        await sendItems(items, toInboxIds: recipientInboxIds,
+                        client: client, store: store,
+                        sendToken: sendToken, sgk: sgk)
+    }
+
+    // MARK: - Shared send primitive
+
+    /// Builds, encrypts, and sends each outbox item to the given inboxes.
+    /// Inserts a `sendDelay` between messages to stay under the rate limit.
+    /// Items that fail to send are re-enqueued in the shared outbox.
+    private func sendItems(_ items: [SyncOutbox.Item],
+                            toInboxIds recipients: [String],
+                            client: RelayAPIClient,
+                            store: SyncStore,
+                            sendToken: String,
+                            sgk: Data) async {
+        let iso = ISO8601DateFormatter()
 
         for item in items {
             guard !Task.isCancelled else { break }
@@ -259,7 +323,8 @@ final class SyncManager: ObservableObject {
                     updatedAt: iso.string(from: item.updatedAt)
                 )
 
-                if let entry = item.entry, let key = MasterPasswordManager.shared.key,
+                if let entry = item.entry,
+                   let key = MasterPasswordManager.shared.key,
                    let vaultID = DatabaseManager.shared.vaultID {
                     payload.name      = entry.name
                     payload.username  = entry.username
@@ -271,7 +336,9 @@ final class SyncManager: ObservableObject {
                         guard let b = blob else { return nil }
                         return try? CryptoManager.decrypt(
                             b, key: key,
-                            aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
+                            aad: CryptoManager.aad(vaultID: vaultID,
+                                                   entryID: entry.id,
+                                                   fieldName: field))
                     }
                     payload.password   = dec(entry.encryptedPassword,  field: "password")
                     payload.note       = dec(entry.encryptedNote,       field: "note")
@@ -294,21 +361,22 @@ final class SyncManager: ObservableObject {
                 )
 
                 let msg = OutboundRelayMessage(
-                    messageId: messageId,
-                    streamId: store.streamId,
-                    senderDeviceId: store.deviceId,
-                    recipientInboxIds: recipients,
-                    ciphertext: ciphertext,
-                    encryptedIdentifier: nil,
-                    ttlSeconds: nil,
-                    cipherVersion: 1
+                    messageId: messageId, streamId: store.streamId,
+                    senderDeviceId: store.deviceId, recipientInboxIds: recipients,
+                    ciphertext: ciphertext, encryptedIdentifier: nil,
+                    ttlSeconds: nil, cipherVersion: 1
                 )
                 _ = try await client.sendMessage(msg, sendToken: sendToken)
 
+                // Rate-limit: stay under 20 req/s
+                try await Task.sleep(for: sendDelay)
+
+            } catch is CancellationError {
+                SyncOutbox.shared.enqueue(item)
+                break
             } catch {
                 print("[Sync] send error for \(item.entryId): \(error)")
-                // Re-enqueue on failure so it isn't lost
-                SyncOutbox.shared.enqueue(item)
+                SyncOutbox.shared.enqueue(item)   // retry later
             }
         }
     }
@@ -320,7 +388,6 @@ final class SyncManager: ObservableObject {
         var toAck: [String] = []
 
         for msg in messages {
-            // Relay-level dedup (message_id)
             if store.hasApplied(eventId: msg.messageId) {
                 toAck.append(msg.messageId)
                 continue
@@ -339,13 +406,13 @@ final class SyncManager: ObservableObject {
                 )
                 let payload = try JSONDecoder().decode(SyncPayload.self, from: payloadData)
 
-                // Event-level dedup (event_id)
                 if store.hasApplied(eventId: payload.eventId) {
                     toAck.append(msg.messageId)
                     continue
                 }
 
-                applyPayload(payload, store: store)
+                applyPayload(payload, store: store, senderInboxHint: msg.senderDeviceId,
+                             client: client)
                 store.markApplied(eventId: payload.eventId)
                 store.markApplied(eventId: msg.messageId)
                 toAck.append(msg.messageId)
@@ -356,23 +423,31 @@ final class SyncManager: ObservableObject {
 
         if !toAck.isEmpty, let recvToken = store.recvToken {
             try? await client.ackMessages(recvToken: recvToken,
-                                          inboxId: store.inboxId,
-                                          messageIds: toAck)
+                                          inboxId: store.inboxId, messageIds: toAck)
         }
     }
 
     // MARK: - Apply payload to local DB
 
-    private func applyPayload(_ payload: SyncPayload, store: SyncStore) {
+    private func applyPayload(_ payload: SyncPayload, store: SyncStore,
+                               senderInboxHint: String, client: RelayAPIClient) {
         switch payload.op {
 
+        case .deviceLeave:
+            guard let leavingInboxId = payload.inboxId else { return }
+            store.peers = store.peers.filter { $0.inboxId != leavingInboxId }
+
         case .deviceHello:
-            guard let inboxId = payload.inboxId,
-                  let deviceName = payload.deviceName else { return }
+            guard let newInboxId   = payload.inboxId,
+                  let newDeviceName = payload.deviceName else { return }
             var peers = store.peers
-            guard !peers.contains(where: { $0.inboxId == inboxId }) else { return }
-            peers.append(SyncPeer(inboxId: inboxId, deviceName: deviceName, addedAt: Date()))
+            guard !peers.contains(where: { $0.inboxId == newInboxId }) else { return }
+            let newPeer = SyncPeer(inboxId: newInboxId, deviceName: newDeviceName, addedAt: Date())
+            peers.append(newPeer)
             store.peers = peers
+            // Push our full entry list back to the new device only
+            Task { await self.bulkSyncAllEntries(recipientInboxIds: [newInboxId],
+                                                  client: client, store: store) }
 
         case .upsert:
             guard let entryIdStr = payload.entryId,
@@ -394,7 +469,7 @@ final class SyncManager: ObservableObject {
 
             let db = DatabaseManager.shared
             if let existing = try? db.fetchAllEntries().first(where: { $0.id == entryId }) {
-                guard updatedAt > existing.updatedAt else { return }   // last-write wins
+                guard updatedAt > existing.updatedAt else { return }    // last-write wins
                 var updated = existing
                 updated.name                = payload.name ?? existing.name
                 updated.username            = payload.username
@@ -434,7 +509,39 @@ final class SyncManager: ObservableObject {
         }
     }
 
-    // MARK: - device_hello
+    // MARK: - device_hello / device_leave
+
+    private func sendLeave(client: RelayAPIClient, store: SyncStore, sendToken: String) async throws {
+        guard let sgk = store.sgk else { return }
+        let recipients = store.peers.map { $0.inboxId }
+        guard !recipients.isEmpty else { return }
+
+        let payload = SyncPayload(
+            eventId: UUID().uuidString,
+            senderDeviceId: store.deviceId,
+            senderCounter: store.nextCounter(),
+            op: .deviceLeave,
+            inboxId: store.inboxId,
+            deviceName: store.deviceName
+        )
+        let payloadData = try JSONEncoder().encode(payload)
+        let messageId   = UUID().uuidString
+
+        let ciphertext = try SyncCrypto.encrypt(
+            payload: payloadData, sgk: sgk, messageId: messageId,
+            streamId: store.streamId, senderDeviceId: store.deviceId,
+            recipientInboxIds: recipients, senderCounter: payload.senderCounter
+        )
+        // Use a long TTL so offline peers still learn about the departure
+        let msg = OutboundRelayMessage(
+            messageId: messageId, streamId: store.streamId,
+            senderDeviceId: store.deviceId, recipientInboxIds: recipients,
+            ciphertext: ciphertext, encryptedIdentifier: nil,
+            ttlSeconds: 30 * 24 * 3600,   // 30 days
+            cipherVersion: 1
+        )
+        _ = try await client.sendMessage(msg, sendToken: sendToken)
+    }
 
     private func sendHello(client: RelayAPIClient, store: SyncStore) async throws {
         guard let sgk = store.sgk, let sendToken = store.sendToken,
@@ -453,13 +560,9 @@ final class SyncManager: ObservableObject {
         let recipients  = store.peers.map { $0.inboxId }
 
         let ciphertext = try SyncCrypto.encrypt(
-            payload: payloadData,
-            sgk: sgk,
-            messageId: messageId,
-            streamId: store.streamId,
-            senderDeviceId: store.deviceId,
-            recipientInboxIds: recipients,
-            senderCounter: payload.senderCounter
+            payload: payloadData, sgk: sgk, messageId: messageId,
+            streamId: store.streamId, senderDeviceId: store.deviceId,
+            recipientInboxIds: recipients, senderCounter: payload.senderCounter
         )
         let msg = OutboundRelayMessage(
             messageId: messageId, streamId: store.streamId,

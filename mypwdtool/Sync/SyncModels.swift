@@ -63,6 +63,7 @@ enum SyncOp: String, Codable {
     case upsert
     case delete
     case deviceHello = "device_hello"
+    case deviceLeave = "device_leave"
 }
 
 // MARK: - SyncPayload

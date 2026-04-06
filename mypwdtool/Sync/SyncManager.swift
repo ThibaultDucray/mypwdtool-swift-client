@@ -71,13 +71,25 @@ final class SyncManager: ObservableObject {
         guard SyncStore.shared.isConfigured else { return }
         isConfigured = true
         stopEngine()
-        pollTask  = Task { [weak self] in await self?.pollLoop() }
+        pollTask  = Task { [weak self] in
+            await self?.pollLoop()
+            // Nil-out when the loop exits naturally so resumeIfNeeded() can detect it
+            await MainActor.run { self?.pollTask = nil }
+        }
         drainTask = Task { [weak self] in await self?.drainOutbox() }
     }
 
     func stopEngine() {
         pollTask?.cancel();  pollTask = nil
         drainTask?.cancel(); drainTask = nil
+    }
+
+    /// Restarts the engine only if the poll loop has stopped (e.g. after an iOS
+    /// background suspension). Safe to call from scene-activation — no-op if healthy.
+    func resumeIfNeeded() {
+        guard SyncStore.shared.isConfigured,
+              MasterPasswordManager.shared.isUnlocked else { return }
+        if pollTask == nil { startEngine() }
     }
 
     /// Switches to 10-second polling for `duration` (default 3 min).
@@ -87,7 +99,10 @@ final class SyncManager: ObservableObject {
         // Cancel the current poll task (which may be sleeping) and restart it
         // so the first poll of the fast window happens right now.
         pollTask?.cancel()
-        pollTask = Task { [weak self] in await self?.pollLoop() }
+        pollTask = Task { [weak self] in
+            await self?.pollLoop()
+            await MainActor.run { self?.pollTask = nil }
+        }
     }
 
     // MARK: - Enqueue entry change and send immediately
@@ -246,14 +261,17 @@ final class SyncManager: ObservableObject {
                 )
 
                 if !response.messages.isEmpty {
-                    await processMessages(response.messages, store: store, client: client)
+                    let allApplied = await processMessages(response.messages, store: store, client: client)
+                    // Only advance the cursor once all messages in the batch are durably
+                    // applied and ACKed. If any were deferred (DB closed), keep the old
+                    // cursor so the relay returns them again on the next poll.
+                    if allApplied, !response.nextCursor.isEmpty {
+                        store.cursor = response.nextCursor
+                    }
                     // Full batch → more messages likely queued; stay in fast mode
                     fastPollOnFullBatch = (response.messages.count >= 100)
                 } else {
                     fastPollOnFullBatch = false   // inbox empty, clear count-based fast poll
-                }
-                if !response.nextCursor.isEmpty {
-                    store.cursor = response.nextCursor
                 }
 
                 // Expire deadline-based fast poll
@@ -417,16 +435,20 @@ final class SyncManager: ObservableObject {
 
     // MARK: - Message processing
 
+    /// Returns true when every message in the batch was successfully applied and ACKed.
+    /// Returns false if any message was deferred (DB unavailable) — callers must NOT
+    /// advance the cursor in that case, so the relay returns the batch again next poll.
     private func processMessages(_ messages: [InboundRelayMessage],
-                                  store: SyncStore, client: RelayAPIClient) async {
-        var toAck: [String] = []
+                                  store: SyncStore, client: RelayAPIClient) async -> Bool {
+        var toAck:      [String] = []
+        var allApplied: Bool     = true   // flips to false on first deferral
 
         for msg in messages {
             if store.hasApplied(eventId: msg.messageId) {
                 toAck.append(msg.messageId)
                 continue
             }
-            guard let sgk = store.sgk else { continue }
+            guard let sgk = store.sgk else { allApplied = false; continue }
 
             do {
                 let payloadData = try SyncCrypto.decrypt(
@@ -445,13 +467,22 @@ final class SyncManager: ObservableObject {
                     continue
                 }
 
-                applyPayload(payload, store: store, senderInboxHint: msg.senderDeviceId,
-                             client: client)
+                let applied = applyPayload(payload, store: store,
+                                           senderInboxHint: msg.senderDeviceId,
+                                           client: client)
+                guard applied else {
+                    // DB unavailable — leave message in inbox for retry on next poll
+                    print("[Sync] apply deferred (DB not ready), will retry: \(msg.messageId)")
+                    allApplied = false
+                    continue
+                }
                 store.markApplied(eventId: payload.eventId)
                 store.markApplied(eventId: msg.messageId)
                 toAck.append(msg.messageId)
             } catch {
                 print("[Sync] decrypt/apply error: \(error)")
+                // Decrypt errors are permanent failures — ACK to clear poison messages,
+                // but don't count them as deferred (they can never succeed on retry).
             }
         }
 
@@ -459,38 +490,47 @@ final class SyncManager: ObservableObject {
             try? await client.ackMessages(recvToken: recvToken,
                                           inboxId: store.inboxId, messageIds: toAck)
         }
+        return allApplied
     }
 
     // MARK: - Apply payload to local DB
+    //
+    // Returns true only when the payload was durably applied (or was a no-op
+    // that is safe to consider done). Returns false when the DB is unavailable
+    // or a write error occurred — the caller must NOT ACK in that case.
 
+    @discardableResult
     private func applyPayload(_ payload: SyncPayload, store: SyncStore,
-                               senderInboxHint: String, client: RelayAPIClient) {
+                               senderInboxHint: String, client: RelayAPIClient) -> Bool {
         switch payload.op {
 
         case .deviceLeave:
-            guard let leavingInboxId = payload.inboxId else { return }
+            guard let leavingInboxId = payload.inboxId else { return false }
             store.peers = store.peers.filter { $0.inboxId != leavingInboxId }
+            return true
 
         case .deviceHello:
-            guard let newInboxId   = payload.inboxId,
-                  let newDeviceName = payload.deviceName else { return }
+            guard let newInboxId    = payload.inboxId,
+                  let newDeviceName = payload.deviceName else { return false }
             var peers = store.peers
-            guard !peers.contains(where: { $0.inboxId == newInboxId }) else { return }
-            let newPeer = SyncPeer(inboxId: newInboxId, deviceName: newDeviceName, addedAt: Date())
-            peers.append(newPeer)
+            // Already known — idempotent success
+            guard !peers.contains(where: { $0.inboxId == newInboxId }) else { return true }
+            peers.append(SyncPeer(inboxId: newInboxId, deviceName: newDeviceName, addedAt: Date()))
             store.peers = peers
-            enableFastPoll()     // 10 s polling for 3 min while we exchange bulk entries
-            // Push our full entry list back to the new device only
+            enableFastPoll()
             Task { await self.bulkSyncAllEntries(recipientInboxIds: [newInboxId],
                                                   client: client, store: store) }
+            return true
 
         case .upsert:
-            guard let entryIdStr = payload.entryId,
+            let db = DatabaseManager.shared
+            guard db.isOpen,
+                  let entryIdStr = payload.entryId,
                   let entryId    = UUID(uuidString: entryIdStr),
                   let key        = MasterPasswordManager.shared.key,
-                  let vaultID    = DatabaseManager.shared.vaultID else { return }
+                  let vaultID    = db.vaultID else { return false }
 
-            let iso = ISO8601DateFormatter()
+            let iso       = ISO8601DateFormatter()
             let updatedAt = payload.updatedAt.flatMap { iso.date(from: $0) } ?? Date()
             let createdAt = payload.createdAt.flatMap { iso.date(from: $0) } ?? Date()
             let entryType = payload.entryType.flatMap { EntryType(rawValue: $0) } ?? .login
@@ -502,45 +542,58 @@ final class SyncManager: ObservableObject {
                     aad: CryptoManager.aad(vaultID: vaultID, entryID: entryId, fieldName: field))
             }
 
-            let db = DatabaseManager.shared
-            if let existing = try? db.fetchAllEntries().first(where: { $0.id == entryId }) {
-                guard updatedAt > existing.updatedAt else { return }    // last-write wins
-                var updated = existing
-                updated.name                = payload.name ?? existing.name
-                updated.username            = payload.username
-                updated.website             = payload.website
-                updated.encryptedPassword   = enc(payload.password,   field: "password")
-                updated.encryptedNote       = enc(payload.note,        field: "note")
-                updated.encryptedCardNumber = enc(payload.cardNumber,  field: "card_number")
-                updated.encryptedCardExpiry = enc(payload.cardExpiry,  field: "card_expiry")
-                updated.encryptedCardCVV    = enc(payload.cardCVV,     field: "card_cvv")
-                updated.entryType           = entryType
-                updated.updatedAt           = updatedAt
-                try? db.updateEntry(updated)
-            } else {
-                let entry = Entry(
-                    id: entryId,
-                    name: payload.name ?? "(sans nom)",
-                    username: payload.username,
-                    website: payload.website,
-                    encryptedPassword:   enc(payload.password,   field: "password"),
-                    encryptedNote:       enc(payload.note,        field: "note"),
-                    encryptedCardNumber: enc(payload.cardNumber,  field: "card_number"),
-                    encryptedCardExpiry: enc(payload.cardExpiry,  field: "card_expiry"),
-                    encryptedCardCVV:    enc(payload.cardCVV,     field: "card_cvv"),
-                    entryType: entryType,
-                    createdAt: createdAt,
-                    updatedAt: updatedAt
-                )
-                try? db.insertEntry(entry)
+            do {
+                if let existing = try db.fetchAllEntries().first(where: { $0.id == entryId }) {
+                    guard updatedAt > existing.updatedAt else { return true }    // stale, skip
+                    var updated = existing
+                    updated.name                = payload.name ?? existing.name
+                    updated.username            = payload.username
+                    updated.website             = payload.website
+                    updated.encryptedPassword   = enc(payload.password,   field: "password")
+                    updated.encryptedNote       = enc(payload.note,        field: "note")
+                    updated.encryptedCardNumber = enc(payload.cardNumber,  field: "card_number")
+                    updated.encryptedCardExpiry = enc(payload.cardExpiry,  field: "card_expiry")
+                    updated.encryptedCardCVV    = enc(payload.cardCVV,     field: "card_cvv")
+                    updated.entryType           = entryType
+                    updated.updatedAt           = updatedAt
+                    try db.updateEntry(updated)
+                } else {
+                    let entry = Entry(
+                        id: entryId,
+                        name: payload.name ?? "(sans nom)",
+                        username: payload.username,
+                        website: payload.website,
+                        encryptedPassword:   enc(payload.password,   field: "password"),
+                        encryptedNote:       enc(payload.note,        field: "note"),
+                        encryptedCardNumber: enc(payload.cardNumber,  field: "card_number"),
+                        encryptedCardExpiry: enc(payload.cardExpiry,  field: "card_expiry"),
+                        encryptedCardCVV:    enc(payload.cardCVV,     field: "card_cvv"),
+                        entryType: entryType,
+                        createdAt: createdAt,
+                        updatedAt: updatedAt
+                    )
+                    try db.insertEntry(entry)
+                }
+            } catch {
+                print("[Sync] upsert failed (DB may be closed): \(error)")
+                return false
             }
             NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
+            return true
 
         case .delete:
-            guard let entryIdStr = payload.entryId,
-                  let entryId    = UUID(uuidString: entryIdStr) else { return }
-            try? DatabaseManager.shared.deleteEntry(id: entryId)
+            let db = DatabaseManager.shared
+            guard db.isOpen,
+                  let entryIdStr = payload.entryId,
+                  let entryId    = UUID(uuidString: entryIdStr) else { return false }
+            do {
+                try db.deleteEntry(id: entryId)
+            } catch {
+                print("[Sync] delete failed (DB may be closed): \(error)")
+                return false
+            }
             NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
+            return true
         }
     }
 

@@ -74,10 +74,16 @@ struct RootView: View {
             switch newPhase {
             case .active:
                 if !db.isOpen { db.openSavedVault() }
+                // Restart the sync engine if the poll loop stopped while suspended.
+                // On iOS the Task is cancelled by the OS; on macOS this is a no-op
+                // when the engine is already running (pollTask != nil).
+                SyncManager.shared.resumeIfNeeded()
             case .background:
                 mpManager.checkAndLockIfExpired()
                 #if os(iOS)
-                // Flush the App Group copy so the AutoFill extension sees fresh data.
+                // Stop the sync engine BEFORE closing the DB so the poll loop
+                // never touches a nil SQLite handle (which causes "out of memory").
+                SyncManager.shared.stopEngine()
                 db.close()
                 #endif
             default:

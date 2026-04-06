@@ -30,7 +30,7 @@ struct SyncSettingsView: View {
 
     @State private var showCreate = false
     @State private var showJoin   = false
-    @State private var showAddDevice = false     // show pairing code for an already-registered device
+    @State private var showAddDevice = false
     @State private var showDisableConfirm = false
     @State private var errorMessage: String?
 
@@ -43,7 +43,7 @@ struct SyncSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Synchronisation")
+        .navigationTitle("Sync")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
@@ -57,16 +57,16 @@ struct SyncSettingsView: View {
             SyncShowPairingCodeView()
         }
         .confirmationDialog(
-            "Désactiver la synchronisation ?",
+            "Disable sync?",
             isPresented: $showDisableConfirm,
             titleVisibility: .visible
         ) {
-            Button("Désactiver", role: .destructive) { disableSync() }
-            Button("Annuler", role: .cancel) {}
+            Button("Disable", role: .destructive) { disableSync() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Cet appareil sera désenregistré du serveur. Les données locales ne seront pas supprimées.")
+            Text("This device will be unregistered from the server. Local data will not be deleted.")
         }
-        .alert("Erreur", isPresented: Binding(
+        .alert("Error", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
@@ -83,18 +83,18 @@ struct SyncSettingsView: View {
             Button {
                 showCreate = true
             } label: {
-                Label("Créer un groupe de synchronisation", systemImage: "plus.circle")
+                Label("Create a sync group", systemImage: "plus.circle")
             }
 
             Button {
                 showJoin = true
             } label: {
-                Label("Rejoindre un groupe existant", systemImage: "qrcode.viewfinder")
+                Label("Join an existing group", systemImage: "qrcode.viewfinder")
             }
         } header: {
-            Text("Synchronisation entre appareils")
+            Text("Device sync")
         } footer: {
-            Text("La synchronisation chiffre toutes les données de bout en bout. Le serveur ne peut jamais lire vos mots de passe.")
+            Text("Sync encrypts all data end-to-end. The server can never read your passwords.")
         }
     }
 
@@ -103,15 +103,15 @@ struct SyncSettingsView: View {
     private var configuredSections: some View {
         let store = SyncStore.shared
         return Group {
-            Section("Cet appareil") {
-                LabeledContent("Nom", value: store.deviceName)
-                LabeledContent("Serveur", value: store.serverURL)
+            Section("This device") {
+                LabeledContent("Name", value: store.deviceName)
+                LabeledContent("Server", value: store.serverURL)
             }
 
-            Section("Appareils couplés") {
+            Section("Paired devices") {
                 let peers = store.peers
                 if peers.isEmpty {
-                    Text("Aucun appareil couplé")
+                    Text("No paired devices")
                         .foregroundColor(.secondary)
                 } else {
                     ForEach(peers) { peer in
@@ -124,17 +124,17 @@ struct SyncSettingsView: View {
                 Button {
                     showAddDevice = true
                 } label: {
-                    Label("Ajouter un appareil…", systemImage: "qrcode")
+                    Label("Add a device…", systemImage: "qrcode")
                 }
             } footer: {
-                Text("Montre le code de couplage à scanner sur le nouvel appareil.")
+                Text("Shows the pairing code to scan on the new device.")
             }
 
             Section {
                 Button(role: .destructive) {
                     showDisableConfirm = true
                 } label: {
-                    Label("Désactiver la synchronisation", systemImage: "xmark.circle")
+                    Label("Disable sync", systemImage: "xmark.circle")
                 }
                 .disabled(manager.isBusy)
             }
@@ -161,7 +161,7 @@ struct SyncCreateGroupView: View {
     @StateObject private var manager = SyncManager.shared
 
     #if DEBUG
-    @State private var serverURL   = "https://app-8a3dd5cc-1c5f-400d-aa10-792e0351eac1.cleverapps.io/relay/v3" //"http://localhost:8080/relay/v3"
+    @State private var serverURL   = "https://app-8a3dd5cc-1c5f-400d-aa10-792e0351eac1.cleverapps.io/relay/v3"
     #else
     @State private var serverURL   = "https://relay.tducray.fr/relay/v3"
     #endif
@@ -186,17 +186,17 @@ struct SyncCreateGroupView: View {
             Section {
                 Text(serverURL)
             } header: {
-                Text("URL du serveur relay")
+                Text("Relay server URL")
             }
 
             Section {
                 #if os(iOS)
-                TextField("Mon iPhone", text: $deviceName)
+                TextField("My iPhone", text: $deviceName)
                 #else
-                TextField("Mon Macbook", text: $deviceName)
+                TextField("My MacBook", text: $deviceName)
                 #endif
             } header: {
-                Text("Nom de cet appareil")
+                Text("This device's name")
             }
 
             if let err = errorMessage {
@@ -206,19 +206,19 @@ struct SyncCreateGroupView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Créer un groupe")
+        .navigationTitle("Create group")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Annuler") { dismiss() }
+                Button("Cancel") { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
                 if manager.isBusy {
                     ProgressView()
                 } else {
-                    Button("Créer") { createGroup() }
+                    Button("Create") { createGroup() }
                         .disabled(serverURL.isEmpty || deviceName.isEmpty)
                 }
             }
@@ -230,10 +230,10 @@ struct SyncCreateGroupView: View {
     private func pairingCodeDisplay(code: String) -> some View {
         ScrollView {
             VStack(spacing: 24) {
-                Text("Groupe créé")
+                Text("Group created")
                     .font(.title2.bold())
 
-                Text("Sur l'autre appareil, allez dans Paramètres › Synchronisation › Rejoindre et scannez ce code ou collez-le.")
+                Text("On the other device, go to Settings › Sync › Join and scan this code or paste it.")
                     .font(.callout)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -255,19 +255,19 @@ struct SyncCreateGroupView: View {
                     NSPasteboard.general.setString(code, forType: .string)
 #endif
                 } label: {
-                    Label("Copier le code", systemImage: "doc.on.doc")
+                    Label("Copy code", systemImage: "doc.on.doc")
                 }
                 .buttonStyle(.bordered)
             }
             .padding()
         }
-        .navigationTitle("Code de couplage")
+        .navigationTitle("Pairing code")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Fermer") { dismiss() }
+                Button("Close") { dismiss() }
             }
         }
     }
@@ -322,9 +322,9 @@ struct SyncJoinGroupView: View {
     private var joinForm: some View {
         Form {
             Section {
-                TextField("Mon iPhone", text: $deviceName)
+                TextField("My iPhone", text: $deviceName)
             } header: {
-                Text("Nom de cet appareil")
+                Text("This device's name")
             }
 
 #if os(iOS)
@@ -332,18 +332,18 @@ struct SyncJoinGroupView: View {
                 Button {
                     showScanner = true
                 } label: {
-                    Label("Scanner le QR code", systemImage: "qrcode.viewfinder")
+                    Label("Scan QR code", systemImage: "qrcode.viewfinder")
                 }
             } header: {
-                Text("Code de couplage")
+                Text("Pairing code")
             } footer: {
-                Text("Scannez le QR code affiché sur l'autre appareil, ou collez le code texte ci-dessous.")
+                Text("Scan the QR code shown on the other device, or paste the text code below.")
             }
 #endif
 
 #if os(iOS)
             Section {
-                TextField("Collez le code ici…", text: $pairingCode, axis: .vertical)
+                TextField("Paste the code here…", text: $pairingCode, axis: .vertical)
                     .lineLimit(3...6)
                     .font(.system(.caption2, design: .monospaced))
                     .autocapitalizationNever()
@@ -351,14 +351,14 @@ struct SyncJoinGroupView: View {
             }
 #else
             Section {
-                TextField("Collez le code ici…", text: $pairingCode, axis: .vertical)
+                TextField("Paste the code here…", text: $pairingCode, axis: .vertical)
                     .lineLimit(3...6)
                     .font(.system(.caption2, design: .monospaced))
                     .autocorrectionDisabled()
             } header: {
-                Text("Code de couplage")
+                Text("Pairing code")
             } footer: {
-                Text("Obtenez ce code depuis Paramètres › Synchronisation › Ajouter un appareil.")
+                Text("Get this code from Settings › Sync › Add a device.")
             }
 #endif
 
@@ -367,19 +367,19 @@ struct SyncJoinGroupView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Rejoindre un groupe")
+        .navigationTitle("Join group")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Annuler") { dismiss() }
+                Button("Cancel") { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
                 if manager.isBusy {
                     ProgressView()
                 } else {
-                    Button("Rejoindre") { joinGroup() }
+                    Button("Join") { joinGroup() }
                         .disabled(pairingCode.isEmpty || deviceName.isEmpty)
                 }
             }
@@ -391,20 +391,20 @@ struct SyncJoinGroupView: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 64))
                 .foregroundColor(.green)
-            Text("Couplage réussi")
+            Text("Pairing successful")
                 .font(.title2.bold())
-            Text("Cet appareil synchronisera automatiquement vos données chiffrées.")
+            Text("This device will automatically sync your encrypted data.")
                 .multilineTextAlignment(.center)
                 .foregroundColor(.secondary)
         }
         .padding()
-        .navigationTitle("Couplage réussi")
+        .navigationTitle("Pairing successful")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Fermer") { dismiss() }
+                Button("Close") { dismiss() }
             }
         }
     }
@@ -437,7 +437,7 @@ struct SyncShowPairingCodeView: View {
                 if let code = pairingCode {
                     ScrollView {
                         VStack(spacing: 24) {
-                            Text("Sur le nouvel appareil, allez dans Paramètres › Synchronisation › Rejoindre et scannez ce code ou collez-le.")
+                            Text("On the new device, go to Settings › Sync › Join and scan this code or paste it.")
                                 .font(.callout)
                                 .foregroundColor(.secondary)
                                 .multilineTextAlignment(.center)
@@ -459,7 +459,7 @@ struct SyncShowPairingCodeView: View {
                                 NSPasteboard.general.setString(code, forType: .string)
 #endif
                             } label: {
-                                Label("Copier le code", systemImage: "doc.on.doc")
+                                Label("Copy code", systemImage: "doc.on.doc")
                             }
                             .buttonStyle(.bordered)
                         }
@@ -471,13 +471,13 @@ struct SyncShowPairingCodeView: View {
                     ProgressView()
                 }
             }
-            .navigationTitle("Ajouter un appareil")
+            .navigationTitle("Add a device")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
 #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fermer") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
             }
             .task {
@@ -556,17 +556,17 @@ struct QRScannerSheet: View {
                         .ignoresSafeArea()
                 } else {
                     ContentUnavailableView(
-                        "Scanner non disponible",
+                        "Scanner unavailable",
                         systemImage: "qrcode.viewfinder",
-                        description: Text("Ce modèle ne supporte pas le scanner de codes QR.")
+                        description: Text("This model does not support QR code scanning.")
                     )
                 }
             }
-            .navigationTitle("Scanner le QR code")
+            .navigationTitle("Scan QR code")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
             }
         }

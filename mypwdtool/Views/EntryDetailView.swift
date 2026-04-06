@@ -14,7 +14,7 @@ struct EntryDetailView: View {
             // Entry type picker
             Section {
                 Picker("Type", selection: $viewModel.entryType) {
-                    Label("Connection", systemImage: "key.fill").tag(EntryType.login)
+                    Label("Login", systemImage: "key.fill").tag(EntryType.login)
                     Label("Credit Card", systemImage: "creditcard.fill").tag(EntryType.card)
                 }
                 .pickerStyle(.segmented)
@@ -29,7 +29,7 @@ struct EntryDetailView: View {
                     Text("Entry name").fieldLabel()
                 }
                 if viewModel.entryType == .login {
-                    copyableField(label: "Login", text: $viewModel.username, placeholder: "") {
+                    copyableField(label: "Username", text: $viewModel.username, placeholder: "") {
                         viewModel.copyUsername()
                     }
                     copyableField(label: "Website", text: $viewModel.website, placeholder: "") {
@@ -78,7 +78,7 @@ struct EntryDetailView: View {
                     TextEditor(text: $viewModel.note)
                         .frame(minHeight: 80)
                 }
-                
+
                 if !viewModel.passwordHistory.isEmpty {
                     Section {
                         Button {
@@ -128,11 +128,11 @@ struct EntryDetailView: View {
 
             // Metadata (edit mode)
             if !viewModel.isNewEntry {
-                Section("Informations") {
+                Section("Details") {
                     if let entry = (viewModel as AnyObject) as? EntryDetailViewModel {
-                        // show dates if available through viewModel
-                        Text("Created at: \(entry.createdAt?.formatted(.dateTime.day().month().year()) ?? "unknown")")
-                        Text("Updated at: \(entry.updatedAt?.formatted(.dateTime.day().month().year()) ?? "unknown")")
+                        let unknown = String(localized: "unknown")
+                        Text("Created at: \(entry.createdAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
+                        Text("Updated at: \(entry.updatedAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
                     }
                 }
             }
@@ -175,7 +175,7 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private func copyableField(
-        label: String,
+        label: LocalizedStringKey,
         text: Binding<String>,
         placeholder: String,
         onCopy: @escaping () -> Void

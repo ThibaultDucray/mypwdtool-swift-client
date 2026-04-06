@@ -9,7 +9,7 @@ extension Notification.Name {
 struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Nouvelle entrée") {
+            Button("New entry") {
                 NotificationCenter.default.post(name: .newEntryRequested, object: nil)
             }
             .keyboardShortcut("n")
@@ -22,30 +22,57 @@ struct mypwdtoolApp: App {
 
     @ObservedObject private var mpManager = MasterPasswordManager.shared
     @ObservedObject private var db        = DatabaseManager.shared
+    @AppStorage("appLanguage") private var appLanguage: String = ""
+
+    // Changing this ID forces SwiftUI to destroy and recreate the entire view
+    // tree, which makes all Text("Key") views re-resolve their localized strings
+    // after AppleLanguages has been updated in UserDefaults.
+    @State private var refreshKey = UUID()
 
     init() {
-        // Open the saved vault synchronously on startup.
-        // Fast: the file is already on disk (local or cloud-synced folder).
+        // Apply stored language BEFORE the first view render so the bundle
+        // returns the right lproj from the very first draw.
+        Self.applyLanguage(UserDefaults.standard.string(forKey: "appLanguage") ?? "")
         DatabaseManager.shared.openSavedVault()
+    }
+
+    // Sets the language the bundle uses for all localizedString(forKey:) lookups.
+    // Empty code → remove override, fall back to the system preferred languages.
+    static func applyLanguage(_ code: String) {
+        if code.isEmpty {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.set([code, "en"], forKey: "AppleLanguages")
+        }
+    }
+
+    private var locale: Locale {
+        appLanguage.isEmpty ? .current : Locale(identifier: appLanguage)
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(refreshKey)               // recreate tree on language change
                 .environmentObject(mpManager)
                 .environmentObject(db)
+                .environment(\.locale, locale) // keeps date/number formatting in sync
+                .onChange(of: appLanguage) { _, newCode in
+                    Self.applyLanguage(newCode)
+                    refreshKey = UUID()        // trigger full view tree recreation
+                }
         }
         .commands { AppCommands() }
 
         #if os(macOS)
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
-        //.defaultSize(width: 920, height: 620)
         #endif
 
         #if os(macOS)
         Settings {
             SettingsView()
+                .environment(\.locale, locale)
         }
         #endif
     }
@@ -74,15 +101,10 @@ struct RootView: View {
             switch newPhase {
             case .active:
                 if !db.isOpen { db.openSavedVault() }
-                // Restart the sync engine if the poll loop stopped while suspended.
-                // On iOS the Task is cancelled by the OS; on macOS this is a no-op
-                // when the engine is already running (pollTask != nil).
                 SyncManager.shared.resumeIfNeeded()
             case .background:
                 mpManager.checkAndLockIfExpired()
                 #if os(iOS)
-                // Stop the sync engine BEFORE closing the DB so the poll loop
-                // never touches a nil SQLite handle (which causes "out of memory").
                 SyncManager.shared.stopEngine()
                 db.close()
                 #endif

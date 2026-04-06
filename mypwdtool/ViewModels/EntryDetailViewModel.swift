@@ -87,17 +87,17 @@ final class EntryDetailViewModel: ObservableObject {
 
     func save() {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
-            errorMessage = "Le nom est obligatoire"
+            errorMessage = String(localized: "Name is required")
             return
         }
         guard let key = MasterPasswordManager.shared.key else {
-            errorMessage = "Vault verrouillé"
+            errorMessage = String(localized: "Vault locked")
             return
         }
 
         do {
             guard let vaultID = db.vaultID else {
-                errorMessage = "Vault non initialisé"
+                errorMessage = String(localized: "Vault not initialized")
                 return
             }
             // New entries always use a fresh UUID so we can build AAD before insert

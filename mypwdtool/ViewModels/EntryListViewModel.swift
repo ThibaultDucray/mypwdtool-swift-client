@@ -94,7 +94,7 @@ final class EntryListViewModel: ObservableObject {
     func importCSV(data: Data) {
         guard let key = MasterPasswordManager.shared.key,
               let vaultID = db.vaultID else {
-            errorMessage = "Vault verrouillé"
+            errorMessage = String(localized: "Vault locked")
             return
         }
         do {

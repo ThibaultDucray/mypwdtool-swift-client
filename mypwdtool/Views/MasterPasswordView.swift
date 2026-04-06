@@ -28,12 +28,12 @@ struct MasterPasswordView: View {
                 .scaledToFit()
                 .frame(width: 128, height: 128)
 
-            Text(isFirstSetup ? "Créer votre vault" : "Déverrouiller le vault")
+            Text(isFirstSetup ? "Create your vault" : "Unlock vault")
                 .font(.title2.bold())
 
             Text(isFirstSetup
-                 ? "Choisissez un mot de passe maître. Il ne sera jamais stocké."
-                 : "Entrez votre mot de passe maître pour accéder à vos données.")
+                 ? "Choose a master password. It will never be stored."
+                 : "Enter your master password to access your data.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -44,8 +44,8 @@ struct MasterPasswordView: View {
                 Button(action: triggerBiometric) {
                     Label(
                         isBioLoading
-                            ? "Vérification…"
-                            : "Déverrouiller avec \(mpManager.biometryType.localizedName)",
+                            ? "Verifying…"
+                            : "Unlock with \(mpManager.biometryType.localizedName)",
                         systemImage: mpManager.biometryType.systemImageName
                     )
                     .frame(maxWidth: .infinity)
@@ -60,19 +60,19 @@ struct MasterPasswordView: View {
             if showBiometric {
                 HStack {
                     VStack { Divider() }
-                    Text("ou").font(.caption).foregroundColor(.secondary)
+                    Text("or").font(.caption).foregroundColor(.secondary)
                     VStack { Divider() }
                 }
                 .padding(.horizontal, 40)
             }
 
             VStack(spacing: 12) {
-                SecureField("Mot de passe maître", text: $password)
+                SecureField("Master password", text: $password)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(submit)
 
                 if isFirstSetup {
-                    SecureField("Confirmer le mot de passe", text: $confirmPassword)
+                    SecureField("Confirm password", text: $confirmPassword)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit(submit)
                 }
@@ -93,7 +93,7 @@ struct MasterPasswordView: View {
                         if isLoading {
                             ProgressView()
                         } else {
-                            Text(isFirstSetup ? "Créer le vault" : "Déverrouiller")
+                            Text(isFirstSetup ? "Create vault" : "Unlock")
                                 .frame(maxWidth: .infinity)
                         }
                     }
@@ -103,7 +103,7 @@ struct MasterPasswordView: View {
                         if isLoading {
                             ProgressView()
                         } else {
-                            Text(isFirstSetup ? "Créer le vault" : "Déverrouiller")
+                            Text(isFirstSetup ? "Create vault" : "Unlock")
                                 .frame(maxWidth: .infinity)
                         }
                     }
@@ -155,11 +155,11 @@ struct MasterPasswordView: View {
 
         if isFirstSetup {
             guard password == confirmPassword else {
-                errorMessage = "Les mots de passe ne correspondent pas"
+                errorMessage = String(localized: "Passwords do not match")
                 return
             }
             guard password.count >= 8 else {
-                errorMessage = "Le mot de passe doit faire au moins 8 caractères"
+                errorMessage = String(localized: "Password must be at least 8 characters")
                 return
             }
         }
@@ -171,7 +171,7 @@ struct MasterPasswordView: View {
                     try MasterPasswordManager.shared.setupMasterPassword(password)
                 } else {
                     let ok = try MasterPasswordManager.shared.unlock(password: password)
-                    if !ok { errorMessage = "Mot de passe incorrect" }
+                    if !ok { errorMessage = String(localized: "Incorrect password") }
                 }
             } catch {
                 errorMessage = error.localizedDescription

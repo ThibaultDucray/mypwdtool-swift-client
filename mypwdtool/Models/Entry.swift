@@ -81,10 +81,10 @@ struct AppSettings {
 // MARK: - SortOption
 
 enum SortOption: String, CaseIterable, Identifiable {
-    case nameAsc = "Nom ↑"
-    case nameDesc = "Nom ↓"
-    case updatedAsc = "Modifié ↑"
-    case updatedDesc = "Modifié ↓"
+    case nameAsc = "Name ↑"
+    case nameDesc = "Name ↓"
+    case updatedAsc = "Modified ↑"
+    case updatedDesc = "Modified ↓"
 
     var id: String { rawValue }
 }

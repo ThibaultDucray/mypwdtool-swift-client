@@ -123,7 +123,7 @@ final class MasterPasswordManager: ObservableObject {
     @MainActor
     func unlockWithBiometrics() async -> Bool {
         do {
-            let key = try await BiometricKeyStore.load(reason: "Déverrouiller My Pwd Tool")
+            let key = try await BiometricKeyStore.load(reason: String(localized: "Unlock My Pwd Tool"))
             unlock(key: key)
             return true
         } catch {

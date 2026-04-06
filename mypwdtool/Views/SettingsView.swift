@@ -4,29 +4,41 @@ struct SettingsView: View {
 
     @ObservedObject private var mpManager = MasterPasswordManager.shared
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("appLanguage") private var appLanguage: String = ""
 
     @State private var expiryHours: Int = MasterPasswordManager.shared.expiryHours
     @State private var showChangePassword = false
     @State private var errorMessage: String?
     @State private var successMessage: String?
 
+    private static let languages: [(code: String, label: String)] = [
+        ("en", "English"),
+        ("fr", "Français"),
+        ("de", "Deutsch"),
+        ("es", "Español"),
+    ]
+
     private let expiryOptions = [1, 2, 4, 8, 12, 24, 48]
+
+    private func expiryLabel(_ h: Int) -> LocalizedStringKey {
+        h == 1 ? "1 hour" : "\(h) hours"
+    }
 
     var body: some View {
         NavigationStack {
             Form {
 
-                Section("Sécurité") {
-                    Picker("Re-demander le mot de passe après", selection: $expiryHours) {
+                Section("Security") {
+                    Picker("Re-prompt password after", selection: $expiryHours) {
                         ForEach(expiryOptions, id: \.self) { h in
-                            Text(h == 1 ? "1 heure" : "\(h) heures").tag(h)
+                            Text(expiryLabel(h)).tag(h)
                         }
                     }
                     .onChange(of: expiryHours) { _, newValue in
                         mpManager.setExpiryHours(newValue)
                     }
 
-                    Button("Changer le mot de passe maître") {
+                    Button("Change master password") {
                         showChangePassword = true
                     }
 
@@ -34,22 +46,31 @@ struct SettingsView: View {
                         mpManager.lock()
                         dismiss()
                     } label: {
-                        Label("Verrouiller le vault", systemImage: "lock")
+                        Label("Lock vault", systemImage: "lock")
+                    }
+                }
+
+                Section("Language") {
+                    Picker("Language", selection: $appLanguage) {
+                        Text("System default").tag("")
+                        ForEach(Self.languages, id: \.code) { lang in
+                            Text(lang.label).tag(lang.code)
+                        }
                     }
                 }
 
                 Section {
                     NavigationLink(destination: SyncSettingsView()) {
-                        Label("Synchronisation", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Sync", systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
 
-                Section("À propos") {
+                Section("About") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
-                    LabeledContent("Chiffrement", value: "AES-256-GCM (DEK + KEK)")
-                    LabeledContent("Dérivation de clé", value: "PBKDF2-SHA256 · 400k iter.")
-                    LabeledContent("Données associées", value: "vault · entrée · champ")
-                    LabeledContent("Stockage", value: "SQLite · iCloud ou local")
+                    LabeledContent("Encryption", value: "AES-256-GCM (DEK + KEK)")
+                    LabeledContent("Key derivation", value: "PBKDF2-SHA256 · 400k iter.")
+                    LabeledContent("Associated data", value: "vault - entry - field")
+                    LabeledContent("Storage", value: "SQLite (local)")
                 }
 
                 if let msg = successMessage {
@@ -59,26 +80,26 @@ struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Paramètres")
+            .navigationTitle("Settings")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
 #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fermer") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
             }
             .sheet(isPresented: $showChangePassword) {
                 ChangeMasterPasswordView { result in
                     switch result {
                     case .success:
-                        successMessage = "Mot de passe modifié avec succès"
+                        successMessage = String(localized: "Password changed successfully")
                     case .failure(let error):
                         errorMessage = error.localizedDescription
                     }
                 }
             }
-            .alert("Erreur", isPresented: Binding(
+            .alert("Error", isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
             )) {
@@ -107,13 +128,13 @@ struct ChangeMasterPasswordView: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("Mot de passe actuel", text: $currentPassword)
+                    SecureField("Current password", text: $currentPassword)
                 }
                 Section {
-                    SecureField("Nouveau mot de passe", text: $newPassword)
-                    SecureField("Confirmer le nouveau mot de passe", text: $confirmPassword)
+                    SecureField("New password", text: $newPassword)
+                    SecureField("Confirm new password", text: $confirmPassword)
                 } footer: {
-                    Text("Seule la clé de chiffrement (KEK) est recalculée. Les données restent inchangées.")
+                    Text("Only the encryption key (KEK) is recalculated. Data remains unchanged.")
                         .font(.caption)
                 }
                 if let err = errorMessage {
@@ -123,16 +144,16 @@ struct ChangeMasterPasswordView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Changer le mot de passe")
+            .navigationTitle("Change password")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
 #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Confirmer") { submit() }
+                    Button("Confirm") { submit() }
                         .disabled(currentPassword.isEmpty || newPassword.isEmpty || isLoading)
                 }
             }
@@ -141,11 +162,11 @@ struct ChangeMasterPasswordView: View {
 
     private func submit() {
         guard newPassword == confirmPassword else {
-            errorMessage = "Les nouveaux mots de passe ne correspondent pas"
+            errorMessage = String(localized: "New passwords do not match")
             return
         }
         guard newPassword.count >= 8 else {
-            errorMessage = "Le nouveau mot de passe doit faire au moins 8 caractères"
+            errorMessage = String(localized: "New password must be at least 8 characters")
             return
         }
         isLoading = true

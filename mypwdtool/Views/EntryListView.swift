@@ -25,7 +25,7 @@ struct EntryListView: View {
                     }
                 )
             } else {
-                ContentUnavailableView("Sélectionnez une entrée", systemImage: "key.fill")
+                ContentUnavailableView("Select an entry", systemImage: "key.fill")
             }
         }
         .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
@@ -58,11 +58,11 @@ struct EntryListView: View {
                     let data = try Data(contentsOf: url)
                     viewModel.importCSV(data: data)
                 } catch {
-                    viewModel.errorMessage = "Impossible de lire le fichier: \(error.localizedDescription)"
+                    viewModel.errorMessage = String(localized: "Cannot read file: \(error.localizedDescription)")
                 }
             }
         }
-        .alert("Erreur", isPresented: Binding(
+        .alert("Error", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
         )) {
@@ -80,7 +80,7 @@ struct EntryListView: View {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.secondary)
-                TextField("Rechercher…", text: $viewModel.searchText)
+                TextField("Search…", text: $viewModel.searchText)
                     .textFieldStyle(.plain)
                 if !viewModel.searchText.isEmpty {
                     Button { viewModel.searchText = "" } label: {
@@ -103,7 +103,7 @@ struct EntryListView: View {
                                 entryToDelete = entry
                                 showDeleteConfirm = true
                             } label: {
-                                Label("Supprimer", systemImage: "trash")
+                                Label("Delete", systemImage: "trash")
                             }
                         }
                 }
@@ -115,7 +115,6 @@ struct EntryListView: View {
         }
         .navigationTitle("Vault")
         .toolbar {
-            // Actions "secondaires" (menus, tri, etc.)
             ToolbarItemGroup(placement: .secondaryAction) {
                 Menu {
                     ForEach(SortOption.allCases) { option in
@@ -123,7 +122,7 @@ struct EntryListView: View {
                             viewModel.sortOption = option
                         } label: {
                             HStack {
-                                Text(option.rawValue)
+                                Text(LocalizedStringKey(option.rawValue))
                                 if viewModel.sortOption == option {
                                     Image(systemName: "checkmark")
                                 }
@@ -131,42 +130,42 @@ struct EntryListView: View {
                         }
                     }
                 } label: {
-                    Label("Trier", systemImage: "arrow.up.arrow.down")
+                    Label("Sort", systemImage: "arrow.up.arrow.down")
                 }
 
                 Menu {
                     Button { showCreateSheet = true } label: {
-                        Label("Nouveau", systemImage: "plus.square")
+                        Label("New", systemImage: "plus.square")
                     }
-                    .keyboardShortcut("n", modifiers: [.command]) // bonus UX
-                    .help("Nouvelle entrée")
+                    .keyboardShortcut("n", modifiers: [.command])
+                    .help("New entry")
                     Divider()
                     Button { showCSVImporter = true } label: {
-                        Label("Importer CSV", systemImage: "square.and.arrow.down")
+                        Label("Import CSV", systemImage: "square.and.arrow.down")
                     }
                     Button { showSettings = true } label: {
-                        Label("Paramètres", systemImage: "gearshape")
+                        Label("Settings", systemImage: "gearshape")
                     }
                     Divider()
                     Button(role: .destructive) {
                         MasterPasswordManager.shared.lock()
                     } label: {
-                        Label("Verrouiller", systemImage: "lock")
+                        Label("Lock", systemImage: "lock")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
             }
         }
-        
-        .confirmationDialog("Supprimer cette entrée ?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("Supprimer", role: .destructive) {
+
+        .confirmationDialog("Delete this entry?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
                 if let entry = entryToDelete {
                     viewModel.deleteEntry(entry)
                     if selectedEntry?.id == entry.id { selectedEntry = nil }
                 }
             }
-            Button("Annuler", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         }
     }
 }

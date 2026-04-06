@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreImage.CIFilterBuiltins
 import Combine
+internal import Vision
 
 // MARK: - Platform-specific modifier helpers
 
@@ -160,9 +161,9 @@ struct SyncCreateGroupView: View {
     @StateObject private var manager = SyncManager.shared
 
     #if DEBUG
-    @State private var serverURL   = "http://localhost:8080/relay/v3"
+    @State private var serverURL   = "https://app-8a3dd5cc-1c5f-400d-aa10-792e0351eac1.cleverapps.io/relay/v3" //"http://localhost:8080/relay/v3"
     #else
-    @State private var serverURL   = "https://trouverundomaine/relay/v3"
+    @State private var serverURL   = "https://relay.tducray.fr/relay/v3"
     #endif
     @State private var deviceName  = defaultDeviceName()
     @State private var pairingCode: String?
@@ -292,10 +293,13 @@ struct SyncJoinGroupView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var manager = SyncManager.shared
 
-    @State private var pairingCode = ""
-    @State private var deviceName  = defaultDeviceName()
+    @State private var pairingCode  = ""
+    @State private var deviceName   = defaultDeviceName()
     @State private var errorMessage: String?
-    @State private var didJoin = false
+    @State private var didJoin      = false
+#if os(iOS)
+    @State private var showScanner  = false
+#endif
 
     var body: some View {
         NavigationStack {
@@ -305,6 +309,14 @@ struct SyncJoinGroupView: View {
                 joinForm
             }
         }
+#if os(iOS)
+        .sheet(isPresented: $showScanner) {
+            QRScannerSheet { scanned in
+                pairingCode = scanned
+                showScanner = false
+            }
+        }
+#endif
     }
 
     private var joinForm: some View {
@@ -315,22 +327,43 @@ struct SyncJoinGroupView: View {
                 Text("Nom de cet appareil")
             }
 
+#if os(iOS)
             Section {
-                TextField("Collez le code de couplage ici…", text: $pairingCode, axis: .vertical)
-                    .lineLimit(4...8)
-                    .font(.system(.caption, design: .monospaced))
+                Button {
+                    showScanner = true
+                } label: {
+                    Label("Scanner le QR code", systemImage: "qrcode.viewfinder")
+                }
+            } header: {
+                Text("Code de couplage")
+            } footer: {
+                Text("Scannez le QR code affiché sur l'autre appareil, ou collez le code texte ci-dessous.")
+            }
+#endif
+
+#if os(iOS)
+            Section {
+                TextField("Collez le code ici…", text: $pairingCode, axis: .vertical)
+                    .lineLimit(3...6)
+                    .font(.system(.caption2, design: .monospaced))
                     .autocapitalizationNever()
+                    .autocorrectionDisabled()
+            }
+#else
+            Section {
+                TextField("Collez le code ici…", text: $pairingCode, axis: .vertical)
+                    .lineLimit(3...6)
+                    .font(.system(.caption2, design: .monospaced))
                     .autocorrectionDisabled()
             } header: {
                 Text("Code de couplage")
             } footer: {
-                Text("Obtenez ce code depuis Paramètres › Synchronisation › Ajouter un appareil sur l'appareil déjà configuré.")
+                Text("Obtenez ce code depuis Paramètres › Synchronisation › Ajouter un appareil.")
             }
+#endif
 
             if let err = errorMessage {
-                Section {
-                    Text(err).foregroundColor(.red).font(.caption)
-                }
+                Section { Text(err).foregroundColor(.red).font(.caption) }
             }
         }
         .formStyle(.grouped)
@@ -504,3 +537,84 @@ private func defaultDeviceName() -> String {
     return Host.current().localizedName ?? "Mac"
 #endif
 }
+
+// MARK: - QR scanner (iOS only)
+
+#if os(iOS)
+import VisionKit
+
+/// Full-screen sheet that activates the camera and resolves on the first QR code found.
+struct QRScannerSheet: View {
+    let onScan: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if DataScannerViewController.isSupported {
+                    DataScannerRepresentable(onScan: onScan)
+                        .ignoresSafeArea()
+                } else {
+                    ContentUnavailableView(
+                        "Scanner non disponible",
+                        systemImage: "qrcode.viewfinder",
+                        description: Text("Ce modèle ne supporte pas le scanner de codes QR.")
+                    )
+                }
+            }
+            .navigationTitle("Scanner le QR code")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct DataScannerRepresentable: UIViewControllerRepresentable {
+    let onScan: (String) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onScan: onScan) }
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let vc = DataScannerViewController(
+            recognizedDataTypes: [.barcode(symbologies: [.qr])],
+            qualityLevel: .balanced,
+            recognizesMultipleItems: false,
+            isHighFrameRateTrackingEnabled: false,
+            isPinchToZoomEnabled: true,
+            isGuidanceEnabled: true,
+            isHighlightingEnabled: true
+        )
+        vc.delegate = context.coordinator
+        return vc
+    }
+
+    func updateUIViewController(_ vc: DataScannerViewController, context: Context) {
+        try? vc.startScanning()
+    }
+
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        private let onScan: (String) -> Void
+        private var fired = false
+
+        init(onScan: @escaping (String) -> Void) { self.onScan = onScan }
+
+        func dataScanner(_ dataScanner: DataScannerViewController,
+                         didAdd addedItems: [RecognizedItem],
+                         allItems: [RecognizedItem]) {
+            guard !fired else { return }
+            for item in addedItems {
+                if case .barcode(let code) = item, let value = code.payloadStringValue {
+                    fired = true
+                    dataScanner.stopScanning()
+                    onScan(value)
+                    return
+                }
+            }
+        }
+    }
+}
+#endif

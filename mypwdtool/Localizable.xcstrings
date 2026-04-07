@@ -673,7 +673,26 @@
       }
     },
     "Cryptographic parameters" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kryptografische Parameter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parámetros criptográficos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paramètres cryptographiques"
+          }
+        }
+      }
     },
     "Current password" : {
       "localizations" : {
@@ -1101,7 +1120,26 @@
       }
     },
     "How your data is protected" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie Ihre Daten geschützt werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo se protegen sus datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment vos données sont protégées"
+          }
+        }
+      }
     },
     "Import CSV" : {
       "localizations" : {
@@ -1261,7 +1299,26 @@
       }
     },
     "Local only — sync not configured" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur lokal — Synchronisierung nicht konfiguriert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo local — sincronización no configurada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local uniquement — synchronisation non configurée"
+          }
+        }
+      }
     },
     "Lock" : {
       "localizations" : {
@@ -2934,7 +2991,708 @@
 
     },
     "Your vault is encrypted" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihr Tresor ist verschlüsselt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su cofre está cifrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre coffre est chiffré"
+          }
+        }
+      }
+    },
+    "1 device in your sync group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Gerät in Ihrer Synchronisierungsgruppe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dispositivo en su grupo de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 appareil dans votre groupe de synchronisation"
+          }
+        }
+      }
+    },
+    "%lld devices in your sync group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Geräte in Ihrer Synchronisierungsgruppe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos en su grupo de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils dans votre groupe de synchronisation"
+          }
+        }
+      }
+    },
+    "Data encryption" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenverschlüsselung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrado de datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffrement des données"
+          }
+        }
+      }
+    },
+    "Iterations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iterationen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iteraciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Itérations"
+          }
+        }
+      }
+    },
+    "Architecture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Architektur"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquitectura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Architecture"
+          }
+        }
+      }
+    },
+    "Authenticated data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authentifizierte Daten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos autenticados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données authentifiées"
+          }
+        }
+      }
+    },
+    "On your devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Ihren Geräten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En sus dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur vos appareils"
+          }
+        }
+      }
+    },
+    "During synchronization" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während der Synchronisierung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante la sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de la synchronisation"
+          }
+        }
+      }
+    },
+    "On the relay server" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Relay-Server"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el servidor de retransmisión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur le serveur relais"
+          }
+        }
+      }
+    },
+    "If a device is lost or stolen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Verlust oder Diebstahl eines Geräts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si un dispositivo se pierde o es robado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cas de perte ou de vol d'un appareil"
+          }
+        }
+      }
+    },
+    "What this app does not do" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was diese App nicht tut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que esta aplicación no hace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que cette application ne fait pas"
+          }
+        }
+      }
+    },
+    "The local database is only stored on your device, never in the cloud." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die lokale Datenbank wird nur auf Ihrem Gerät gespeichert, niemals in der Cloud."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base de datos local solo se almacena en su dispositivo, nunca en la nube."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base de données locale est uniquement stockée sur votre appareil, jamais dans le cloud."
+          }
+        }
+      }
+    },
+    "Passwords and notes are encrypted locally before any synchronization or local storage." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter und Notizen werden lokal verschlüsselt, bevor sie synchronisiert oder lokal gespeichert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las contraseñas y las notas se cifran localmente antes de cualquier sincronización o almacenamiento local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mots de passe et les notes sont chiffrés localement avant toute synchronisation ou stockage local."
+          }
+        }
+      }
+    },
+    "The master password never leaves your device — not even to the relay server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Hauptpasswort verlässt Ihr Gerät niemals — nicht einmal zum Relay-Server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña maestra nunca abandona su dispositivo — ni siquiera hacia el servidor de retransmisión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe maître ne quitte jamais votre appareil — même pas vers le serveur relais."
+          }
+        }
+      }
+    },
+    "A unique Data Encryption Key (DEK) is derived at vault creation and never stored in plaintext." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein eindeutiger Datenverschlüsselungsschlüssel (DEK) wird bei der Erstellung des Tresors abgeleitet und niemals im Klartext gespeichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una clave de cifrado de datos (DEK) única se deriva al crear el cofre y nunca se almacena en texto plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une clé de chiffrement des données (DEK) unique est dérivée lors de la création du coffre et n'est jamais stockée en clair."
+          }
+        }
+      }
+    },
+    "Biometric unlock (Face ID / Touch ID) only releases the DEK from the local Secure Enclave — it does not transmit anything." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die biometrische Entsperrung (Face ID / Touch ID) gibt nur die DEK aus der lokalen Secure Enclave frei — sie überträgt nichts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El desbloqueo biométrico (Face ID / Touch ID) solo libera la DEK desde el Secure Enclave local — no transmite nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le déverrouillage biométrique (Face ID / Touch ID) libère uniquement la DEK depuis l'enclave sécurisée locale — il ne transmet rien."
+          }
+        }
+      }
+    },
+    "Synchronization is used to make your data available across devices, but it does not store it in the cloud." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Synchronisierung dient dazu, Ihre Daten auf mehreren Geräten verfügbar zu machen, speichert sie aber nicht in der Cloud."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización se utiliza para que sus datos estén disponibles en varios dispositivos, pero no los almacena en la nube."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La synchronisation est utilisée pour rendre vos données disponibles sur plusieurs appareils, mais elle ne les stocke pas dans le cloud."
+          }
+        }
+      }
+    },
+    "Only encrypted ciphertext is transmitted over the network." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur verschlüsselter Chiffretext wird über das Netzwerk übertragen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el texto cifrado se transmite a través de la red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul le texte chiffré est transmis sur le réseau."
+          }
+        }
+      }
+    },
+    "Each field is independently encrypted with its own authenticated context (vault ID · entry ID · field name), preventing cross-entry substitution attacks." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Feld wird unabhängig mit seinem eigenen authentifizierten Kontext (Tresor-ID · Eintrags-ID · Feldname) verschlüsselt, was Cross-Entry-Substitutionsangriffe verhindert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada campo se cifra de forma independiente con su propio contexto autenticado (ID del cofre · ID de la entrada · nombre del campo), lo que evita ataques de sustitución entre entradas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque champ est chiffré indépendamment avec son propre contexte authentifié (ID coffre · ID entrée · nom du champ), empêchant les attaques par substitution inter-entrées."
+          }
+        }
+      }
+    },
+    "The relay server acts as a secured blind message queue — it sees only opaque binary blobs and message IDs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Relay-Server fungiert als gesicherte, blinde Nachrichtenwarteschlange — er sieht nur opake Binärdaten und Nachrichten-IDs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor de retransmisión actúa como una cola de mensajes ciega y segura — solo ve bloques binarios opacos e identificadores de mensajes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur relais agit comme une file de messages aveugle sécurisée — il ne voit que des blocs binaires opaques et des identifiants de messages."
+          }
+        }
+      }
+    },
+    "The relay server stores no keys, no master password, and no plaintext." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Relay-Server speichert keine Schlüssel, kein Hauptpasswort und keinen Klartext."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor de retransmisión no almacena claves, contraseña maestra ni texto en claro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur relais ne stocke ni clés, ni mot de passe maître, ni texte en clair."
+          }
+        }
+      }
+    },
+    "It cannot reconstruct or read any entry, even with full database access (that it will never have)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er kann keine Einträge rekonstruieren oder lesen, selbst mit vollem Datenbankzugriff (den er niemals haben wird)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede reconstruir ni leer ninguna entrada, incluso con acceso completo a la base de datos (que nunca tendrá)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne peut pas reconstruire ni lire une quelconque entrée, même avec un accès complet à la base de données (qu'il n'aura jamais)."
+          }
+        }
+      }
+    },
+    "Messages are deleted from the server once acknowledged by all recipients." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachrichten werden vom Server gelöscht, sobald sie von allen Empfängern bestätigt wurden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los mensajes se eliminan del servidor una vez que todos los destinatarios los han confirmado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les messages sont supprimés du serveur une fois acquittés par tous les destinataires."
+          }
+        }
+      }
+    },
+    "The relay server is a fully independant and cloud agnostic open source software. It is not tied to any specific vendor solution." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Relay-Server ist eine vollständig unabhängige, Cloud-agnostische Open-Source-Software. Er ist an keine spezifische Anbieterlösung gebunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor de retransmisión es un software de código abierto completamente independiente y agnóstico a la nube. No está vinculado a ninguna solución de proveedor específico."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur relais est un logiciel open source entièrement indépendant et agnostique au cloud. Il n'est lié à aucune solution propriétaire."
+          }
+        }
+      }
+    },
+    "Without the master password, the encrypted vault cannot be decrypted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne das Hauptpasswort kann der verschlüsselte Tresor nicht entschlüsselt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin la contraseña maestra, el cofre cifrado no puede descifrarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans le mot de passe maître, le coffre chiffré ne peut pas être déchiffré."
+          }
+        }
+      }
+    },
+    "Biometric data (Face ID / Touch ID) is stored only in the device's Secure Enclave and cannot be extracted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biometrische Daten (Face ID / Touch ID) werden nur in der Secure Enclave des Geräts gespeichert und können nicht extrahiert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los datos biométricos (Face ID / Touch ID) se almacenan solo en el Secure Enclave del dispositivo y no pueden extraerse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données biométriques (Face ID / Touch ID) sont stockées uniquement dans l'enclave sécurisée de l'appareil et ne peuvent pas être extraites."
+          }
+        }
+      }
+    },
+    "Changing your master password on any device re-wraps the encryption key — old copies become invalid." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Ändern des Hauptpassworts auf einem Gerät verpackt den Verschlüsselungsschlüssel neu — alte Kopien werden ungültig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar la contraseña maestra en cualquier dispositivo vuelve a envolver la clave de cifrado — las copias antiguas quedan inválidas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La modification du mot de passe maître sur n'importe quel appareil remballe la clé de chiffrement — les anciennes copies deviennent invalides."
+          }
+        }
+      }
+    },
+    "Revoking a device from the sync group will delete the data on the device and prevent it from receiving any further data." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Widerrufen eines Geräts aus der Synchronisierungsgruppe löscht die Daten auf dem Gerät und verhindert, dass es weitere Daten empfängt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revocar un dispositivo del grupo de sincronización eliminará los datos en el dispositivo e impedirá que reciba más datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La révocation d'un appareil du groupe de synchronisation supprimera les données sur l'appareil et l'empêchera de recevoir d'autres données."
+          }
+        }
+      }
+    },
+    "It does not send your master password, DEK, or plaintext passwords to any server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie sendet weder Ihr Hauptpasswort noch DEK oder Klartextpasswörter an einen Server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No envía su contraseña maestra, DEK ni contraseñas en texto claro a ningún servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle n'envoie pas votre mot de passe maître, DEK ou mots de passe en clair à un quelconque serveur."
+          }
+        }
+      }
+    },
+    "It does not use a cloud for storage, it does not use proprietary relay services - the relay is open source." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie verwendet keine Cloud zum Speichern und keine proprietären Relay-Dienste — der Relay ist Open Source."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No utiliza la nube para el almacenamiento ni servicios de retransmisión propietarios — el relé es de código abierto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle n'utilise pas le cloud pour le stockage, et n'utilise pas de services relais propriétaires — le relais est open source."
+          }
+        }
+      }
+    },
+    "It does not make absolute claims: security depends on your master password strength and device security." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie macht keine absoluten Aussagen: Die Sicherheit hängt von der Stärke Ihres Hauptpassworts und der Gerätesicherheit ab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hace afirmaciones absolutas: la seguridad depende de la fortaleza de su contraseña maestra y la seguridad del dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle ne fait pas de déclarations absolues : la sécurité dépend de la robustesse de votre mot de passe maître et de la sécurité de votre appareil."
+          }
+        }
+      }
     }
   },
   "version" : "1.2"

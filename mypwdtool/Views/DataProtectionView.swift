@@ -10,6 +10,16 @@ struct DataProtectionView: View {
 
     private var syncConfigured: Bool { SyncManager.shared.isConfigured }
 
+    private var syncStatusText: String {
+        guard syncConfigured else {
+            return String(localized: "Local only — sync not configured")
+        }
+        if deviceCount == 1 {
+            return String(localized: "1 device in your sync group")
+        }
+        return String(format: String(localized: "%lld devices in your sync group"), deviceCount)
+    }
+
     var body: some View {
         List {
             // MARK: Live status banner
@@ -19,9 +29,7 @@ struct DataProtectionView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Your vault is encrypted")
                             .font(.headline)
-                        Text(syncConfigured
-                             ? "\(deviceCount) device\(deviceCount > 1 ? "s" : "") in your sync group"
-                             : "Local only — sync not configured")
+                        Text(syncStatusText)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -132,7 +140,7 @@ struct DataProtectionView: View {
         }
     }
 
-    private func row(icon: String, label: String, value: String) -> some View {
+    private func row(icon: String, label: LocalizedStringKey, value: String) -> some View {
         HStack {
             Label(label, systemImage: icon)
             Spacer()
@@ -147,8 +155,8 @@ struct DataProtectionView: View {
 
 private struct ProtectionBlock: View {
     let icon: String
-    let title: String
-    let items: [String]
+    let title: LocalizedStringKey
+    let items: [LocalizedStringKey]
     var iconColor: Color = .accentColor
 
     var body: some View {

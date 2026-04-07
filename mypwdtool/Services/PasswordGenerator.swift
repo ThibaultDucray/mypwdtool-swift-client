@@ -11,12 +11,12 @@ struct PasswordGenerator {
 
     /// Generates a password with:
     /// - 3–5 lowercase, 3–5 uppercase, 3–5 digits, 3–5 specials
-    /// - Total length 14–18 characters (shuffled)
+    /// - Total length 14–19 characters (shuffled)
     static func generate() -> String {
-        let nLower   = Int.random(in: 3...5)
-        let nUpper   = Int.random(in: 3...5)
-        let nDigits  = Int.random(in: 3...5)
-        let nSpecial = Int.random(in: 3...5)
+        let nLower   = Int.random(in: 4...6)
+        let nUpper   = Int.random(in: 4...5)
+        let nDigits  = Int.random(in: 3...4)
+        let nSpecial = Int.random(in: 3...4)
 
         var chars: [Character] = []
         chars += pick(nLower,   from: lowercase)

@@ -114,6 +114,72 @@
         }
       }
     },
+    "Advanced search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterte Suche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsqueda avanzada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche avancée"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous"
+          }
+        }
+      }
+    },
+    "All fields" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Felder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los campos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les champs"
+          }
+        }
+      }
+    },
     "Annuler" : {
 
     },
@@ -185,6 +251,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de lire le fichier : %@"
+          }
+        }
+      }
+    },
+    "Cards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartes"
           }
         }
       }
@@ -710,6 +798,9 @@
         }
       }
     },
+    "Discard" : {
+
+    },
     "Encryption" : {
       "localizations" : {
         "de" : {
@@ -819,6 +910,9 @@
           }
         }
       }
+    },
+    "Filter by type" : {
+
     },
     "General" : {
       "localizations" : {
@@ -1800,6 +1894,28 @@
         }
       }
     },
+    "Passwords" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe"
+          }
+        }
+      }
+    },
     "Passwords do not match" : {
       "localizations" : {
         "de" : {
@@ -2455,6 +2571,9 @@
         }
       }
     },
+    "Unsaved changes" : {
+
+    },
     "Updated at: %@" : {
       "localizations" : {
         "de" : {
@@ -2473,6 +2592,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifié le : %@"
+          }
+        }
+      }
+    },
+    "URL" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL"
           }
         }
       }
@@ -2678,6 +2819,9 @@
           }
         }
       }
+    },
+    "You have unsaved changes. Discard them?" : {
+
     }
   },
   "version" : "1.2"

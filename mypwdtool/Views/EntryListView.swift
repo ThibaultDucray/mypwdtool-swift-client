@@ -1,15 +1,98 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - Filter
+
+enum EntryTypeFilter: String, CaseIterable, Identifiable {
+    case all      = "All"
+    case logins   = "Passwords"
+    case cards    = "Cards"
+
+    var id: String { rawValue }
+
+    func matches(_ entry: Entry) -> Bool {
+        switch self {
+        case .all:    return true
+        case .logins: return entry.entryType == .login
+        case .cards:  return entry.entryType == .card
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .all:    return "square.grid.2x2"
+        case .logins: return "key.fill"
+        case .cards:  return "creditcard.fill"
+        }
+    }
+}
+
+// MARK: - Search scope
+
+enum SearchScope: String, CaseIterable, Identifiable {
+    case all      = "All fields"
+    case name     = "Name"
+    case username = "Username"
+    case website  = "URL"
+
+    var id: String { rawValue }
+}
+
+// MARK: - EntryListView
+
 struct EntryListView: View {
 
     @StateObject private var viewModel = EntryListViewModel()
+
+    // Two-state selection:
+    // listSelection  — what the List visually highlights (may differ briefly during unsaved-changes alert)
+    // selectedEntryID — confirmed selection that drives the detail panel
+    @State private var listSelection: UUID?
+    @State private var selectedEntryID: UUID?
+
+    // Unsaved-changes guard
+    @State private var detailIsDirty = false
+    @State private var pendingSelectionID: UUID?
+    @State private var showUnsavedAlert = false
+
+    // Filter / search
+    @State private var typeFilter: EntryTypeFilter = .all
+    @State private var searchScope: SearchScope = .all
+    @State private var showAdvancedSearch = false
+
+    // Sheets / dialogs
     @State private var showCreateSheet = false
-    @State private var selectedEntry: Entry?
     @State private var showDeleteConfirm = false
     @State private var entryToDelete: Entry?
     @State private var showCSVImporter = false
     @State private var showSettings = false
+
+    // Computed selection (confirmed UUID → Entry)
+    private var selectedEntry: Entry? {
+        guard let id = selectedEntryID else { return nil }
+        return viewModel.entries.first { $0.id == id }
+    }
+
+    // Filtered + sorted display list
+    private var displayedEntries: [Entry] {
+        let base = viewModel.sortedEntries.filter { typeFilter.matches($0) }
+        let q = viewModel.searchText.lowercased()
+        guard !q.isEmpty else { return base }
+        return base.filter { entry in
+            switch searchScope {
+            case .all:
+                return entry.name.lowercased().contains(q)
+                    || (entry.username?.lowercased().contains(q) ?? false)
+                    || (entry.website?.lowercased().contains(q) ?? false)
+            case .name:
+                return entry.name.lowercased().contains(q)
+            case .username:
+                return entry.username?.lowercased().contains(q) ?? false
+            case .website:
+                return entry.website?.lowercased().contains(q) ?? false
+            }
+        }
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -17,27 +100,66 @@ struct EntryListView: View {
         } detail: {
             if let entry = selectedEntry {
                 EntryDetailView(
-                    viewModel: EntryDetailViewModel(mode: .edit(entry)),
-                    onSaved: {
+                    mode: .edit(entry),
+                    onSaved: { savedID in
                         viewModel.loadEntries()
-                        // Refresh selectedEntry with updated data
-                        selectedEntry = viewModel.entries.first { $0.id == entry.id }
+                        selectedEntryID = savedID
+                    },
+                    onDirtyChanged: { dirty in
+                        detailIsDirty = dirty
                     }
                 )
+                // Force full recreation (incl. @StateObject) when the selected entry changes
+                .id(selectedEntryID)
             } else {
                 ContentUnavailableView("Select an entry", systemImage: "key.fill")
             }
         }
+        #if os(macOS)
+        .toolbar(removing: .sidebarToggle)
+        #endif
         .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
         .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in
             showCreateSheet = true
         }
+        // When listSelection changes, check for unsaved changes before accepting
+        .onChange(of: listSelection) { _, new in
+            guard new != selectedEntryID else { return }
+            if detailIsDirty {
+                pendingSelectionID = new
+                showUnsavedAlert = true
+            } else {
+                selectedEntryID = new
+            }
+        }
+        // Keep listSelection in sync when selectedEntryID changes from other sources
+        // (save navigation, ghost-entry cleanup, etc.)
+        .onChange(of: selectedEntryID) { _, new in
+            if listSelection != new { listSelection = new }
+        }
+        // Ghost entry: clear selection if the entry was deleted on another device
+        .onChange(of: viewModel.loadVersion) { _, _ in
+            if let id = selectedEntryID,
+               !viewModel.entries.contains(where: { $0.id == id }) {
+                selectedEntryID = nil
+                detailIsDirty = false
+            }
+        }
+        // When search text changes, auto-select first visible entry if current is filtered out
+        .onChange(of: viewModel.searchText) { _, _ in
+            if let id = selectedEntryID,
+               !displayedEntries.contains(where: { $0.id == id }),
+               let first = displayedEntries.first {
+                selectedEntryID = first.id
+            }
+        }
         .sheet(isPresented: $showCreateSheet) {
             NavigationStack {
                 EntryDetailView(
-                    viewModel: EntryDetailViewModel(mode: .create),
-                    onSaved: {
+                    mode: .create,
+                    onSaved: { savedID in
                         viewModel.loadEntries()
+                        selectedEntryID = savedID
                         showCreateSheet = false
                     }
                 )
@@ -62,6 +184,20 @@ struct EntryListView: View {
                 }
             }
         }
+        .alert("Unsaved changes", isPresented: $showUnsavedAlert) {
+            Button("Discard", role: .destructive) {
+                selectedEntryID = pendingSelectionID
+                detailIsDirty = false
+                pendingSelectionID = nil
+            }
+            Button("Cancel", role: .cancel) {
+                // Revert list highlight back to the confirmed selection
+                listSelection = selectedEntryID
+                pendingSelectionID = nil
+            }
+        } message: {
+            Text("You have unsaved changes. Discard them?")
+        }
         .alert("Error", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
@@ -76,96 +212,207 @@ struct EntryListView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            // Search + sort bar
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
-                TextField("Search…", text: $viewModel.searchText)
-                    .textFieldStyle(.plain)
-                if !viewModel.searchText.isEmpty {
-                    Button { viewModel.searchText = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
-                    }.buttonStyle(.plain)
-                }
+            searchFilterBar
+            if showAdvancedSearch {
+                advancedSearchBar
             }
-            .padding(8)
-            .background(Color.secondary.opacity(0.15))
-            .cornerRadius(8)
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-
-            List(selection: $selectedEntry) {
-                ForEach(viewModel.filteredEntries) { entry in
-                    EntryRowView(entry: entry)
-                        .tag(entry)
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                entryToDelete = entry
-                                showDeleteConfirm = true
-                            } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
-                        }
-                }
-                .onDelete { offsets in
-                    viewModel.deleteEntries(at: offsets)
-                }
-            }
-            .listStyle(.sidebar)
+            entryList
         }
         .navigationTitle("Vault")
-        .toolbar {
-            ToolbarItemGroup(placement: .secondaryAction) {
-                Menu {
-                    ForEach(SortOption.allCases) { option in
-                        Button {
-                            viewModel.sortOption = option
-                        } label: {
-                            HStack {
-                                Text(LocalizedStringKey(option.rawValue))
-                                if viewModel.sortOption == option {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    Label("Sort", systemImage: "arrow.up.arrow.down")
-                }
-
-                Menu {
-                    Button { showCreateSheet = true } label: {
-                        Label("New", systemImage: "plus.square")
-                    }
-                    .keyboardShortcut("n", modifiers: [.command])
-                    .help("New entry")
-                    Divider()
-                    Button { showCSVImporter = true } label: {
-                        Label("Import CSV", systemImage: "square.and.arrow.down")
-                    }
-                    Button { showSettings = true } label: {
-                        Label("Settings", systemImage: "gearshape")
-                    }
-                    Divider()
-                    Button(role: .destructive) {
-                        MasterPasswordManager.shared.lock()
-                    } label: {
-                        Label("Lock", systemImage: "lock")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-            }
-        }
-
+        .toolbar { sidebarToolbar }
         .confirmationDialog("Delete this entry?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 if let entry = entryToDelete {
                     viewModel.deleteEntry(entry)
-                    if selectedEntry?.id == entry.id { selectedEntry = nil }
+                    if selectedEntryID == entry.id {
+                        selectedEntryID = nil
+                        detailIsDirty = false
+                    }
                 }
             }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    // MARK: - Search + filter bar
+
+    private var searchFilterBar: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 14, weight: .medium))
+                TextField("Search…", text: $viewModel.searchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14))
+                if !viewModel.searchText.isEmpty {
+                    Button {
+                        viewModel.searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+
+            // Advanced search toggle
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showAdvancedSearch.toggle()
+                }
+            } label: {
+                Image(systemName: showAdvancedSearch
+                      ? "line.3.horizontal.decrease.circle.fill"
+                      : "line.3.horizontal.decrease.circle")
+                    .font(.system(size: 18))
+                    .foregroundStyle(showAdvancedSearch ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Advanced search")
+
+            // Type filter menu
+            Menu {
+                ForEach(EntryTypeFilter.allCases) { filter in
+                    Button {
+                        typeFilter = filter
+                    } label: {
+                        HStack {
+                            Label(LocalizedStringKey(filter.rawValue), systemImage: filter.systemImage)
+                            if typeFilter == filter { Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: typeFilter == .all
+                      ? "square.grid.2x2"
+                      : (typeFilter == .logins ? "key.fill" : "creditcard.fill"))
+                    .font(.system(size: 16))
+                    .foregroundStyle(typeFilter == .all ? Color.secondary : Color.accentColor)
+            }
+            .buttonStyle(.plain)
+            .help("Filter by type")
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+
+    // MARK: - Advanced search scope chips
+
+    private var advancedSearchBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(SearchScope.allCases) { scope in
+                    Button {
+                        searchScope = scope
+                    } label: {
+                        Text(LocalizedStringKey(scope.rawValue))
+                            .font(.system(size: 12, weight: .medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(
+                                searchScope == scope
+                                    ? Color.accentColor
+                                    : Color.secondary.opacity(0.15),
+                                in: Capsule()
+                            )
+                            .foregroundStyle(searchScope == scope ? Color.white : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
+        }
+    }
+
+    // MARK: - Entry list
+
+    private var entryList: some View {
+        List(selection: $listSelection) {
+            ForEach(displayedEntries) { entry in
+                EntryRowView(entry: entry)
+                    .tag(entry.id)
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            entryToDelete = entry
+                            showDeleteConfirm = true
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+            }
+            .onDelete { offsets in
+                let toDelete = offsets.map { displayedEntries[$0] }
+                toDelete.forEach { entry in
+                    viewModel.deleteEntry(entry)
+                    if selectedEntryID == entry.id {
+                        selectedEntryID = nil
+                        detailIsDirty = false
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+    }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private var sidebarToolbar: some ToolbarContent {
+        // "New" — text label on macOS/iPad, icon-only on iPhone
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                showCreateSheet = true
+            } label: {
+                #if os(iOS)
+                Image(systemName: "plus")
+                #else
+                Label("New", systemImage: "plus")
+                #endif
+            }
+            .keyboardShortcut("n", modifiers: [.command])
+            .help("New entry")
+        }
+
+        ToolbarItemGroup(placement: .secondaryAction) {
+            Menu {
+                ForEach(SortOption.allCases) { option in
+                    Button {
+                        viewModel.sortOption = option
+                    } label: {
+                        HStack {
+                            Text(LocalizedStringKey(option.rawValue))
+                            if viewModel.sortOption == option {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
+            }
+
+            Menu {
+                Button { showCSVImporter = true } label: {
+                    Label("Import CSV", systemImage: "square.and.arrow.down")
+                }
+                Button { showSettings = true } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                Divider()
+                Button(role: .destructive) {
+                    MasterPasswordManager.shared.lock()
+                } label: {
+                    Label("Lock", systemImage: "lock")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
         }
     }
 }
@@ -175,25 +422,42 @@ struct EntryListView: View {
 struct EntryRowView: View {
     let entry: Entry
 
+    private var iconColors: (Color, Color) {
+        entry.entryType == .login
+            ? (Color(red: 0.33, green: 0.34, blue: 0.98), Color(red: 0.18, green: 0.55, blue: 0.98))
+            : (Color(red: 0.98, green: 0.55, blue: 0.18), Color(red: 0.98, green: 0.80, blue: 0.10))
+    }
+
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: entry.entryType == .login ? "key.fill" : "creditcard.fill")
-                .foregroundColor(entry.entryType == .login ? .accentColor : .orange)
-                .frame(width: 28)
+            ZStack {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(
+                        LinearGradient(
+                            colors: [iconColors.0, iconColors.1],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 32, height: 32)
+                Image(systemName: entry.entryType == .login ? "key.fill" : "creditcard.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(entry.name)
-                    .font(.body)
+                    .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
-                if let username = entry.username, !username.isEmpty {
-                    Text(username)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                if let sub = entry.username ?? entry.website, !sub.isEmpty {
+                    Text(sub)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
             Spacer()
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
     }
 }

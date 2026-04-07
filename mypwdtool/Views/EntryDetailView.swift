@@ -2,12 +2,22 @@ import SwiftUI
 
 struct EntryDetailView: View {
 
-    @ObservedObject var viewModel: EntryDetailViewModel
-    var onSaved: (() -> Void)?
+    @StateObject private var viewModel: EntryDetailViewModel
+    var onSaved: ((UUID) -> Void)?
+    var onDirtyChanged: ((Bool) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var showPasswordGenerator = false
     @State private var showHistory = false
+    @State private var isDirty = false
+
+    init(mode: EntryDetailViewModel.Mode,
+         onSaved: ((UUID) -> Void)? = nil,
+         onDirtyChanged: ((Bool) -> Void)? = nil) {
+        _viewModel = StateObject(wrappedValue: EntryDetailViewModel(mode: mode))
+        self.onSaved = onSaved
+        self.onDirtyChanged = onDirtyChanged
+    }
 
     var body: some View {
         Form {
@@ -152,8 +162,24 @@ struct EntryDetailView: View {
                 }
             }
         }
+        // Dirty tracking — only data fields, not UI toggles like showPassword
+        .onChange(of: viewModel.name)       { _, _ in markDirty() }
+        .onChange(of: viewModel.username)   { _, _ in markDirty() }
+        .onChange(of: viewModel.website)    { _, _ in markDirty() }
+        .onChange(of: viewModel.password)   { _, _ in markDirty() }
+        .onChange(of: viewModel.note)       { _, _ in markDirty() }
+        .onChange(of: viewModel.cardNumber) { _, _ in markDirty() }
+        .onChange(of: viewModel.cardExpiry) { _, _ in markDirty() }
+        .onChange(of: viewModel.cardCVV)    { _, _ in markDirty() }
+        .onChange(of: viewModel.entryType)  { _, _ in markDirty() }
+        // Save completed
         .onChange(of: viewModel.isSaved) { _, saved in
-            if saved { onSaved?(); dismiss() }
+            if saved, let id = viewModel.savedEntryID {
+                isDirty = false
+                onDirtyChanged?(false)
+                onSaved?(id)
+                dismiss()
+            }
         }
         .alert("Error", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
@@ -168,7 +194,18 @@ struct EntryDetailView: View {
         }
         .sheet(isPresented: $showHistory) {
             PasswordHistoryView(history: viewModel.passwordHistory)
+                #if os(macOS)
+                .frame(minWidth: 400, minHeight: 300)
+                #endif
         }
+    }
+
+    // MARK: - Dirty tracking
+
+    private func markDirty() {
+        guard !isDirty else { return }
+        isDirty = true
+        onDirtyChanged?(true)
     }
 
     // MARK: - Copyable field helper
@@ -261,13 +298,14 @@ struct PasswordHistoryView: View {
         NavigationStack {
             List(history.indices, id: \.self) { i in
                 let item = history[i]
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(item.password)
                         .font(.system(.body, design: .monospaced))
                     Text(item.date, style: .date)
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
+                .padding(.vertical, 2)
             }
             .navigationTitle("History")
 #if os(iOS)

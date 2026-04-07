@@ -35,6 +35,7 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var generatedPassword: String = ""
     @Published var errorMessage: String?
     @Published var isSaved: Bool = false
+    @Published var savedEntryID: UUID?
 
     // Changelog
     @Published var createdAt: Date?
@@ -126,6 +127,7 @@ final class EntryDetailViewModel: ObservableObject {
                 )
                 try db.insertEntry(entry)
                 SyncManager.shared.enqueueUpsert(entry)
+                savedEntryID = targetID
 
             case .edit(let existing):
                 // Archive old password in history (already v1-encrypted; keep blob as-is)
@@ -151,6 +153,7 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.updatedAt           = Date()
                 try db.updateEntry(updated)
                 SyncManager.shared.enqueueUpsert(updated)
+                savedEntryID = existing.id
             }
 
             isSaved = true
@@ -190,7 +193,7 @@ final class EntryDetailViewModel: ObservableObject {
               let vaultID = db.vaultID else { return }
         let rawHistory = (try? db.fetchPasswordHistory(for: entryId)) ?? []
         passwordHistory = rawHistory.compactMap { h in
-            let aad = CryptoManager.aad(vaultID: vaultID, entryID: entryId, fieldName: "password_history")
+            let aad = CryptoManager.aad(vaultID: vaultID, entryID: entryId, fieldName: "password")
             let plain = try? CryptoManager.decrypt(h.encryptedPassword, key: key, aad: aad)
             return plain.map { (date: h.changedAt, password: $0) }
         }

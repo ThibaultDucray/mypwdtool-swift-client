@@ -9,6 +9,7 @@ final class EntryListViewModel: ObservableObject {
     @Published var sortOption: SortOption = .nameAsc
     @Published var errorMessage: String?
     @Published var isLoading: Bool = false
+    @Published var loadVersion: Int = 0
 
     private let db = DatabaseManager.shared
     private var cancellables = Set<AnyCancellable>()
@@ -34,6 +35,8 @@ final class EntryListViewModel: ObservableObject {
 
     // MARK: - Computed: filtered + sorted entries
 
+    var sortedEntries: [Entry] { sorted(entries) }
+
     var filteredEntries: [Entry] {
         let filtered: [Entry]
         if searchText.isEmpty {
@@ -55,6 +58,7 @@ final class EntryListViewModel: ObservableObject {
         isLoading = true
         do {
             entries = try db.fetchAllEntries()
+            loadVersion += 1
         } catch {
             errorMessage = error.localizedDescription
         }

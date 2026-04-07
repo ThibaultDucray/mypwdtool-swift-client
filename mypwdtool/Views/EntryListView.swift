@@ -370,23 +370,62 @@ struct EntryListView: View {
 
     @ToolbarContentBuilder
     private var sidebarToolbar: some ToolbarContent {
-        // "New" — text label on macOS/iPad, icon-only on iPhone
+        #if os(iOS)
+        // iOS: all four controls in a single .topBarTrailing group so they
+        // always appear in the navigation bar — Sort | + | ⚙ | ⋯
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu {
+                ForEach(SortOption.allCases) { option in
+                    Button {
+                        viewModel.sortOption = option
+                    } label: {
+                        HStack {
+                            Text(LocalizedStringKey(option.rawValue))
+                            if viewModel.sortOption == option {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+
+            Button { showCreateSheet = true } label: {
+                Image(systemName: "plus")
+            }
+
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape")
+            }
+
+            Menu {
+                Button { showCSVImporter = true } label: {
+                    Label("Import CSV", systemImage: "square.and.arrow.down")
+                }
+                Divider()
+                Button(role: .destructive) {
+                    MasterPasswordManager.shared.lock()
+                } label: {
+                    Label("Lock", systemImage: "lock")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+        }
+        #else
+        // macOS: "New" as a labelled primary action; Sort + Settings in secondary
         ToolbarItem(placement: .primaryAction) {
             Button {
                 showCreateSheet = true
             } label: {
-                #if os(iOS)
-                Image(systemName: "plus")
-                #else
                 Label("New", systemImage: "plus")
-                #endif
             }
             .keyboardShortcut("n", modifiers: [.command])
             .help("New entry")
         }
 
         ToolbarItemGroup(placement: .secondaryAction) {
-            // Sort menu
             Menu {
                 ForEach(SortOption.allCases) { option in
                     Button {
@@ -404,29 +443,12 @@ struct EntryListView: View {
                 Label("Sort", systemImage: "arrow.up.arrow.down")
             }
 
-            // Settings — direct button on all platforms
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape")
             }
             .help("Settings")
-
-            // iOS-only overflow: Import CSV + Lock (both live in the macOS menu bar)
-            #if os(iOS)
-            Menu {
-                Button { showCSVImporter = true } label: {
-                    Label("Import CSV", systemImage: "square.and.arrow.down")
-                }
-                Divider()
-                Button(role: .destructive) {
-                    MasterPasswordManager.shared.lock()
-                } label: {
-                    Label("Lock", systemImage: "lock")
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            #endif
         }
+        #endif
     }
 }
 

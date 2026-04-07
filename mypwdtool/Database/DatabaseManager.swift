@@ -306,6 +306,18 @@ final class DatabaseManager: ObservableObject {
         }
     }
 
+    func deleteAllEntries() throws {
+        let sql = "DELETE FROM entries;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        guard sqlite3_step(stmt) == SQLITE_DONE else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
     func fetchAllEntries() throws -> [Entry] {
         let sql = "SELECT * FROM entries ORDER BY name ASC;"
         var stmt: OpaquePointer?

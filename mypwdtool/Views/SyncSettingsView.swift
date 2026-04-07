@@ -32,6 +32,8 @@ struct SyncSettingsView: View {
     @State private var showJoin   = false
     @State private var showAddDevice = false
     @State private var showDisableConfirm = false
+    @State private var peerToRevoke: SyncPeer? = nil
+    @State private var showRevokeConfirm = false
     @State private var errorMessage: String?
 
     var body: some View {
@@ -65,6 +67,18 @@ struct SyncSettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This device will be unregistered from the server. Local data will not be deleted.")
+        }
+        .confirmationDialog(
+            "Revoke \(peerToRevoke?.deviceName ?? "device")?",
+            isPresented: $showRevokeConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Revoke", role: .destructive) {
+                if let peer = peerToRevoke { revokeDevice(peer) }
+            }
+            Button("Cancel", role: .cancel) { peerToRevoke = nil }
+        } message: {
+            Text("A revocation message will be sent to all devices. If \(peerToRevoke?.deviceName ?? "the device") is online, it will delete its vault contents and leave the sync group. This cannot be undone.")
         }
         .alert("Error", isPresented: Binding(
             get: { errorMessage != nil },
@@ -115,7 +129,20 @@ struct SyncSettingsView: View {
                         .foregroundColor(.secondary)
                 } else {
                     ForEach(peers) { peer in
-                        Label(peer.deviceName, systemImage: "laptopcomputer.and.iphone")
+                        HStack {
+                            Label(peer.deviceName, systemImage: "laptopcomputer.and.iphone")
+                            Spacer()
+                            Button(role: .destructive) {
+                                peerToRevoke = peer
+                                showRevokeConfirm = true
+                            } label: {
+                                Image(systemName: "xmark.shield")
+                                    .foregroundStyle(.red)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Revoke \(peer.deviceName)")
+                            .disabled(manager.isBusy)
+                        }
                     }
                 }
             }
@@ -149,6 +176,18 @@ struct SyncSettingsView: View {
                 try await manager.disableSync()
             } catch {
                 errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func revokeDevice(_ peer: SyncPeer) {
+        Task {
+            do {
+                try await manager.revokeDevice(peer: peer)
+                peerToRevoke = nil
+            } catch {
+                errorMessage = error.localizedDescription
+                peerToRevoke = nil
             }
         }
     }

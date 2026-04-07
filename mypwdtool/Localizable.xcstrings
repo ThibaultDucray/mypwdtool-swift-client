@@ -11,6 +11,12 @@
             "state" : "new",
             "value" : "%1$lld device%2$@ in your sync group"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld appareil%2$@ dans votre groupe de synchronisation"
+          }
         }
       }
     },
@@ -54,6 +60,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 heure"
+          }
+        }
+      }
+    },
+    "A revocation message will be sent to all devices. If %@ is online, it will delete its vault contents and leave the sync group. This cannot be undone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Widerrufsnachricht wird an alle Geräte gesendet. Wenn %@ online ist, werden die Inhalte des Tresors gelöscht und das Gerät verlässt die Synchronisierungsgruppe. Dies kann nicht rückgängig gemacht werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se enviará un mensaje de revocación a todos los dispositivos. Si %@ está en línea, eliminará el contenido de su bóveda y abandonará el grupo de sincronización. Esta acción no se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un message de révocation va être envoyé à tous les appareils du groupe. Si %@ est connecté, il effacera les données du coffre-fort et quittera le groupe. Cette action ne peut pas être annulée."
           }
         }
       }
@@ -191,7 +219,14 @@
       }
     },
     "Annuler" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
     },
     "Associated data" : {
       "localizations" : {
@@ -216,10 +251,24 @@
       }
     },
     "Aucun mot de passe" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No password"
+          }
+        }
+      }
     },
     "Aucun résultat pour %@" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No result for %1@"
+          }
+        }
+      }
     },
     "Cancel" : {
       "localizations" : {
@@ -718,10 +767,24 @@
       }
     },
     "Déverrouiller" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        }
+      }
     },
     "Déverrouiller avec %@" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock with %@"
+          }
+        }
+      }
     },
     "Device sync" : {
       "localizations" : {
@@ -1336,7 +1399,14 @@
       }
     },
     "Mot de passe maître" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master password"
+          }
+        }
+      }
     },
     "My iPhone" : {
       "localizations" : {
@@ -2037,6 +2107,15 @@
           }
         }
       }
+    },
+    "Revoke" : {
+
+    },
+    "Revoke %@" : {
+
+    },
+    "Revoke %@?" : {
+
     },
     "Save" : {
       "localizations" : {

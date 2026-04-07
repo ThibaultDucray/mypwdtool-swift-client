@@ -62,8 +62,9 @@ struct SyncPeer: Codable, Identifiable {
 enum SyncOp: String, Codable {
     case upsert
     case delete
-    case deviceHello = "device_hello"
-    case deviceLeave = "device_leave"
+    case deviceHello  = "device_hello"
+    case deviceLeave  = "device_leave"
+    case deviceRevoke = "device_revoke"
 }
 
 // MARK: - SyncPayload

@@ -212,6 +212,55 @@ final class SyncManager: ObservableObject {
                                               client: client, store: store) }
     }
 
+    // MARK: - Revoke a peer device
+
+    /// Sends a signed `deviceRevoke` message to all peers (including the target so it
+    /// can self-wipe), then removes the peer from the local list.
+    /// The message uses a 30-day TTL so an offline target will still receive it eventually.
+    func revokeDevice(peer: SyncPeer) async throws {
+        isBusy = true
+        defer { isBusy = false }
+
+        let store = SyncStore.shared
+        guard let sendToken = store.sendToken,
+              let sgk       = store.sgk else { return }
+
+        let recipients = store.peers.map { $0.inboxId }
+        guard !recipients.isEmpty else {
+            store.peers = store.peers.filter { $0.inboxId != peer.inboxId }
+            return
+        }
+
+        let payload = SyncPayload(
+            eventId: UUID().uuidString,
+            senderDeviceId: store.deviceId,
+            senderCounter: store.nextCounter(),
+            op: .deviceRevoke,
+            inboxId: peer.inboxId,       // target's inbox — receivers remove this device
+            deviceName: peer.deviceName
+        )
+        let payloadData = try JSONEncoder().encode(payload)
+        let messageId   = UUID().uuidString
+        let client      = makeClient(serverURL: store.serverURL)
+
+        let ciphertext = try SyncCrypto.encrypt(
+            payload: payloadData, sgk: sgk, messageId: messageId,
+            streamId: store.streamId, senderDeviceId: store.deviceId,
+            recipientInboxIds: recipients, senderCounter: payload.senderCounter
+        )
+        let msg = OutboundRelayMessage(
+            messageId: messageId, streamId: store.streamId,
+            senderDeviceId: store.deviceId, recipientInboxIds: recipients,
+            ciphertext: ciphertext, encryptedIdentifier: nil,
+            ttlSeconds: 30 * 24 * 3600,  // 30-day TTL: offline device gets it when it reconnects
+            cipherVersion: 1
+        )
+        _ = try await client.sendMessage(msg, sendToken: sendToken)
+
+        // Remove locally — done only after a successful send so the caller can retry on error
+        store.peers = store.peers.filter { $0.inboxId != peer.inboxId }
+    }
+
     // MARK: - Disable sync
 
     func disableSync() async throws {
@@ -509,6 +558,16 @@ final class SyncManager: ObservableObject {
             store.peers = store.peers.filter { $0.inboxId != leavingInboxId }
             return true
 
+        case .deviceRevoke:
+            guard let targetInboxId = payload.inboxId else { return false }
+            // If WE are the target: wipe and self-deregister
+            if targetInboxId == store.inboxId {
+                Task { await self.performSelfRevocation() }
+            }
+            // All devices (including the target itself) remove it from their peers list
+            store.peers = store.peers.filter { $0.inboxId != targetInboxId }
+            return true
+
         case .deviceHello:
             guard let newInboxId    = payload.inboxId,
                   let newDeviceName = payload.deviceName else { return false }
@@ -595,6 +654,38 @@ final class SyncManager: ObservableObject {
             NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
             return true
         }
+    }
+
+    // MARK: - Self-revocation (executed on the device that was remotely revoked)
+
+    /// Called when this device receives a `deviceRevoke` targeting its own inboxId.
+    /// Wipes the vault, clears biometrics, deregisters from the server, and locks.
+    @MainActor
+    private func performSelfRevocation() async {
+        let store = SyncStore.shared
+        let db    = DatabaseManager.shared
+
+        // 1. Delete all vault entries
+        if db.isOpen { try? db.deleteAllEntries() }
+
+        // 2. Clear the biometric DEK copy from the Secure Enclave
+        BiometricKeyStore.clear()
+
+        // 3. Lock the vault (clears in-memory DEK)
+        MasterPasswordManager.shared.lock()
+
+        // 4. Best-effort deregister from the relay server (uses our own token)
+        if let token = store.sendToken, !store.serverURL.isEmpty {
+            try? await makeClient(serverURL: store.serverURL).deregisterDevice(sendToken: token)
+        }
+
+        // 5. Stop the sync engine and erase all local sync credentials
+        stopEngine()
+        store.clearAll()
+        isConfigured = false
+
+        // 6. Notify UI to reload (entry list will now be empty)
+        NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
     }
 
     // MARK: - device_hello / device_leave

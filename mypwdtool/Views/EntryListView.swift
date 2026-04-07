@@ -122,6 +122,9 @@ struct EntryListView: View {
         .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in
             showCreateSheet = true
         }
+        .onReceive(NotificationCenter.default.publisher(for: .importCSVRequested)) { _ in
+            showCSVImporter = true
+        }
         // When listSelection changes, check for unsaved changes before accepting
         .onChange(of: listSelection) { _, new in
             guard new != selectedEntryID else { return }
@@ -167,6 +170,9 @@ struct EntryListView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView()
+                #if os(macOS)
+                .frame(minWidth: 520, minHeight: 580)
+                #endif
         }
         .fileImporter(
             isPresented: $showCSVImporter,
@@ -380,6 +386,7 @@ struct EntryListView: View {
         }
 
         ToolbarItemGroup(placement: .secondaryAction) {
+            // Sort menu
             Menu {
                 ForEach(SortOption.allCases) { option in
                     Button {
@@ -397,12 +404,17 @@ struct EntryListView: View {
                 Label("Sort", systemImage: "arrow.up.arrow.down")
             }
 
+            // Settings — direct button on all platforms
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape")
+            }
+            .help("Settings")
+
+            // iOS-only overflow: Import CSV + Lock (both live in the macOS menu bar)
+            #if os(iOS)
             Menu {
                 Button { showCSVImporter = true } label: {
                     Label("Import CSV", systemImage: "square.and.arrow.down")
-                }
-                Button { showSettings = true } label: {
-                    Label("Settings", systemImage: "gearshape")
                 }
                 Divider()
                 Button(role: .destructive) {
@@ -413,6 +425,7 @@ struct EntryListView: View {
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
+            #endif
         }
     }
 }

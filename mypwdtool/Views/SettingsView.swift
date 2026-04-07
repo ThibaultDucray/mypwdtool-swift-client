@@ -60,6 +60,9 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink(destination: DataProtectionView()) {
+                        Label("How your data is protected", systemImage: "lock.shield")
+                    }
                     NavigationLink(destination: SyncSettingsView()) {
                         Label("Sync", systemImage: "arrow.triangle.2.circlepath")
                     }

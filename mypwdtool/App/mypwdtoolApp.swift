@@ -1,18 +1,43 @@
 import SwiftUI
 
 extension Notification.Name {
-    static let newEntryRequested = Notification.Name("newEntryRequested")
+    static let newEntryRequested  = Notification.Name("newEntryRequested")
+    static let importCSVRequested = Notification.Name("importCSVRequested")
 }
 
 // MARK: - Commands
 
 struct AppCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
     var body: some Commands {
+        // MARK: File menu
         CommandGroup(replacing: .newItem) {
-            Button("New entry") {
+            Button("New Entry") {
                 NotificationCenter.default.post(name: .newEntryRequested, object: nil)
             }
             .keyboardShortcut("n")
+        }
+
+        CommandGroup(after: .newItem) {
+            Button("Import CSV…") {
+                NotificationCenter.default.post(name: .importCSVRequested, object: nil)
+            }
+
+            Divider()
+
+            Button("Lock Vault") {
+                MasterPasswordManager.shared.lock()
+            }
+            .keyboardShortcut("l", modifiers: [.command, .shift])
+        }
+
+        // MARK: Window menu — reopen after closing
+        CommandGroup(after: .windowArrangement) {
+            Button("New Window") {
+                openWindow(id: "main")
+            }
+            .keyboardShortcut("n", modifiers: [.command, .option])
         }
     }
 }
@@ -51,7 +76,7 @@ struct mypwdtoolApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 .id(refreshKey)               // recreate tree on language change
                 .environmentObject(mpManager)
@@ -72,8 +97,10 @@ struct mypwdtoolApp: App {
         #if os(macOS)
         Settings {
             SettingsView()
+                .frame(minWidth: 520, minHeight: 580)
                 .environment(\.locale, locale)
         }
+        .windowResizability(.contentMinSize)
         #endif
     }
 }

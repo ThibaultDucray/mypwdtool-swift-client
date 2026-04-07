@@ -4,6 +4,16 @@
     "" : {
 
     },
+    "%lld device%@ in your sync group" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld device%2$@ in your sync group"
+          }
+        }
+      }
+    },
     "%lld hours" : {
       "localizations" : {
         "de" : {
@@ -613,6 +623,9 @@
         }
       }
     },
+    "Cryptographic parameters" : {
+
+    },
     "Current password" : {
       "localizations" : {
         "de" : {
@@ -1024,6 +1037,9 @@
         }
       }
     },
+    "How your data is protected" : {
+
+    },
     "Import CSV" : {
       "localizations" : {
         "de" : {
@@ -1045,6 +1061,9 @@
           }
         }
       }
+    },
+    "Import CSV…" : {
+
     },
     "Incorrect password" : {
       "localizations" : {
@@ -1178,6 +1197,9 @@
         }
       }
     },
+    "Local only — sync not configured" : {
+
+    },
     "Lock" : {
       "localizations" : {
         "de" : {
@@ -1221,6 +1243,9 @@
           }
         }
       }
+    },
+    "Lock Vault" : {
+
     },
     "Login" : {
       "localizations" : {
@@ -1492,6 +1517,9 @@
         }
       }
     },
+    "New Entry" : {
+
+    },
     "New password" : {
       "localizations" : {
         "de" : {
@@ -1557,6 +1585,9 @@
           }
         }
       }
+    },
+    "New Window" : {
+
     },
     "No paired devices" : {
       "localizations" : {
@@ -2821,6 +2852,9 @@
       }
     },
     "You have unsaved changes. Discard them?" : {
+
+    },
+    "Your vault is encrypted" : {
 
     }
   },

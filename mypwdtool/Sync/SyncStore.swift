@@ -37,7 +37,7 @@ final class SyncStore {
 
     var serverURL: String {
         get {
-#if DEV
+#if DEVSERVER
             return "http://localhost:8080/relay/v3"
 #else
             return "https://relay.tducray.fr/relay/v3"

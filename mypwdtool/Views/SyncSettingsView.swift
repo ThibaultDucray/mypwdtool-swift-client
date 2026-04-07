@@ -160,8 +160,8 @@ struct SyncCreateGroupView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var manager = SyncManager.shared
 
-    #if DEBUG
-    @State private var serverURL   = "https://app-8a3dd5cc-1c5f-400d-aa10-792e0351eac1.cleverapps.io/relay/v3"
+    #if DEV
+    @State private var serverURL   = "http://localhost:8080/relay/v3"
     #else
     @State private var serverURL   = "https://relay.tducray.fr/relay/v3"
     #endif

@@ -36,8 +36,16 @@ final class SyncStore {
     }
 
     var serverURL: String {
-        get { defaults.string(forKey: Keys.serverURL) ?? "" }
-        set { defaults.set(newValue, forKey: Keys.serverURL) }
+        get {
+#if DEV
+            return "http://localhost:8080/relay/v3"
+#else
+            return "https://relay.tducray.fr/relay/v3"
+#endif
+        }
+        set { }
+        //get { defaults.string(forKey: Keys.serverURL) ?? "" }
+        //set { defaults.set(newValue, forKey: Keys.serverURL) }
     }
 
     var streamId: String {

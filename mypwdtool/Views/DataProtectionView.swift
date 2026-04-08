@@ -166,13 +166,13 @@ private struct ProtectionBlock: View {
                 .foregroundStyle(iconColor)
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(items, id: \.self) { item in
+                ForEach(items.indices, id: \.self) { i in
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(iconColor)
                             .padding(.top, 3)
-                        Text(item)
+                        Text(items[i])
                             .font(.subheadline)
                             .foregroundStyle(.primary)
                             .fixedSize(horizontal: false, vertical: true)

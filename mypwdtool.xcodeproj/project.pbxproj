@@ -75,8 +75,10 @@
 				Database/DatabaseManager.swift,
 				Localizable.xcstrings,
 				Models/Entry.swift,
+				Models/SecurityEvent.swift,
 				Services/BiometricKeyStore.swift,
 				Services/MasterPasswordManager.swift,
+				Services/SecurityEventLogger.swift,
 				Shared/AppGroup.swift,
 			);
 			target = 103F92242F77DD1100B39135 /* AutoFillProvider */;
@@ -89,8 +91,10 @@
 				Database/DatabaseManager.swift,
 				Localizable.xcstrings,
 				Models/Entry.swift,
+				Models/SecurityEvent.swift,
 				Services/BiometricKeyStore.swift,
 				Services/MasterPasswordManager.swift,
+				Services/SecurityEventLogger.swift,
 				Shared/AppGroup.swift,
 			);
 			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;

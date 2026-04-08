@@ -38,6 +38,7 @@ final class MasterPasswordManager: ObservableObject {
         db.saveV1Keys(vaultID: vaultID, kdfSalt: salt, kdfIterations: 400_000, wrappedDEK: wrappedDEK)
 
         unlock(key: dek)
+        SecurityEventLogger.shared.log(.vaultUnlocked)
     }
 
     /// Attempts to unlock with the provided password. Returns true on success.
@@ -51,11 +52,13 @@ final class MasterPasswordManager: ObservableObject {
                                               iterations: params.iterations)
         let dek = try CryptoManager.unwrapDEK(wrappedDEK, withKEK: kek)
         unlock(key: dek)
+        SecurityEventLogger.shared.log(.vaultUnlocked)
         return true
     }
 
     /// Locks the vault (clears DEK from memory).
     func lock() {
+        SecurityEventLogger.shared.log(.vaultLocked)
         symmetricKey = nil
         unlockTime   = nil
         isUnlocked   = false
@@ -90,6 +93,7 @@ final class MasterPasswordManager: ObservableObject {
 
         BiometricKeyStore.clear()
         unlock(key: dek)
+        SecurityEventLogger.shared.log(.masterPasswordChanged)
     }
 
     /// Call after switching to a different vault file.
@@ -109,7 +113,14 @@ final class MasterPasswordManager: ObservableObject {
     func checkAndLockIfExpired() {
         guard let unlockTime = unlockTime else { return }
         let elapsed = Date().timeIntervalSince(unlockTime) / 3600
-        if elapsed >= Double(expiryHours) { lock() }
+        if elapsed >= Double(expiryHours) {
+            SecurityEventLogger.shared.log(.vaultLockedExpiry)
+            symmetricKey = nil
+            self.unlockTime = nil
+            isUnlocked = false
+            expiryTimer?.invalidate()
+            expiryTimer = nil
+        }
     }
 
     // MARK: - Biometric unlock
@@ -125,6 +136,7 @@ final class MasterPasswordManager: ObservableObject {
         do {
             let key = try await BiometricKeyStore.load(reason: String(localized: "Unlock My Pwd Tool"))
             unlock(key: key)
+            SecurityEventLogger.shared.log(.vaultUnlockedBiometric)
             return true
         } catch {
             return false

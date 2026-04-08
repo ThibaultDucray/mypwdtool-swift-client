@@ -59,6 +59,10 @@ struct EntryDetailView: View {
                         }
                         Spacer()
                         Button {
+                            if !viewModel.showPassword {
+                                SecurityEventLogger.shared.log(.passwordRevealed,
+                                                               detail: viewModel.name)
+                            }
                             viewModel.showPassword.toggle()
                         } label: {
                             Image(systemName: viewModel.showPassword ? "eye.slash" : "eye")

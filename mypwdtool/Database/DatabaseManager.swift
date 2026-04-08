@@ -199,6 +199,15 @@ final class DatabaseManager: ObservableObject {
             changed_at         TEXT NOT NULL,
             FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
         );
+
+        CREATE TABLE IF NOT EXISTS security_events (
+            id               TEXT PRIMARY KEY,
+            event_type       TEXT NOT NULL,
+            occurred_at      TEXT NOT NULL,
+            device_name      TEXT,
+            detail           TEXT,
+            encrypted_detail TEXT
+        );
         """
 
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
@@ -381,6 +390,91 @@ final class DatabaseManager: ObservableObject {
             results.append(PasswordHistoryEntry(id: idStr, entryId: eidStr, encryptedPassword: enc, changedAt: date))
         }
         return results
+    }
+
+    // MARK: - Security Events
+
+    func insertSecurityEvent(_ event: SecurityEvent) throws {
+        let sql = """
+        INSERT INTO security_events
+            (id, event_type, occurred_at, device_name, detail, encrypted_detail)
+        VALUES (?,?,?,?,?,?);
+        """
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        sqlite3_bind_text(stmt, 1, event.id.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, event.type.rawValue, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 3, iso8601(event.occurredAt), -1, SQLITE_TRANSIENT)
+        bindOptional(stmt, index: 4, value: event.deviceName)
+        bindOptional(stmt, index: 5, value: event.detail)
+        bindOptional(stmt, index: 6, value: event.encryptedDetail)
+        guard sqlite3_step(stmt) == SQLITE_DONE else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
+    func fetchSecurityEvents(limit: Int = 500) throws -> [SecurityEvent] {
+        let sql = """
+        SELECT id, event_type, occurred_at, device_name, detail, encrypted_detail
+        FROM security_events
+        ORDER BY occurred_at DESC
+        LIMIT ?;
+        """
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        sqlite3_bind_int(stmt, 1, Int32(limit))
+
+        var results: [SecurityEvent] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard
+                let idStr      = col(stmt, 0).flatMap({ UUID(uuidString: $0) }),
+                let typeStr    = col(stmt, 1),
+                let type       = SecurityEventType(rawValue: typeStr),
+                let dateStr    = col(stmt, 2),
+                let date       = fromISO8601(dateStr)
+            else { continue }
+            results.append(SecurityEvent(
+                id: idStr,
+                type: type,
+                occurredAt: date,
+                deviceName: col(stmt, 3),
+                detail: col(stmt, 4),
+                encryptedDetail: col(stmt, 5)
+            ))
+        }
+        return results
+    }
+
+    /// Deletes events older than `maxAgeDays` days and keeps at most `maxCount` total.
+    func pruneSecurityEvents(maxCount: Int, maxAgeDays: Int) throws {
+        let cutoff = iso8601(Date().addingTimeInterval(-Double(maxAgeDays) * 86_400))
+        let ageSQL = "DELETE FROM security_events WHERE occurred_at < ?;"
+        var s1: OpaquePointer?
+        defer { sqlite3_finalize(s1) }
+        if sqlite3_prepare_v2(db, ageSQL, -1, &s1, nil) == SQLITE_OK {
+            sqlite3_bind_text(s1, 1, cutoff, -1, SQLITE_TRANSIENT)
+            sqlite3_step(s1)
+        }
+
+        // Keep only the most recent maxCount rows
+        let countSQL = """
+        DELETE FROM security_events
+        WHERE id NOT IN (
+            SELECT id FROM security_events ORDER BY occurred_at DESC LIMIT ?
+        );
+        """
+        var s2: OpaquePointer?
+        defer { sqlite3_finalize(s2) }
+        if sqlite3_prepare_v2(db, countSQL, -1, &s2, nil) == SQLITE_OK {
+            sqlite3_bind_int(s2, 1, Int32(maxCount))
+            sqlite3_step(s2)
+        }
     }
 
     // MARK: - Vault metadata (v1)

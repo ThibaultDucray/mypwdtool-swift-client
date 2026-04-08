@@ -127,6 +127,7 @@ final class EntryDetailViewModel: ObservableObject {
                 )
                 try db.insertEntry(entry)
                 SyncManager.shared.enqueueUpsert(entry)
+                SecurityEventLogger.shared.log(.entryCreated, detail: entry.name)
                 savedEntryID = targetID
 
             case .edit(let existing):
@@ -153,6 +154,7 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.updatedAt           = Date()
                 try db.updateEntry(updated)
                 SyncManager.shared.enqueueUpsert(updated)
+                SecurityEventLogger.shared.log(.entryUpdated, detail: updated.name)
                 savedEntryID = existing.id
             }
 

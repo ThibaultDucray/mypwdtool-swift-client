@@ -149,6 +149,7 @@ final class SyncManager: ObservableObject {
 
         isConfigured = true
         startEngine()
+        SecurityEventLogger.shared.log(.syncGroupCreated)
 
         return try encodePairingCode(serverURL: trimmedURL, streamId: streamId,
                                       sgk: sgk, inboxId: registration.inboxId,
@@ -203,6 +204,7 @@ final class SyncManager: ObservableObject {
         isConfigured = true
         startEngine()
         enableFastPoll()     // 10 s polling for 3 min while bulk sync messages are in flight
+        SecurityEventLogger.shared.log(.syncGroupJoined)
 
         // Announce ourselves so the initiator learns our inbox
         try await sendHello(client: client, store: store)
@@ -259,6 +261,7 @@ final class SyncManager: ObservableObject {
 
         // Remove locally — done only after a successful send so the caller can retry on error
         store.peers = store.peers.filter { $0.inboxId != peer.inboxId }
+        SecurityEventLogger.shared.log(.deviceRevoked, detail: peer.deviceName)
     }
 
     // MARK: - Disable sync
@@ -664,6 +667,8 @@ final class SyncManager: ObservableObject {
     private func performSelfRevocation() async {
         let store = SyncStore.shared
         let db    = DatabaseManager.shared
+
+        SecurityEventLogger.shared.log(.selfRevoked)
 
         // 1. Delete all vault entries
         if db.isOpen { try? db.deleteAllEntries() }

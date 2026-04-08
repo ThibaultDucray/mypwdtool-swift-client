@@ -60,6 +60,9 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink(destination: ActivityLogView()) {
+                        Label("Activity Log", systemImage: "list.bullet.clipboard")
+                    }
                     NavigationLink(destination: DataProtectionView()) {
                         Label("How your data is protected", systemImage: "lock.shield")
                     }

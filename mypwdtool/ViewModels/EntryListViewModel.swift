@@ -72,6 +72,7 @@ final class EntryListViewModel: ObservableObject {
             try db.deleteEntry(id: entry.id)
             entries.removeAll { $0.id == entry.id }
             SyncManager.shared.enqueueDelete(entryId: entry.id)
+            SecurityEventLogger.shared.log(.entryDeleted, detail: entry.name)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -107,6 +108,7 @@ final class EntryListViewModel: ObservableObject {
             for entry in imported {
                 try db.insertEntry(entry)
             }
+            SecurityEventLogger.shared.log(.csvImported, detail: "\(imported.count)")
             loadEntries()
         } catch {
             print("[Import] erreur: \(error)")

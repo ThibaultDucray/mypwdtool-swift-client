@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import CryptoKit
 
 // MARK: - PasswordIssue
 
@@ -48,7 +49,6 @@ final class PasswordHealthViewModel: ObservableObject {
     func load() {
         errorMessage = nil
         loadFromDB()
-        // Show full-screen spinner only when we have nothing to display yet
         if issues.isEmpty { isLoading = true }
         startBackgroundRefresh()
     }
@@ -58,34 +58,50 @@ final class PasswordHealthViewModel: ObservableObject {
     private static var pendingAuditTask: Task<Void, Never>? = nil
 
     /// Call this after any vault mutation (entry save/delete, CSV/backup import, sync apply).
-    /// Concurrent calls within 500 ms are coalesced — safe to call from tight loops such
-    /// as bulk sync where dozens of upserts arrive in quick succession.
+    /// Calls within 500 ms are coalesced — safe to call from tight loops like bulk sync.
     static func runInBackground() {
         pendingAuditTask?.cancel()
         pendingAuditTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
-            let vm = PasswordHealthViewModel()
-            do {
-                let result = try await vm.buildIssues()
-                vm.persistAuditRecords(result)
-            } catch {
-                // Silent failure — next explicit load will retry
-                print("[Audit] background refresh failed: \(error)")
+
+            // Gather inputs on the main actor (fast DB reads only)
+            let db = DatabaseManager.shared
+            guard let key     = MasterPasswordManager.shared.key,
+                  let vaultID = db.vaultID,
+                  let entries = try? db.fetchAllEntries().filter({ $0.entryType == .login })
+            else { return }
+            let rotationDates = db.fetchLatestPasswordChangeDates()
+
+            // Ship crypto to a background thread
+            Task.detached(priority: .utility) {
+                do {
+                    let result = try Self.buildIssuesSync(
+                        entries: entries,
+                        key: key,
+                        vaultID: vaultID,
+                        rotationDates: rotationDates
+                    )
+                    await MainActor.run {
+                        Self.persistAuditRecordsStatic(result)
+                    }
+                } catch {
+                    print("[Audit] background task failed: \(error)")
+                }
             }
         }
     }
 
-    // MARK: - Private: load from DB
+    // MARK: - Private: load from DB (main actor, fast)
 
     private func loadFromDB() {
         let db = DatabaseManager.shared
         guard db.isOpen else { return }
-        let records   = db.fetchAllAuditRecords()
+        let records = db.fetchAllAuditRecords()
         guard !records.isEmpty else { return }
 
-        let entries   = (try? db.fetchAllEntries()) ?? []
-        let entryMap  = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        let entries  = (try? db.fetchAllEntries()) ?? []
+        let entryMap = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
 
         issues = records.compactMap { record -> PasswordIssue? in
             guard let entry = entryMap[record.entryID] else { return nil }
@@ -108,36 +124,60 @@ final class PasswordHealthViewModel: ObservableObject {
         lastAuditedAt = records.map(\.auditedAt).max()
     }
 
-    // MARK: - Private: background refresh
+    // MARK: - Private: interactive background refresh (triggered by load())
 
     private func startBackgroundRefresh() {
         guard !isRefreshing else { return }
         isRefreshing = true
-        Task {
+
+        // Gather fast inputs on main actor before jumping off
+        let db = DatabaseManager.shared
+        guard let key     = MasterPasswordManager.shared.key,
+              let vaultID = db.vaultID,
+              let entries = try? db.fetchAllEntries().filter({ $0.entryType == .login })
+        else {
+            isLoading    = false
+            isRefreshing = false
+            return
+        }
+        let rotationDates = db.fetchLatestPasswordChangeDates()
+
+        Task.detached(priority: .utility) { [weak self] in
             do {
-                let result = try await buildIssues()
-                self.issues       = result
-                self.isLoading    = false
-                self.isRefreshing = false
-                self.lastAuditedAt = Date()
-                self.persistAuditRecords(result)
+                let result = try Self.buildIssuesSync(
+                    entries: entries,
+                    key: key,
+                    vaultID: vaultID,
+                    rotationDates: rotationDates
+                )
+                await MainActor.run { [weak self] in
+                    self?.issues        = result
+                    self?.isLoading     = false
+                    self?.isRefreshing  = false
+                    self?.lastAuditedAt = Date()
+                    Self.persistAuditRecordsStatic(result)
+                }
             } catch {
-                self.errorMessage  = error.localizedDescription
-                self.isLoading     = false
-                self.isRefreshing  = false
+                await MainActor.run { [weak self] in
+                    self?.errorMessage  = error.localizedDescription
+                    self?.isLoading     = false
+                    self?.isRefreshing  = false
+                }
             }
         }
     }
 
-    // MARK: - Core audit
+    // MARK: - Core audit (nonisolated — runs safely on any thread)
 
-    func buildIssues() async throws -> [PasswordIssue] {
-        let db = DatabaseManager.shared
-        guard let key     = MasterPasswordManager.shared.key else { return [] }
-        guard let vaultID = db.vaultID                        else { return [] }
+    /// All crypto lives here. Called from `Task.detached` so it never touches the main thread.
+    nonisolated static func buildIssuesSync(
+        entries: [Entry],
+        key: SymmetricKey,
+        vaultID: UUID,
+        rotationDates: [UUID: Date]
+    ) throws -> [PasswordIssue] {
 
-        let entries = try db.fetchAllEntries().filter { $0.entryType == .login }
-
+        // 1. Decrypt all passwords
         var decrypted: [(entry: Entry, plain: String?)] = []
         for entry in entries {
             var plain: String? = nil
@@ -148,6 +188,7 @@ final class PasswordHealthViewModel: ObservableObject {
             decrypted.append((entry, plain))
         }
 
+        // 2. Build reuse map
         var passwordToEntries: [String: [(id: UUID, name: String)]] = [:]
         for pair in decrypted {
             guard let p = pair.plain else { continue }
@@ -155,8 +196,9 @@ final class PasswordHealthViewModel: ObservableObject {
         }
         let reusedPasswords = Set(passwordToEntries.filter { $0.value.count > 1 }.keys)
 
+        // 3. Build issues
         var result: [PasswordIssue] = []
-        let now = Date()
+        let now      = Date()
         let calendar = Calendar.current
 
         for pair in decrypted {
@@ -173,11 +215,10 @@ final class PasswordHealthViewModel: ObservableObject {
                 reusedWith = []
             }
 
-            let rotationDate = passwordRotationDate(for: entry)
-            let daysSince    = rotationDate.map {
-                calendar.dateComponents([.day], from: $0, to: now).day ?? 0
-            }
-            let isOutdated = daysSince.map { $0 > 365 } ?? false
+            // Use pre-fetched rotation date (single GROUP BY query instead of N fetches)
+            let rotationDate = rotationDates[entry.id] ?? entry.createdAt
+            let daysSince = calendar.dateComponents([.day], from: rotationDate, to: now).day ?? 0
+            let isOutdated = daysSince > 365
 
             result.append(PasswordIssue(
                 entryID:           entry.id,
@@ -198,9 +239,9 @@ final class PasswordHealthViewModel: ObservableObject {
         }
     }
 
-    // MARK: - DB persistence
+    // MARK: - DB persistence (called on main actor after detached task completes)
 
-    func persistAuditRecords(_ issues: [PasswordIssue]) {
+    static func persistAuditRecordsStatic(_ issues: [PasswordIssue]) {
         let now = Date()
         let records = issues.map { issue in
             AuditRecord(
@@ -219,12 +260,8 @@ final class PasswordHealthViewModel: ObservableObject {
         try? DatabaseManager.shared.upsertAuditRecords(records)
     }
 
-    private func passwordRotationDate(for entry: Entry) -> Date? {
-        guard entry.encryptedPassword != nil else { return nil }
-        let history = (try? DatabaseManager.shared.fetchPasswordHistory(for: entry.id)) ?? []
-        if let latest = history.max(by: { $0.changedAt < $1.changedAt }) {
-            return latest.changedAt
-        }
-        return entry.createdAt
+    /// Instance wrapper kept for call sites that already have a vm instance.
+    func persistAuditRecords(_ issues: [PasswordIssue]) {
+        Self.persistAuditRecordsStatic(issues)
     }
 }

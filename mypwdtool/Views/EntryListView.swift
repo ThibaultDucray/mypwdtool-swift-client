@@ -349,6 +349,7 @@ struct EntryListView: View {
             ForEach(displayedEntries) { entry in
                 EntryRowView(entry: entry)
                     .tag(entry.id)
+                    .listRowSeparator(.visible)
                     .contextMenu {
                         Button(role: .destructive) {
                             entryToDelete = entry

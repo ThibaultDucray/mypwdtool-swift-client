@@ -66,7 +66,7 @@ struct SyncSettingsView: View {
             Button("Disable", role: .destructive) { disableSync() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This device will be unregistered from the server. Local data will not be deleted.")
+            Text("syncsettings.message.unregister")
         }
         .confirmationDialog(
             "Revoke \(peerToRevoke?.deviceName ?? "device")?",
@@ -78,7 +78,7 @@ struct SyncSettingsView: View {
             }
             Button("Cancel", role: .cancel) { peerToRevoke = nil }
         } message: {
-            Text("A revocation message will be sent to all devices. If \(peerToRevoke?.deviceName ?? "the device") is online, it will delete its vault contents and leave the sync group. This cannot be undone.")
+            Text("syncsettings.message.revocation")
         }
         .alert("Error", isPresented: Binding(
             get: { errorMessage != nil },

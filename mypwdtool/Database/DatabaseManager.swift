@@ -668,6 +668,22 @@ final class DatabaseManager: ObservableObject {
         }
     }
 
+    /// Returns the most recent `changed_at` date per entry from `password_history`,
+    /// in a single GROUP BY query — used by the health audit to determine rotation age.
+    func fetchLatestPasswordChangeDates() -> [UUID: Date] {
+        let sql = "SELECT entry_id, MAX(changed_at) FROM password_history GROUP BY entry_id;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
+        var result: [UUID: Date] = [:]
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let idStr   = col(stmt, 0), let id   = UUID(uuidString: idStr),
+                  let dateStr = col(stmt, 1), let date = fromISO8601(dateStr) else { continue }
+            result[id] = date
+        }
+        return result
+    }
+
     func fetchAllAuditRecords() -> [AuditRecord] {
         let sql = """
         SELECT entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,

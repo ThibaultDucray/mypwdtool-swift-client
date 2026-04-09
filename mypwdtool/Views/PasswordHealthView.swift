@@ -36,33 +36,37 @@ struct PasswordHealthView: View {
                 ProgressView("Analysing passwords…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: 0) {
-                    filterBar
-                    Form {
-                        scoreSection
-                        if showSection(.weak)     { weakSection     }
-                        if showSection(.reused)   { reusedSection   }
-                        if showSection(.outdated) { outdatedSection }
-                        if viewModel.issues.isEmpty {
-                            Section {
-                                ContentUnavailableView(
-                                    "Nothing to audit",
-                                    systemImage: "checkmark.shield",
-                                    description: Text("No login entries with passwords found.")
-                                )
-                            }
-                        } else if filteredEmpty {
-                            Section {
-                                ContentUnavailableView(
-                                    "All good",
-                                    systemImage: "checkmark.shield.fill",
-                                    description: Text("No \(activeFilter.rawValue.lowercased()) passwords found.")
-                                )
-                                .foregroundStyle(.green)
-                            }
+                List {
+                    scoreSection
+                    if showSection(.weak)     { weakSection     }
+                    if showSection(.reused)   { reusedSection   }
+                    if showSection(.outdated) { outdatedSection }
+                    if viewModel.issues.isEmpty {
+                        Section {
+                            ContentUnavailableView(
+                                "Nothing to audit",
+                                systemImage: "checkmark.shield",
+                                description: Text("No login entries with passwords found.")
+                            )
+                        }
+                    } else if filteredEmpty {
+                        Section {
+                            ContentUnavailableView(
+                                "All good",
+                                systemImage: "checkmark.shield.fill",
+                                description: Text("No \(activeFilter.rawValue.lowercased()) passwords found.")
+                            )
+                            .foregroundStyle(.green)
                         }
                     }
-                    .formStyle(.grouped)
+                }
+                #if os(iOS)
+                .listStyle(.insetGrouped)
+                #else
+                .listStyle(.inset)
+                #endif
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    filterBar
                 }
             }
         }
@@ -125,9 +129,7 @@ struct PasswordHealthView: View {
             HStack(spacing: 8) {
                 ForEach(HealthFilter.allCases) { filter in
                     Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            activeFilter = filter
-                        }
+                        withAnimation(.easeInOut(duration: 0.18)) { activeFilter = filter }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: filter.systemImage)
@@ -152,7 +154,6 @@ struct PasswordHealthView: View {
             .padding(.vertical, 10)
         }
         .background(.bar)
-        Divider()
     }
 
     // MARK: - Score header
@@ -222,9 +223,7 @@ struct PasswordHealthView: View {
     @ViewBuilder
     private func statBadge(count: Int, label: String, color: Color, filter: HealthFilter) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.18)) {
-                activeFilter = (activeFilter == filter) ? .all : filter
-            }
+            withAnimation(.easeInOut(duration: 0.18)) { activeFilter = (activeFilter == filter) ? .all : filter }
         } label: {
             VStack(spacing: 2) {
                 Text("\(count)")

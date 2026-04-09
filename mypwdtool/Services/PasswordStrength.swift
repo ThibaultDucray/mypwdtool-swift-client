@@ -1,12 +1,14 @@
-import SwiftUI
+import Foundation
 
 // MARK: - PasswordStrength
+// Core type: Foundation-only, Sendable, no actor isolation.
+// SwiftUI extension (color) is in PasswordStrength+SwiftUI.swift.
 
-enum PasswordStrength: Int, CaseIterable, Comparable {
-    case veryWeak  = 0
-    case weak      = 1
-    case fair      = 2
-    case strong    = 3
+enum PasswordStrength: Int, CaseIterable, Comparable, Sendable {
+    case veryWeak   = 0
+    case weak       = 1
+    case fair       = 2
+    case strong     = 3
     case veryStrong = 4
 
     static func < (lhs: PasswordStrength, rhs: PasswordStrength) -> Bool {
@@ -23,22 +25,12 @@ enum PasswordStrength: Int, CaseIterable, Comparable {
         }
     }
 
-    var color: Color {
-        switch self {
-        case .veryWeak:   return .red
-        case .weak:       return Color(red: 0.95, green: 0.45, blue: 0.0)  // orange
-        case .fair:       return .yellow
-        case .strong:     return .green
-        case .veryStrong: return Color(red: 0.0, green: 0.7, blue: 0.4)
-        }
-    }
-
     /// Passwords rated below this threshold are reported as "weak" in the health audit.
     static let auditThreshold: PasswordStrength = .strong
 
     // MARK: - Scoring
 
-    /// Scores a plaintext password.  Returns nil for empty strings (no password set).
+    /// Scores a plaintext password. Returns nil for empty strings (no password set).
     static func score(_ password: String) -> PasswordStrength? {
         guard !password.isEmpty else { return nil }
 
@@ -65,10 +57,8 @@ enum PasswordStrength: Int, CaseIterable, Comparable {
         if variety == 4 { points += 1 }
 
         // — Penalties —
-        // Entirely one character
         if Set(password).count == 1 { return .veryWeak }
 
-        // Mostly sequential ASCII (e.g. "abcdefgh", "12345678")
         let chars = Array(password.unicodeScalars)
         var seqRun = 0
         for i in 1..<chars.count {
@@ -76,7 +66,6 @@ enum PasswordStrength: Int, CaseIterable, Comparable {
         }
         if seqRun >= len - 2 { points = max(0, points - 2) }
 
-        // Very short
         if len < 6 { points = max(0, points - 2) }
 
         let clamped = max(0, min(4, points))

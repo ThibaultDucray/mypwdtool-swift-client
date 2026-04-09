@@ -28,7 +28,7 @@ enum CryptoError: LocalizedError {
 
 final class CryptoManager {
 
-    private static let v1Version: UInt8 = 0x01
+    private nonisolated static let v1Version: UInt8 = 0x01
 
     // MARK: - Key derivation
 
@@ -106,7 +106,7 @@ final class CryptoManager {
     }
 
     /// Decrypts a v1 blob produced by `encrypt(_:key:aad:)`.
-    static func decrypt(_ base64Blob: String, key: SymmetricKey, aad: Data) throws -> String {
+    nonisolated static func decrypt(_ base64Blob: String, key: SymmetricKey, aad: Data) throws -> String {
         guard var blob = Data(base64Encoded: base64Blob) else { throw CryptoError.invalidBase64 }
         guard blob.count >= 1 + 12 + 16, blob[0] == v1Version else { throw CryptoError.invalidData }
         blob.removeFirst()
@@ -121,7 +121,7 @@ final class CryptoManager {
 
     // MARK: - AAD
 
-    static func aad(vaultID: UUID, entryID: UUID, fieldName: String) -> Data {
+    nonisolated static func aad(vaultID: UUID, entryID: UUID, fieldName: String) -> Data {
         Data("\(vaultID.uuidString)|\(entryID.uuidString)|\(fieldName)".utf8)
     }
 }

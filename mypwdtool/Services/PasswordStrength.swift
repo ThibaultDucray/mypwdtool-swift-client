@@ -11,11 +11,11 @@ enum PasswordStrength: Int, CaseIterable, Comparable, Sendable {
     case strong     = 3
     case veryStrong = 4
 
-    static func < (lhs: PasswordStrength, rhs: PasswordStrength) -> Bool {
+    nonisolated static func < (lhs: PasswordStrength, rhs: PasswordStrength) -> Bool {
         lhs.rawValue < rhs.rawValue
     }
 
-    var label: String {
+    nonisolated var label: String {
         switch self {
         case .veryWeak:   return String(localized: "Very weak")
         case .weak:       return String(localized: "Weak")
@@ -26,12 +26,12 @@ enum PasswordStrength: Int, CaseIterable, Comparable, Sendable {
     }
 
     /// Passwords rated below this threshold are reported as "weak" in the health audit.
-    static let auditThreshold: PasswordStrength = .strong
+    nonisolated static let auditThreshold: PasswordStrength = .strong
 
     // MARK: - Scoring
 
     /// Scores a plaintext password. Returns nil for empty strings (no password set).
-    static func score(_ password: String) -> PasswordStrength? {
+    nonisolated static func score(_ password: String) -> PasswordStrength? {
         guard !password.isEmpty else { return nil }
 
         var points = 0

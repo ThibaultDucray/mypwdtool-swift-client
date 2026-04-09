@@ -15,7 +15,7 @@ struct PasswordIssue: Identifiable, Sendable {
     let daysSinceRotation: Int?
     let reusedWith: [(id: UUID, name: String)]
 
-    var hasAnyIssue: Bool { isWeak || isReused || isOutdated }
+    nonisolated var hasAnyIssue: Bool { isWeak || isReused || isOutdated }
 }
 
 // MARK: - buildPasswordIssues

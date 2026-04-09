@@ -18,6 +18,12 @@
             "value" : "%lld Geräte in Ihrer Synchronisierungsgruppe"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld devices in your sync group"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32,15 +38,8 @@
         }
       }
     },
-    "%lld entries imported, %lld skipped." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld entries imported, %2$lld skipped."
-          }
-        }
-      }
+    "%lld entries imported from CSV." : {
+
     },
     "%lld hours" : {
       "localizations" : {
@@ -48,6 +47,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Stunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hours"
           }
         },
         "es" : {
@@ -65,7 +70,14 @@
       }
     },
     "%lld login entries analysed." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld login entries analysed."
+          }
+        }
+      }
     },
     "%lldy %lldm ago" : {
       "localizations" : {
@@ -83,6 +95,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 Gerät in Ihrer Synchronisierungsgruppe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 device in your sync group"
           }
         },
         "es" : {
@@ -107,6 +125,12 @@
             "value" : "1 Stunde"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 hour"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -129,6 +153,12 @@
             "value" : "Eine Widerrufsnachricht wird an alle Geräte gesendet. Wenn %@ online ist, werden die Inhalte des Tresors gelöscht und das Gerät verlässt die Synchronisierungsgruppe. Dies kann nicht rückgängig gemacht werden."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A revocation message will be sent to all devices. If %@ is online, it will delete its vault contents and leave the sync group. This cannot be undone."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -144,7 +174,14 @@
       }
     },
     "A standard JSON file with one AES-256-GCM encrypted field (`payload`). The key is derived from your password using PBKDF2-SHA256 (400 000 iterations). You can decrypt it with any language that supports these primitives — no special software needed." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A standard JSON file with one AES-256-GCM encrypted field (`payload`). The key is derived from your password using PBKDF2-SHA256 (400 000 iterations). You can decrypt it with any language that supports these primitives — no special software needed."
+          }
+        }
+      }
     },
     "A unique Data Encryption Key (DEK) is derived at vault creation and never stored in plaintext." : {
       "localizations" : {
@@ -152,6 +189,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ein eindeutiger Datenverschlüsselungsschlüssel (DEK) wird bei der Erstellung des Tresors abgeleitet und niemals im Klartext gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A unique Data Encryption Key (DEK) is derived at vault creation and never stored in plaintext."
           }
         },
         "es" : {
@@ -169,7 +212,14 @@
       }
     },
     "AAD (additional authenticated data): `mypwdtool-backup-v1`" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AAD (additional authenticated data): `mypwdtool-backup-v1`"
+          }
+        }
+      }
     },
     "About" : {
       "localizations" : {
@@ -177,6 +227,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Über"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
           }
         },
         "es" : {
@@ -194,13 +250,83 @@
       }
     },
     "About the backup format" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About the backup format"
+          }
+        }
+      }
+    },
+    "Accepts .mptbak (encrypted), .json (plain), and .csv. Existing entries are never overwritten." : {
 
     },
-    "Accepts .mptbak (encrypted) and .json (plain) files. Existing entries are skipped; no data is overwritten." : {
-
+    "action.autofill.unlock" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouiller"
+          }
+        }
+      }
+    },
+    "action.search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher…"
+          }
+        }
+      }
     },
     "Activity Log" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity Log"
+          }
+        }
+      }
     },
     "Add a device" : {
       "localizations" : {
@@ -208,6 +334,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gerät hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a device"
           }
         },
         "es" : {
@@ -232,6 +364,12 @@
             "value" : "Gerät hinzufügen…"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a device…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -252,6 +390,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erweiterte Suche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced search"
           }
         },
         "es" : {
@@ -276,6 +420,12 @@
             "value" : "Alle"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -298,6 +448,12 @@
             "value" : "Alle Felder"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All fields"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -313,17 +469,21 @@
       }
     },
     "All good" : {
-
-    },
-    "Analysing passwords…" : {
-
-    },
-    "Annuler" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel"
+            "value" : "All good"
+          }
+        }
+      }
+    },
+    "Analysing passwords…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysing passwords…"
           }
         }
       }
@@ -334,6 +494,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Architektur"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Architecture"
           }
         },
         "es" : {
@@ -358,6 +524,12 @@
             "value" : "Zugehörige Daten"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Associated data"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -372,32 +544,18 @@
         }
       }
     },
-    "Aucun mot de passe" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No password"
-          }
-        }
-      }
-    },
-    "Aucun résultat pour %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No result for %1@"
-          }
-        }
-      }
-    },
     "Authenticated data" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Authentifizierte Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authenticated data"
           }
         },
         "es" : {
@@ -414,20 +572,65 @@
         }
       }
     },
-    "Backup & Export" : {
-
-    },
     "Backup exported" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup exported"
+          }
+        }
+      }
     },
     "Backup format" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup format"
+          }
+        }
+      }
     },
     "Backup imported" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup imported"
+          }
+        }
+      }
     },
-    "Backup password" : {
-
+    "backup.export.password" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup password"
+          }
+        }
+      }
+    },
+    "backup.import.result" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld entries imported, %2$lld skipped."
+          }
+        }
+      }
+    },
+    "backup.section.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup & Export"
+          }
+        }
+      }
     },
     "Biometric data (Face ID / Touch ID) is stored only in the device's Secure Enclave and cannot be extracted." : {
       "localizations" : {
@@ -435,6 +638,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Biometrische Daten (Face ID / Touch ID) werden nur in der Secure Enclave des Geräts gespeichert und können nicht extrahiert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biometric data (Face ID / Touch ID) is stored only in the device's Secure Enclave and cannot be extracted."
           }
         },
         "es" : {
@@ -459,6 +668,12 @@
             "value" : "Die biometrische Entsperrung (Face ID / Touch ID) gibt nur die DEK aus der lokalen Secure Enclave frei — sie überträgt nichts."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biometric unlock (Face ID / Touch ID) only releases the DEK from the local Secure Enclave — it does not transmit anything."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -481,6 +696,12 @@
             "value" : "Abbrechen"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -495,34 +716,18 @@
         }
       }
     },
-    "Cannot read file: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datei kann nicht gelesen werden: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede leer el archivo: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lire le fichier : %@"
-          }
-        }
-      }
-    },
     "Cards" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Karten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards"
           }
         },
         "es" : {
@@ -547,6 +752,12 @@
             "value" : "Master-Passwort ändern"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change master password"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -561,24 +772,12 @@
         }
       }
     },
-    "Change password" : {
+    "Change Password" : {
       "localizations" : {
-        "de" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passwort ändern"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar contraseña"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changer le mot de passe"
+            "value" : "Change Password"
           }
         }
       }
@@ -589,6 +788,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Ändern des Hauptpassworts auf einem Gerät verpackt den Verschlüsselungsschlüssel neu — alte Kopien werden ungültig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changing your master password on any device re-wraps the encryption key — old copies become invalid."
           }
         },
         "es" : {
@@ -641,6 +846,12 @@
             "value" : "Schließen"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -656,7 +867,14 @@
       }
     },
     "Compatibility" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatibility"
+          }
+        }
+      }
     },
     "Confirm" : {
       "localizations" : {
@@ -664,6 +882,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bestätigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm"
           }
         },
         "es" : {
@@ -688,6 +912,12 @@
             "value" : "Neues Passwort bestätigen"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm new password"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -708,6 +938,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwort bestätigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm password"
           }
         },
         "es" : {
@@ -732,6 +968,12 @@
             "value" : "Code kopieren"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy code"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -752,6 +994,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
           }
         },
         "es" : {
@@ -776,6 +1024,12 @@
             "value" : "Synchronisationsgruppe erstellen"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a sync group"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -796,6 +1050,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gruppe erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create group"
           }
         },
         "es" : {
@@ -820,6 +1080,12 @@
             "value" : "Tresor erstellen"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create vault"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -840,6 +1106,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tresor erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your vault"
           }
         },
         "es" : {
@@ -864,6 +1136,12 @@
             "value" : "Erstellt am: %@"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created at: %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -884,6 +1162,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kreditkarte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credit Card"
           }
         },
         "es" : {
@@ -908,6 +1192,12 @@
             "value" : "Kryptografische Parameter"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cryptographic parameters"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -922,8 +1212,18 @@
         }
       }
     },
-    "CSV import" : {
+    "CSV — required header columns:" : {
 
+    },
+    "CSV import" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV import"
+          }
+        }
+      }
     },
     "Current password" : {
       "localizations" : {
@@ -931,6 +1231,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aktuelles Passwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current password"
           }
         },
         "es" : {
@@ -948,7 +1254,14 @@
       }
     },
     "CVV" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CVV"
+          }
+        }
+      }
     },
     "Data encryption" : {
       "localizations" : {
@@ -956,6 +1269,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Datenverschlüsselung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data encryption"
           }
         },
         "es" : {
@@ -973,7 +1292,14 @@
       }
     },
     "Decrypt with Python" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decrypt with Python"
+          }
+        }
+      }
     },
     "Delete" : {
       "localizations" : {
@@ -981,6 +1307,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
           }
         },
         "es" : {
@@ -1005,6 +1337,12 @@
             "value" : "Diesen Eintrag löschen?"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this entry?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1027,6 +1365,12 @@
             "value" : "Details"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1041,31 +1385,25 @@
         }
       }
     },
-    "Déverrouiller" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock"
-          }
-        }
-      }
-    },
-    "Déverrouiller avec %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock with %@"
-          }
-        }
-      }
-    },
     "Device revoked" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device revoked"
+          }
+        }
+      }
     },
     "Device revoked (self-wipe)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device revoked (self-wipe)"
+          }
+        }
+      }
     },
     "Device sync" : {
       "localizations" : {
@@ -1073,6 +1411,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gerätesynchronisation"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device sync"
           }
         },
         "es" : {
@@ -1097,6 +1441,12 @@
             "value" : "Deaktivieren"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disable"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1117,6 +1467,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronisation deaktivieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disable sync"
           }
         },
         "es" : {
@@ -1141,6 +1497,12 @@
             "value" : "Synchronisation deaktivieren?"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disable sync?"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1156,7 +1518,98 @@
       }
     },
     "Discard" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        }
+      }
+    },
+    "Données base64 invalides" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungültige Base64‑Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid Base64 data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos Base64 no válidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données base64 invalides"
+          }
+        }
+      }
+    },
+    "Données corrompues ou falsifiées" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschädigte oder manipulierte Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrupted or tampered data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos corruptos o manipulados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données corrompues ou falsifiées"
+          }
+        }
+      }
+    },
+    "Données invalides" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungültige Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos no válidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données invalides"
+          }
+        }
+      }
     },
     "During synchronization" : {
       "localizations" : {
@@ -1164,6 +1617,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Während der Synchronisierung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During synchronization"
           }
         },
         "es" : {
@@ -1188,6 +1647,12 @@
             "value" : "Jedes Feld wird unabhängig mit seinem eigenen authentifizierten Kontext (Tresor-ID · Eintrags-ID · Feldname) verschlüsselt, was Cross-Entry-Substitutionsangriffe verhindert."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each field is independently encrypted with its own authenticated context (vault ID · entry ID · field name), preventing cross-entry substitution attacks."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1202,14 +1667,121 @@
         }
       }
     },
-    "Encrypted backup" : {
-
+    "Échec de la dérivation de clé" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehler bei der Schlüsselableitung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key derivation failed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la derivación de la clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la dérivation de clé"
+          }
+        }
+      }
     },
-    "Encrypted backup  (.mptbak)" : {
-
+    "Échec du chiffrement" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselung fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encryption failed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de cifrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec du chiffrement"
+          }
+        }
+      }
+    },
+    "Échec du déchiffrement — mot de passe maître incorrect ?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entschlüsselung fehlgeschlagen – falsches Master‑Passwort?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decryption failed — incorrect master password?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de descifrado — ¿contraseña maestra incorrecta?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec du déchiffrement — mot de passe maître incorrect ?"
+          }
+        }
+      }
+    },
+    "Encrypted backup" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted backup"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde chiffrée"
+          }
+        }
+      }
     },
     "Encrypted backup (.mptbak)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted backup (.mptbak)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde chiffrée (.mptbak)"
+          }
+        }
+      }
     },
     "Encryption" : {
       "localizations" : {
@@ -1217,6 +1789,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verschlüsselung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encryption"
           }
         },
         "es" : {
@@ -1234,7 +1812,20 @@
       }
     },
     "Enter the password used when the backup was created." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the password used when the backup was created."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le mot de passe utilisé à la création de la sauvegarde"
+          }
+        }
+      }
     },
     "Enter your master password to access your data." : {
       "localizations" : {
@@ -1242,6 +1833,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geben Sie Ihr Master-Passwort ein, um auf Ihre Daten zuzugreifen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your master password to access your data."
           }
         },
         "es" : {
@@ -1259,10 +1856,24 @@
       }
     },
     "Entry created" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry created"
+          }
+        }
+      }
     },
     "Entry deleted" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry deleted"
+          }
+        }
+      }
     },
     "Entry name" : {
       "localizations" : {
@@ -1270,6 +1881,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eintragsname"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry name"
           }
         },
         "es" : {
@@ -1287,7 +1904,14 @@
       }
     },
     "Entry updated" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry updated"
+          }
+        }
+      }
     },
     "Error" : {
       "localizations" : {
@@ -1295,6 +1919,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fehler"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
           }
         },
         "es" : {
@@ -1312,7 +1942,14 @@
       }
     },
     "Excellent" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excellent"
+          }
+        }
+      }
     },
     "Expires" : {
       "localizations" : {
@@ -1320,6 +1957,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ablauf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expires"
           }
         },
         "es" : {
@@ -1337,16 +1980,44 @@
       }
     },
     "Export encrypted backup" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export encrypted backup"
+          }
+        }
+      }
     },
     "Export plain JSON" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export plain JSON"
+          }
+        }
+      }
     },
     "Fair" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fair"
+          }
+        }
+      }
     },
     "Filter by type" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter by type"
+          }
+        }
+      }
     },
     "General" : {
       "localizations" : {
@@ -1354,6 +2025,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Allgemein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General"
           }
         },
         "es" : {
@@ -1373,6 +2050,12 @@
     "Generator" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generator"
+          }
+        },
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Generator"
@@ -1400,6 +2083,12 @@
             "value" : "Holen Sie diesen Code aus Einstellungen › Synchronisation › Gerät hinzufügen."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get this code from Settings › Sync › Add a device."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1415,7 +2104,14 @@
       }
     },
     "Good" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Good"
+          }
+        }
+      }
     },
     "Group created" : {
       "localizations" : {
@@ -1423,6 +2119,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gruppe erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group created"
           }
         },
         "es" : {
@@ -1447,6 +2149,12 @@
             "value" : "Verlauf"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1469,6 +2177,12 @@
             "value" : "Wie Ihre Daten geschützt werden"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How your data is protected"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1484,10 +2198,24 @@
       }
     },
     "I understand this is an unencrypted file" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I understand this is an unencrypted file"
+          }
+        }
+      }
     },
     "Identical outer structure, but `payload` is replaced by a `vault_id` field and a cleartext `entries` array. Open with any text editor or `jq`." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identical outer structure, but `payload` is replaced by a `vault_id` field and a cleartext `entries` array. Open with any text editor or `jq`."
+          }
+        }
+      }
     },
     "If a device is lost or stolen" : {
       "localizations" : {
@@ -1495,6 +2223,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bei Verlust oder Diebstahl eines Geräts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If a device is lost or stolen"
           }
         },
         "es" : {
@@ -1512,38 +2246,34 @@
       }
     },
     "Import" : {
-
-    },
-    "Import backup or export file" : {
-
-    },
-    "Import complete" : {
-
-    },
-    "Import CSV" : {
       "localizations" : {
-        "de" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CSV importieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importar CSV"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importer CSV"
+            "value" : "Import"
           }
         }
       }
     },
-    "Import CSV…" : {
-
+    "Import backup or export file" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import backup or export file"
+          }
+        }
+      }
+    },
+    "Import complete" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import complete"
+          }
+        }
+      }
     },
     "Incorrect password" : {
       "localizations" : {
@@ -1551,6 +2281,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Falsches Passwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incorrect password"
           }
         },
         "es" : {
@@ -1568,7 +2304,14 @@
       }
     },
     "Invalid or unrecognised backup file" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid or unrecognised backup file"
+          }
+        }
+      }
     },
     "It cannot reconstruct or read any entry, even with full database access (that it will never have)." : {
       "localizations" : {
@@ -1576,6 +2319,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Er kann keine Einträge rekonstruieren oder lesen, selbst mit vollem Datenbankzugriff (den er niemals haben wird)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It cannot reconstruct or read any entry, even with full database access (that it will never have)."
           }
         },
         "es" : {
@@ -1600,6 +2349,12 @@
             "value" : "Sie macht keine absoluten Aussagen: Die Sicherheit hängt von der Stärke Ihres Hauptpassworts und der Gerätesicherheit ab."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It does not make absolute claims: security depends on your master password strength and device security."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1620,6 +2375,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sie sendet weder Ihr Hauptpasswort noch DEK oder Klartextpasswörter an einen Server."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It does not send your master password, DEK, or plaintext passwords to any server."
           }
         },
         "es" : {
@@ -1644,6 +2405,12 @@
             "value" : "Sie verwendet keine Cloud zum Speichern und keine proprietären Relay-Dienste — der Relay ist Open Source."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It does not use a cloud for storage, it does not use proprietary relay services - the relay is open source."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1664,6 +2431,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Iterationen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iterations"
           }
         },
         "es" : {
@@ -1688,6 +2461,12 @@
             "value" : "Beitreten"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1708,6 +2487,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einer bestehenden Gruppe beitreten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join an existing group"
           }
         },
         "es" : {
@@ -1732,6 +2517,12 @@
             "value" : "Gruppe beitreten"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join group"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1752,6 +2543,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlüsselableitung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key derivation"
           }
         },
         "es" : {
@@ -1776,6 +2573,12 @@
             "value" : "Sprache"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1796,6 +2599,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur lokal — Synchronisierung nicht konfiguriert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local only — sync not configured"
           }
         },
         "es" : {
@@ -1820,6 +2629,12 @@
             "value" : "Sperren"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1842,6 +2657,12 @@
             "value" : "Tresor sperren"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock vault"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1857,11 +2678,24 @@
       }
     },
     "Lock Vault" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock Vault"
+          }
+        }
+      }
     },
     "Login" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login"
+          }
+        },
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Login"
@@ -1889,6 +2723,12 @@
             "value" : "Master-Passwort"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master password"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1904,7 +2744,20 @@
       }
     },
     "Master password changed" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master password changed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot de passe maître changé"
+          }
+        }
+      }
     },
     "Messages are deleted from the server once acknowledged by all recipients." : {
       "localizations" : {
@@ -1912,6 +2765,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nachrichten werden vom Server gelöscht, sobald sie von allen Empfängern bestätigt wurden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messages are deleted from the server once acknowledged by all recipients."
           }
         },
         "es" : {
@@ -1936,6 +2795,12 @@
             "value" : "Geändert ↑"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modified ↑"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1958,6 +2823,12 @@
             "value" : "Geändert ↓"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modified ↓"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1972,22 +2843,18 @@
         }
       }
     },
-    "Mot de passe maître" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Master password"
-          }
-        }
-      }
-    },
     "My iPhone" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mein iPhone"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My iPhone"
           }
         },
         "es" : {
@@ -2012,6 +2879,12 @@
             "value" : "Mein MacBook"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My MacBook"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2027,11 +2900,24 @@
       }
     },
     "My Pwd Tool" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Pwd Tool"
+          }
+        }
+      }
     },
     "Name" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name"
@@ -2059,6 +2945,12 @@
             "value" : "Name ↑"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name ↑"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2076,6 +2968,12 @@
     "Name ↓" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name ↓"
+          }
+        },
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name ↓"
@@ -2103,6 +3001,12 @@
             "value" : "Name ist erforderlich"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name is required"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2118,7 +3022,14 @@
       }
     },
     "Needs attention" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs attention"
+          }
+        }
+      }
     },
     "New" : {
       "localizations" : {
@@ -2126,6 +3037,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
           }
         },
         "es" : {
@@ -2142,30 +3059,15 @@
         }
       }
     },
-    "New entry" : {
+    "New Entry" : {
       "localizations" : {
-        "de" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neuer Eintrag"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nueva entrada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouvelle entrée"
+            "value" : "New Entry"
           }
         }
       }
-    },
-    "New Entry" : {
-
     },
     "New password" : {
       "localizations" : {
@@ -2173,6 +3075,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neues Passwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New password"
           }
         },
         "es" : {
@@ -2197,6 +3105,12 @@
             "value" : "Das neue Passwort muss mindestens 8 Zeichen lang sein"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New password must be at least 8 characters"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2219,6 +3133,12 @@
             "value" : "Die neuen Passwörter stimmen nicht überein"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New passwords do not match"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2234,16 +3154,44 @@
       }
     },
     "New Window" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Window"
+          }
+        }
+      }
     },
     "No %@ passwords found." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No %@ passwords found."
+          }
+        }
+      }
     },
     "No activity yet" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activity yet"
+          }
+        }
+      }
     },
     "No login entries with passwords found." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No login entries with passwords found."
+          }
+        }
+      }
     },
     "No paired devices" : {
       "localizations" : {
@@ -2251,6 +3199,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine verbundenen Geräte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No paired devices"
           }
         },
         "es" : {
@@ -2267,6 +3221,26 @@
         }
       }
     },
+    "No password" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No password"
+          }
+        }
+      }
+    },
+    "No result for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No result for %@"
+          }
+        }
+      }
+    },
     "Not rotated in %lldy %lldm" : {
       "localizations" : {
         "en" : {
@@ -2278,7 +3252,14 @@
       }
     },
     "Not rotated in 12+ months (%lld)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not rotated in 12+ months (%lld)"
+          }
+        }
+      }
     },
     "Note" : {
       "localizations" : {
@@ -2286,6 +3267,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notiz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
           }
         },
         "es" : {
@@ -2303,7 +3290,14 @@
       }
     },
     "Nothing to audit" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to audit"
+          }
+        }
+      }
     },
     "Number" : {
       "localizations" : {
@@ -2311,6 +3305,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nummer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Number"
           }
         },
         "es" : {
@@ -2328,7 +3328,14 @@
       }
     },
     "OK" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
     },
     "On the new device, go to Settings › Sync › Join and scan this code or paste it." : {
       "localizations" : {
@@ -2336,6 +3343,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffnen Sie auf dem neuen Gerät Einstellungen › Synchronisation › Beitreten und scannen oder fügen Sie diesen Code ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the new device, go to Settings › Sync › Join and scan this code or paste it."
           }
         },
         "es" : {
@@ -2360,6 +3373,12 @@
             "value" : "Öffnen Sie auf dem anderen Gerät Einstellungen › Synchronisation › Beitreten und scannen oder fügen Sie diesen Code ein."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the other device, go to Settings › Sync › Join and scan this code or paste it."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2380,6 +3399,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auf dem Relay-Server"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the relay server"
           }
         },
         "es" : {
@@ -2404,6 +3429,12 @@
             "value" : "Auf Ihren Geräten"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your devices"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2424,6 +3455,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur verschlüsselter Chiffretext wird über das Netzwerk übertragen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only encrypted ciphertext is transmitted over the network."
           }
         },
         "es" : {
@@ -2448,6 +3485,12 @@
             "value" : "Nur der Verschlüsselungsschlüssel (KEK) wird neu berechnet. Die Daten bleiben unverändert."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the encryption key (KEK) is recalculated. Data remains unchanged."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2470,6 +3513,12 @@
             "value" : "oder"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "or"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2484,15 +3533,18 @@
         }
       }
     },
-    "ou" : {
-
-    },
     "Paired devices" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verbundene Geräte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paired devices"
           }
         },
         "es" : {
@@ -2517,6 +3569,12 @@
             "value" : "Kopplungscode"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing code"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2537,6 +3595,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopplung erfolgreich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing successful"
           }
         },
         "es" : {
@@ -2561,6 +3625,12 @@
             "value" : "Passwort"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2576,7 +3646,14 @@
       }
     },
     "Password age is measured from the last time it was changed." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password age is measured from the last time it was changed."
+          }
+        }
+      }
     },
     "Password changed successfully" : {
       "localizations" : {
@@ -2584,6 +3661,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwort erfolgreich geändert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password changed successfully"
           }
         },
         "es" : {
@@ -2601,7 +3684,14 @@
       }
     },
     "Password copied" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password copied"
+          }
+        }
+      }
     },
     "Password created" : {
       "localizations" : {
@@ -2609,6 +3699,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwort erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password created"
           }
         },
         "es" : {
@@ -2626,10 +3722,24 @@
       }
     },
     "Password health" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password health"
+          }
+        }
+      }
     },
     "Password Health" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password Health"
+          }
+        }
+      }
     },
     "Password history (%lld)" : {
       "localizations" : {
@@ -2637,6 +3747,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwort-Verlauf (%lld)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password history (%lld)"
           }
         },
         "es" : {
@@ -2661,6 +3777,12 @@
             "value" : "Das Passwort muss mindestens 8 Zeichen lang sein"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password must be at least 8 characters"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2676,7 +3798,14 @@
       }
     },
     "Password revealed" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password revealed"
+          }
+        }
+      }
     },
     "Passwords" : {
       "localizations" : {
@@ -2684,6 +3813,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwörter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords"
           }
         },
         "es" : {
@@ -2708,6 +3843,12 @@
             "value" : "Passwörter und Notizen werden lokal verschlüsselt, bevor sie synchronisiert oder lokal gespeichert werden."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords and notes are encrypted locally before any synchronization or local storage."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2730,6 +3871,12 @@
             "value" : "Die Passwörter stimmen nicht überein"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords do not match"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2745,7 +3892,14 @@
       }
     },
     "Passwords rated below 'Strong'. Consider using the built-in generator." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords rated below 'Strong'. Consider using the built-in generator."
+          }
+        }
+      }
     },
     "Paste the code here…" : {
       "localizations" : {
@@ -2753,6 +3907,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code hier einfügen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste the code here…"
           }
         },
         "es" : {
@@ -2770,13 +3930,34 @@
       }
     },
     "payload bytes: `0x01 | nonce(12 B) | ciphertext | GCM tag(16 B)`" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "payload bytes: `0x01 | nonce(12 B) | ciphertext | GCM tag(16 B)`"
+          }
+        }
+      }
     },
     "Plain export (.json)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plain export (.json)"
+          }
+        }
+      }
     },
     "Protected with AES-256-GCM. You will need this password to restore." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protected with AES-256-GCM. You will need this password to restore."
+          }
+        }
+      }
     },
     "Re-prompt password after" : {
       "localizations" : {
@@ -2784,6 +3965,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwort erneut anfordern nach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Re-prompt password after"
           }
         },
         "es" : {
@@ -2800,11 +3987,15 @@
         }
       }
     },
-    "Rechercher…" : {
-
-    },
     "Refresh" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        }
+      }
     },
     "Relay server URL" : {
       "localizations" : {
@@ -2812,6 +4003,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relay-Server-URL"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay server URL"
           }
         },
         "es" : {
@@ -2829,28 +4026,84 @@
       }
     },
     "Requires: `pip install cryptography`" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requires: `pip install cryptography`"
+          }
+        }
+      }
     },
     "Reused" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reused"
+          }
+        }
+      }
     },
     "Reused ×%lld" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reused ×%lld"
+          }
+        }
+      }
     },
     "Reused in %lld entries" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reused in %lld entries"
+          }
+        }
+      }
     },
     "Reused passwords (%lld)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reused passwords (%lld)"
+          }
+        }
+      }
     },
     "Revoke" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke"
+          }
+        }
+      }
     },
     "Revoke %@" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke %@"
+          }
+        }
+      }
     },
     "Revoke %@?" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke %@?"
+          }
+        }
+      }
     },
     "Revoking a device from the sync group will delete the data on the device and prevent it from receiving any further data." : {
       "localizations" : {
@@ -2858,6 +4111,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Widerrufen eines Geräts aus der Synchronisierungsgruppe löscht die Daten auf dem Gerät und verhindert, dass es weitere Daten empfängt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoking a device from the sync group will delete the data on the device and prevent it from receiving any further data."
           }
         },
         "es" : {
@@ -2882,6 +4141,12 @@
             "value" : "Speichern"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2902,6 +4167,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QR-Code scannen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan QR code"
           }
         },
         "es" : {
@@ -2926,6 +4197,12 @@
             "value" : "Scannen Sie den auf dem anderen Gerät angezeigten QR-Code oder fügen Sie den Textcode unten ein."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the QR code shown on the other device, or paste the text code below."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2948,6 +4225,12 @@
             "value" : "Scanner nicht verfügbar"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner unavailable"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2962,34 +4245,18 @@
         }
       }
     },
-    "Search…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suchen…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher…"
-          }
-        }
-      }
-    },
     "Security" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sicherheit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security"
           }
         },
         "es" : {
@@ -3007,7 +4274,14 @@
       }
     },
     "Security events such as unlocks, entries and sync activity will appear here." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security events such as unlocks, entries and sync activity will appear here."
+          }
+        }
+      }
     },
     "Select an entry" : {
       "localizations" : {
@@ -3015,6 +4289,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eintrag auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select an entry"
           }
         },
         "es" : {
@@ -3034,6 +4314,12 @@
     "Server" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        },
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Server"
@@ -3061,6 +4347,12 @@
             "value" : "Einstellungen"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3081,6 +4373,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zeigt den Kopplungscode, der auf dem neuen Gerät gescannt werden soll."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the pairing code to scan on the new device."
           }
         },
         "es" : {
@@ -3105,6 +4403,12 @@
             "value" : "Sortieren"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3127,6 +4431,12 @@
             "state" : "translated",
             "value" : "SQLite (lokal)"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQLite (local)"
+          }
         }
       }
     },
@@ -3136,6 +4446,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Speicher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storage"
           }
         },
         "es" : {
@@ -3153,10 +4469,24 @@
       }
     },
     "Strong" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strong"
+          }
+        }
+      }
     },
     "Structure" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structure"
+          }
+        }
+      }
     },
     "Sync" : {
       "localizations" : {
@@ -3164,6 +4494,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronisation"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync"
           }
         },
         "es" : {
@@ -3188,6 +4524,12 @@
             "value" : "Die Synchronisation verschlüsselt alle Daten Ende-zu-Ende. Der Server kann Ihre Passwörter nie lesen."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync encrypts all data end-to-end. The server can never read your passwords."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3203,10 +4545,24 @@
       }
     },
     "Sync group created" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync group created"
+          }
+        }
+      }
     },
     "Sync group joined" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync group joined"
+          }
+        }
+      }
     },
     "Synchronization is used to make your data available across devices, but it does not store it in the cloud." : {
       "localizations" : {
@@ -3214,6 +4570,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Synchronisierung dient dazu, Ihre Daten auf mehreren Geräten verfügbar zu machen, speichert sie aber nicht in der Cloud."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronization is used to make your data available across devices, but it does not store it in the cloud."
           }
         },
         "es" : {
@@ -3238,6 +4600,12 @@
             "value" : "Systemsprache"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System default"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3258,6 +4626,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die lokale Datenbank wird nur auf Ihrem Gerät gespeichert, niemals in der Cloud."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The local database is only stored on your device, never in the cloud."
           }
         },
         "es" : {
@@ -3282,6 +4656,12 @@
             "value" : "Das Hauptpasswort verlässt Ihr Gerät niemals — nicht einmal zum Relay-Server."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The master password never leaves your device — not even to the relay server."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3302,6 +4682,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Relay-Server fungiert als gesicherte, blinde Nachrichtenwarteschlange — er sieht nur opake Binärdaten und Nachrichten-IDs."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The relay server acts as a secured blind message queue — it sees only opaque binary blobs and message IDs."
           }
         },
         "es" : {
@@ -3326,6 +4712,12 @@
             "value" : "Der Relay-Server ist eine vollständig unabhängige, Cloud-agnostische Open-Source-Software. Er ist an keine spezifische Anbieterlösung gebunden."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The relay server is a fully independant and cloud agnostic open source software. It is not tied to any specific vendor solution."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3348,6 +4740,12 @@
             "value" : "Der Relay-Server speichert keine Schlüssel, kein Hauptpasswort und keinen Klartext."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The relay server stores no keys, no master password, and no plaintext."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3363,7 +4761,14 @@
       }
     },
     "The same password is used for multiple entries. A breach of one exposes all." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same password is used for multiple entries. A breach of one exposes all."
+          }
+        }
+      }
     },
     "This device" : {
       "localizations" : {
@@ -3371,6 +4776,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses Gerät"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device"
           }
         },
         "es" : {
@@ -3395,6 +4806,12 @@
             "value" : "Dieses Gerät synchronisiert Ihre verschlüsselten Daten automatisch."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device will automatically sync your encrypted data."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3415,6 +4832,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses Gerät wird vom Server abgemeldet. Lokale Daten werden nicht gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device will be unregistered from the server. Local data will not be deleted."
           }
         },
         "es" : {
@@ -3439,6 +4862,12 @@
             "value" : "Name dieses Geräts"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device's name"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3454,7 +4883,14 @@
       }
     },
     "This file will contain **all your passwords in plain text**. Store it in a secure location immediately after export." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file will contain **all your passwords in plain text**. Store it in a secure location immediately after export."
+          }
+        }
+      }
     },
     "This model does not support QR code scanning." : {
       "localizations" : {
@@ -3462,6 +4898,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses Modell unterstützt das Scannen von QR-Codes nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This model does not support QR code scanning."
           }
         },
         "es" : {
@@ -3478,11 +4920,28 @@
         }
       }
     },
-    "Type" : {
+    "Title, URL, Username, Password, Notes" : {
 
     },
+    "Type" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        }
+      }
+    },
     "Unencrypted export  (.json)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unencrypted export  (.json)"
+          }
+        }
+      }
     },
     "unknown" : {
       "localizations" : {
@@ -3490,6 +4949,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "unbekannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unknown"
           }
         },
         "es" : {
@@ -3506,34 +4971,18 @@
         }
       }
     },
-    "Unlock" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entsperren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desbloquear"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déverrouiller"
-          }
-        }
-      }
-    },
     "Unlock My Pwd Tool" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "My Pwd Tool entsperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock My Pwd Tool"
           }
         },
         "es" : {
@@ -3558,6 +5007,12 @@
             "value" : "Tresor entsperren"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock vault"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3580,6 +5035,12 @@
             "value" : "Mit %@ entsperren"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock with %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3595,10 +5056,24 @@
       }
     },
     "Unsaved changes" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsaved changes"
+          }
+        }
+      }
     },
     "Unsupported backup format version" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsupported backup format version"
+          }
+        }
+      }
     },
     "Updated at: %@" : {
       "localizations" : {
@@ -3606,6 +5081,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aktualisiert am: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated at: %@"
           }
         },
         "es" : {
@@ -3625,6 +5106,12 @@
     "URL" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL"
+          }
+        },
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL"
@@ -3652,6 +5139,12 @@
             "value" : "Dieses Passwort verwenden"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use this password"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3674,6 +5167,12 @@
             "value" : "Benutzername"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3694,6 +5193,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tresor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault"
           }
         },
         "es" : {
@@ -3719,6 +5224,12 @@
             "value" : "Tresor · Eintrag · Feld"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vault - entry - field"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3734,7 +5245,14 @@
       }
     },
     "Vault is locked" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault is locked"
+          }
+        }
+      }
     },
     "Vault locked" : {
       "localizations" : {
@@ -3742,6 +5260,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tresor gesperrt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault locked"
           }
         },
         "es" : {
@@ -3759,7 +5283,14 @@
       }
     },
     "Vault locked (timeout)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault locked (timeout)"
+          }
+        }
+      }
     },
     "Vault not initialized" : {
       "localizations" : {
@@ -3767,6 +5298,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tresor nicht initialisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault not initialized"
           }
         },
         "es" : {
@@ -3784,13 +5321,34 @@
       }
     },
     "Vault unlocked" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault unlocked"
+          }
+        }
+      }
     },
     "Vault unlocked (biometric)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault unlocked (biometric)"
+          }
+        }
+      }
     },
     "Vérification…" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification…"
+          }
+        }
+      }
     },
     "Verifying…" : {
       "localizations" : {
@@ -3798,6 +5356,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird geprüft…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying…"
           }
         },
         "es" : {
@@ -3822,6 +5386,12 @@
             "value" : "Version"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3837,19 +5407,54 @@
       }
     },
     "Very strong" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Very strong"
+          }
+        }
+      }
     },
     "Very weak" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Very weak"
+          }
+        }
+      }
     },
     "Weak" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weak"
+          }
+        }
+      }
     },
     "Weak password" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weak password"
+          }
+        }
+      }
     },
     "Weak passwords (%lld)" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weak passwords (%lld)"
+          }
+        }
+      }
     },
     "Website" : {
       "localizations" : {
@@ -3857,6 +5462,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Webseite"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
           }
         },
         "es" : {
@@ -3881,6 +5492,12 @@
             "value" : "Was diese App nicht tut"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What this app does not do"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3903,6 +5520,12 @@
             "value" : "Ohne das Hauptpasswort kann der verschlüsselte Tresor nicht entschlüsselt werden."
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without the master password, the encrypted vault cannot be decrypted."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3918,10 +5541,24 @@
       }
     },
     "Wrong password — cannot decrypt backup" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong password — cannot decrypt backup"
+          }
+        }
+      }
     },
     "You have unsaved changes. Discard them?" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have unsaved changes. Discard them?"
+          }
+        }
+      }
     },
     "Your vault is encrypted" : {
       "localizations" : {
@@ -3929,6 +5566,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ihr Tresor ist verschlüsselt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your vault is encrypted"
           }
         },
         "es" : {

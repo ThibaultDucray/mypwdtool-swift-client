@@ -1,8 +1,7 @@
 import SwiftUI
 
 extension Notification.Name {
-    static let newEntryRequested  = Notification.Name("newEntryRequested")
-    static let importCSVRequested = Notification.Name("importCSVRequested")
+    static let newEntryRequested = Notification.Name("newEntryRequested")
 }
 
 // MARK: - Commands
@@ -20,12 +19,6 @@ struct AppCommands: Commands {
         }
 
         CommandGroup(after: .newItem) {
-            Button("Import CSV…") {
-                NotificationCenter.default.post(name: .importCSVRequested, object: nil)
-            }
-
-            Divider()
-
             Button("Lock Vault") {
                 MasterPasswordManager.shared.lock()
             }

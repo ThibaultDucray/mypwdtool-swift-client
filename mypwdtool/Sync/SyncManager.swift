@@ -426,6 +426,7 @@ final class SyncManager: ObservableObject {
                     entryId: item.entryId.uuidString,
                     updatedAt: iso.string(from: item.updatedAt)
                 )
+                payload.senderDeviceName = store.deviceName.isEmpty ? nil : store.deviceName
 
                 if let entry = item.entry,
                    let key = MasterPasswordManager.shared.key,
@@ -604,6 +605,7 @@ final class SyncManager: ObservableObject {
                     aad: CryptoManager.aad(vaultID: vaultID, entryID: entryId, fieldName: field))
             }
 
+            let sender = payload.senderDeviceName
             do {
                 if let existing = try db.fetchAllEntries().first(where: { $0.id == entryId }) {
                     guard updatedAt > existing.updatedAt else { return true }    // stale, skip
@@ -619,6 +621,9 @@ final class SyncManager: ObservableObject {
                     updated.entryType           = entryType
                     updated.updatedAt           = updatedAt
                     try db.updateEntry(updated)
+                    SecurityEventLogger.shared.log(.entryUpdated,
+                        detail: updated.name, fromDevice: sender)
+                    PasswordHealthViewModel.runInBackground()
                 } else {
                     let entry = Entry(
                         id: entryId,
@@ -635,6 +640,9 @@ final class SyncManager: ObservableObject {
                         updatedAt: updatedAt
                     )
                     try db.insertEntry(entry)
+                    SecurityEventLogger.shared.log(.entryCreated,
+                        detail: entry.name, fromDevice: sender)
+                    PasswordHealthViewModel.runInBackground()
                 }
             } catch {
                 print("[Sync] upsert failed (DB may be closed): \(error)")
@@ -649,7 +657,11 @@ final class SyncManager: ObservableObject {
                   let entryIdStr = payload.entryId,
                   let entryId    = UUID(uuidString: entryIdStr) else { return false }
             do {
+                let entryName = (try? db.fetchAllEntries().first(where: { $0.id == entryId }))?.name
                 try db.deleteEntry(id: entryId)
+                SecurityEventLogger.shared.log(.entryDeleted,
+                    detail: entryName ?? entryIdStr, fromDevice: payload.senderDeviceName)
+                PasswordHealthViewModel.runInBackground()
             } catch {
                 print("[Sync] delete failed (DB may be closed): \(error)")
                 return false

@@ -23,9 +23,11 @@ struct PasswordIssue: Identifiable {
 @MainActor
 final class PasswordHealthViewModel: ObservableObject {
 
-    @Published var issues:       [PasswordIssue] = []
-    @Published var isLoading:    Bool = false
-    @Published var errorMessage: String? = nil
+    @Published var issues:        [PasswordIssue] = []
+    @Published var isLoading:     Bool = false   // true only when no cached data at all
+    @Published var isRefreshing:  Bool = false   // true during background refresh
+    @Published var errorMessage:  String? = nil
+    @Published var lastAuditedAt: Date? = nil
 
     // MARK: Derived lists
 
@@ -33,60 +35,109 @@ final class PasswordHealthViewModel: ObservableObject {
     var reusedEntries:  [PasswordIssue] { issues.filter { $0.isReused  } }
     var outdatedEntries:[PasswordIssue] { issues.filter { $0.isOutdated} }
 
-    /// Count of distinct entries that have at least one issue.
     var affectedCount: Int { issues.filter { $0.hasAnyIssue }.count }
 
-    /// 0–100 health score: 100 = no issues, decreases by the share of affected entries.
     var healthScore: Int {
         guard !issues.isEmpty else { return 100 }
         let ratio = Double(affectedCount) / Double(issues.count)
         return max(0, Int((1.0 - ratio) * 100))
     }
 
-    // MARK: - Load
+    // MARK: - Load (instant from DB + background refresh)
 
     func load() {
-        guard !isLoading else { return }
-        isLoading = true
         errorMessage = nil
+        loadFromDB()
+        // Show full-screen spinner only when we have nothing to display yet
+        if issues.isEmpty { isLoading = true }
+        startBackgroundRefresh()
+    }
 
-        Task {
+    // MARK: - Background re-audit (debounced, event-driven)
+
+    private static var pendingAuditTask: Task<Void, Never>? = nil
+
+    /// Call this after any vault mutation (entry save/delete, CSV/backup import, sync apply).
+    /// Concurrent calls within 500 ms are coalesced — safe to call from tight loops such
+    /// as bulk sync where dozens of upserts arrive in quick succession.
+    static func runInBackground() {
+        pendingAuditTask?.cancel()
+        pendingAuditTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            let vm = PasswordHealthViewModel()
             do {
-                let result = try await buildIssues()
-                self.issues    = result
-                self.isLoading = false
-                self.persistAuditRecords(result)
+                let result = try await vm.buildIssues()
+                vm.persistAuditRecords(result)
             } catch {
-                self.errorMessage = error.localizedDescription
-                self.isLoading    = false
+                // Silent failure — next explicit load will retry
+                print("[Audit] background refresh failed: \(error)")
             }
         }
     }
 
-    // MARK: - Background re-audit (called after entry save/delete)
+    // MARK: - Private: load from DB
 
-    /// Runs a full re-audit in the background and persists results to DB without updating any UI.
-    static func runInBackground() {
-        Task { @MainActor in
-            let vm = PasswordHealthViewModel()
-            guard let result = try? await vm.buildIssues() else { return }
-            vm.persistAuditRecords(result)
+    private func loadFromDB() {
+        let db = DatabaseManager.shared
+        guard db.isOpen else { return }
+        let records   = db.fetchAllAuditRecords()
+        guard !records.isEmpty else { return }
+
+        let entries   = (try? db.fetchAllEntries()) ?? []
+        let entryMap  = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+
+        issues = records.compactMap { record -> PasswordIssue? in
+            guard let entry = entryMap[record.entryID] else { return nil }
+            return PasswordIssue(
+                entryID:           record.entryID,
+                entryName:         entry.name,
+                username:          entry.username,
+                strength:          record.strength,
+                isWeak:            record.isWeak,
+                isReused:          record.isReused,
+                isOutdated:        record.isOutdated,
+                daysSinceRotation: record.daysSinceRotation,
+                reusedWith:        record.reusedWith
+            )
+        }.sorted {
+            if $0.hasAnyIssue != $1.hasAnyIssue { return $0.hasAnyIssue }
+            return $0.entryName.localizedCaseInsensitiveCompare($1.entryName) == .orderedAscending
+        }
+
+        lastAuditedAt = records.map(\.auditedAt).max()
+    }
+
+    // MARK: - Private: background refresh
+
+    private func startBackgroundRefresh() {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        Task {
+            do {
+                let result = try await buildIssues()
+                self.issues       = result
+                self.isLoading    = false
+                self.isRefreshing = false
+                self.lastAuditedAt = Date()
+                self.persistAuditRecords(result)
+            } catch {
+                self.errorMessage  = error.localizedDescription
+                self.isLoading     = false
+                self.isRefreshing  = false
+            }
         }
     }
 
-    // MARK: - Private
-
-    private static let outdatedDays = 365
+    // MARK: - Core audit
 
     func buildIssues() async throws -> [PasswordIssue] {
         let db = DatabaseManager.shared
         guard let key     = MasterPasswordManager.shared.key else { return [] }
         guard let vaultID = db.vaultID                        else { return [] }
 
-        // Only login entries can have passwords to audit
         let entries = try db.fetchAllEntries().filter { $0.entryType == .login }
 
-        // — Decrypt all passwords in one pass —
         var decrypted: [(entry: Entry, plain: String?)] = []
         for entry in entries {
             var plain: String? = nil
@@ -97,7 +148,6 @@ final class PasswordHealthViewModel: ObservableObject {
             decrypted.append((entry, plain))
         }
 
-        // — Duplicate detection: group by plaintext password value —
         var passwordToEntries: [String: [(id: UUID, name: String)]] = [:]
         for pair in decrypted {
             guard let p = pair.plain else { continue }
@@ -105,7 +155,6 @@ final class PasswordHealthViewModel: ObservableObject {
         }
         let reusedPasswords = Set(passwordToEntries.filter { $0.value.count > 1 }.keys)
 
-        // — Build issues —
         var result: [PasswordIssue] = []
         let now = Date()
         let calendar = Calendar.current
@@ -114,11 +163,8 @@ final class PasswordHealthViewModel: ObservableObject {
             let entry = pair.entry
             let plain = pair.plain
 
-            // Strength
             let strength = plain.flatMap { PasswordStrength.score($0) }
             let isWeak   = strength.map { $0 < PasswordStrength.auditThreshold } ?? false
-
-            // Reuse
             let isReused = plain.map { reusedPasswords.contains($0) } ?? false
             let reusedWith: [(id: UUID, name: String)]
             if let p = plain, let group = passwordToEntries[p], group.count > 1 {
@@ -127,12 +173,11 @@ final class PasswordHealthViewModel: ObservableObject {
                 reusedWith = []
             }
 
-            // Rotation age: find when the current password was last set
             let rotationDate = passwordRotationDate(for: entry)
             let daysSince    = rotationDate.map {
                 calendar.dateComponents([.day], from: $0, to: now).day ?? 0
             }
-            let isOutdated = daysSince.map { $0 > Self.outdatedDays } ?? false
+            let isOutdated = daysSince.map { $0 > 365 } ?? false
 
             result.append(PasswordIssue(
                 entryID:           entry.id,
@@ -147,7 +192,6 @@ final class PasswordHealthViewModel: ObservableObject {
             ))
         }
 
-        // Sort: entries with issues first, then by name
         return result.sorted {
             if $0.hasAnyIssue != $1.hasAnyIssue { return $0.hasAnyIssue }
             return $0.entryName.localizedCaseInsensitiveCompare($1.entryName) == .orderedAscending
@@ -160,24 +204,21 @@ final class PasswordHealthViewModel: ObservableObject {
         let now = Date()
         let records = issues.map { issue in
             AuditRecord(
-                entryID:            issue.entryID,
-                isWeak:             issue.isWeak,
-                isReused:           issue.isReused,
-                isOutdated:         issue.isOutdated,
-                strengthRaw:        issue.strength?.rawValue,
-                daysSinceRotation:  issue.daysSinceRotation,
-                reuseCount:         issue.reusedWith.count,
-                reusedEntryIDs:     issue.reusedWith.map { $0.id },
-                reusedEntryNames:   issue.reusedWith.map { $0.name },
-                auditedAt:          now
+                entryID:           issue.entryID,
+                isWeak:            issue.isWeak,
+                isReused:          issue.isReused,
+                isOutdated:        issue.isOutdated,
+                strengthRaw:       issue.strength?.rawValue,
+                daysSinceRotation: issue.daysSinceRotation,
+                reuseCount:        issue.reusedWith.count,
+                reusedEntryIDs:    issue.reusedWith.map { $0.id },
+                reusedEntryNames:  issue.reusedWith.map { $0.name },
+                auditedAt:         now
             )
         }
         try? DatabaseManager.shared.upsertAuditRecords(records)
     }
 
-    /// Returns the date from which the current password has been in use.
-    /// = most recent history entry's changedAt (= when the previous pwd was replaced)
-    /// = entry.createdAt if no history exists.
     private func passwordRotationDate(for entry: Entry) -> Date? {
         guard entry.encryptedPassword != nil else { return nil }
         let history = (try? DatabaseManager.shared.fetchPasswordHistory(for: entry.id)) ?? []

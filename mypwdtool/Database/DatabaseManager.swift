@@ -668,6 +668,44 @@ final class DatabaseManager: ObservableObject {
         }
     }
 
+    func fetchAllAuditRecords() -> [AuditRecord] {
+        let sql = """
+        SELECT entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
+               reuse_count, reused_entry_ids, reused_entry_names, audited_at
+        FROM password_audit;
+        """
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+
+        var results: [AuditRecord] = []
+        let dec = JSONDecoder()
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let idStr = col(stmt, 0), let entryID = UUID(uuidString: idStr) else { continue }
+            let isWeak     = sqlite3_column_int(stmt, 1) != 0
+            let isReused   = sqlite3_column_int(stmt, 2) != 0
+            let isOutdated = sqlite3_column_int(stmt, 3) != 0
+            let strengthRaw: Int? = sqlite3_column_type(stmt, 4) != SQLITE_NULL
+                ? Int(sqlite3_column_int(stmt, 4)) : nil
+            let daysSince: Int? = sqlite3_column_type(stmt, 5) != SQLITE_NULL
+                ? Int(sqlite3_column_int(stmt, 5)) : nil
+            let reuseCount = Int(sqlite3_column_int(stmt, 6))
+            let reusedIDs: [UUID] = col(stmt, 7).flatMap { $0.data(using: .utf8) }.flatMap {
+                try? dec.decode([String].self, from: $0)
+            }?.compactMap { UUID(uuidString: $0) } ?? []
+            let reusedNames: [String] = col(stmt, 8).flatMap { $0.data(using: .utf8) }.flatMap {
+                try? dec.decode([String].self, from: $0)
+            } ?? []
+            guard let dateStr = col(stmt, 9), let date = fromISO8601(dateStr) else { continue }
+            results.append(AuditRecord(
+                entryID: entryID, isWeak: isWeak, isReused: isReused, isOutdated: isOutdated,
+                strengthRaw: strengthRaw, daysSinceRotation: daysSince, reuseCount: reuseCount,
+                reusedEntryIDs: reusedIDs, reusedEntryNames: reusedNames, auditedAt: date
+            ))
+        }
+        return results
+    }
+
     func fetchAuditRecord(for entryID: UUID) -> AuditRecord? {
         let sql = """
         SELECT is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,

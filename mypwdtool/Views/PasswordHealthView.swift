@@ -72,12 +72,16 @@ struct PasswordHealthView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    viewModel.load()
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                if viewModel.isRefreshing {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Button {
+                        viewModel.load()
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
                 }
-                .disabled(viewModel.isLoading)
             }
         }
         .alert("Error", isPresented: Binding(

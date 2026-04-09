@@ -74,6 +74,7 @@ struct SyncPayload: Codable {
     var schema: Int = 1
     var eventId: String           // UUIDv4, for idempotency
     var senderDeviceId: String
+    var senderDeviceName: String?  // populated when sending; nil on old messages
     var senderCounter: Int
     var op: SyncOp
     // for upsert + delete:
@@ -96,9 +97,10 @@ struct SyncPayload: Codable {
 
     enum CodingKeys: String, CodingKey {
         case schema, op
-        case eventId        = "event_id"
-        case senderDeviceId = "sender_device_id"
-        case senderCounter  = "sender_counter"
+        case eventId          = "event_id"
+        case senderDeviceId   = "sender_device_id"
+        case senderDeviceName = "sender_device_name"
+        case senderCounter    = "sender_counter"
         case entryId        = "entry_id"
         case updatedAt      = "updated_at"
         case name, username, website, password, note

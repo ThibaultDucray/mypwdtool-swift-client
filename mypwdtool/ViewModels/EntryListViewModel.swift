@@ -73,6 +73,7 @@ final class EntryListViewModel: ObservableObject {
             entries.removeAll { $0.id == entry.id }
             SyncManager.shared.enqueueDelete(entryId: entry.id)
             SecurityEventLogger.shared.log(.entryDeleted, detail: entry.name)
+            PasswordHealthViewModel.runInBackground()
         } catch {
             errorMessage = error.localizedDescription
         }

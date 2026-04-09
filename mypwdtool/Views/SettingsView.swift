@@ -76,7 +76,7 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink(destination: BackupView()) {
-                        Label("Backup & Export", systemImage: "externaldrive")
+                        Label("backup.section.title", systemImage: "externaldrive")
                     }
                 }
 
@@ -159,7 +159,7 @@ struct ChangeMasterPasswordView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Change password")
+            .navigationTitle("Change Password")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
 #endif

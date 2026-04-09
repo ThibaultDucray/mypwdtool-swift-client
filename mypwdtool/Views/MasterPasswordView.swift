@@ -93,7 +93,7 @@ struct MasterPasswordView: View {
                         if isLoading {
                             ProgressView()
                         } else {
-                            Text(isFirstSetup ? "Create vault" : "Unlock")
+                            Text(isFirstSetup ? "Create vault" : "action.autofill.unlock")
                                 .frame(maxWidth: .infinity)
                         }
                     }
@@ -103,7 +103,7 @@ struct MasterPasswordView: View {
                         if isLoading {
                             ProgressView()
                         } else {
-                            Text(isFirstSetup ? "Create vault" : "Unlock")
+                            Text(isFirstSetup ? "Create vault" : "action.autofill.unlock")
                                 .frame(maxWidth: .infinity)
                         }
                     }

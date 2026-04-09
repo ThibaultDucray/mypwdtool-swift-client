@@ -32,7 +32,7 @@ struct AutoFillUnlockView: View {
         VStack(spacing: 16) {
             // ── Header ──────────────────────────────────────────────────
             HStack {
-                Button("Annuler", action: onCancel)
+                Button("Cancel", action: onCancel)
                     .buttonStyle(.plain)
                     .foregroundColor(.accentColor)
                     .keyboardShortcut(.escape, modifiers: [])
@@ -59,7 +59,7 @@ struct AutoFillUnlockView: View {
                     Label(
                         isBioLoading
                             ? "Vérification…"
-                            : "Déverrouiller avec \(mpManager.biometryType.localizedName)",
+                            : "Unlock with \(mpManager.biometryType.localizedName)",
                         systemImage: mpManager.biometryType.systemImageName
                     )
                     .frame(maxWidth: .infinity)
@@ -69,14 +69,14 @@ struct AutoFillUnlockView: View {
 
                 HStack {
                     VStack { Divider() }
-                    Text("ou").font(.caption).foregroundColor(.secondary)
+                    Text("or").font(.caption).foregroundColor(.secondary)
                     VStack { Divider() }
                 }
             }
 
             // ── Password field ───────────────────────────────────────────
             VStack(alignment: .leading, spacing: 4) {
-                SecureField("Mot de passe maître", text: $password)
+                SecureField("Master password", text: $password)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
                     .onSubmit(unlock)
@@ -90,10 +90,10 @@ struct AutoFillUnlockView: View {
 
             // ── Action buttons ───────────────────────────────────────────
             HStack {
-                Button("Annuler", action: onCancel)
+                Button("Cancel", action: onCancel)
                     .keyboardShortcut(.escape, modifiers: [])
                 Spacer()
-                Button("Déverrouiller", action: unlock)
+                Button("action.autofill.unlock", action: unlock)
                     .buttonStyle(.borderedProminent)
                     .disabled(password.isEmpty)
                     .keyboardShortcut(.return, modifiers: [])
@@ -134,7 +134,7 @@ struct AutoFillUnlockView: View {
                         Label(
                             isBioLoading
                                 ? "Vérification…"
-                                : "Déverrouiller avec \(mpManager.biometryType.localizedName)",
+                                : "Unlock with \(mpManager.biometryType.localizedName)",
                             systemImage: mpManager.biometryType.systemImageName
                         )
                         .frame(maxWidth: .infinity)
@@ -146,14 +146,14 @@ struct AutoFillUnlockView: View {
 
                     HStack {
                         VStack { Divider() }
-                        Text("ou").font(.caption).foregroundColor(.secondary)
+                        Text("or").font(.caption).foregroundColor(.secondary)
                         VStack { Divider() }
                     }
                     .padding(.horizontal, 32)
                 }
 
                 VStack(spacing: 8) {
-                    SecureField("Mot de passe maître", text: $password)
+                    SecureField("Master password", text: $password)
                         .textFieldStyle(.roundedBorder)
                         .focused($focused)
                         .onSubmit(unlock)
@@ -168,10 +168,10 @@ struct AutoFillUnlockView: View {
 
                 Group {
                     if showBiometric {
-                        Button("Déverrouiller", action: unlock)
+                        Button("action.autofill.unlock", action: unlock)
                             .buttonStyle(.bordered)
                     } else {
-                        Button("Déverrouiller", action: unlock)
+                        Button("action.autofill.unlock", action: unlock)
                             .buttonStyle(.borderedProminent)
                     }
                 }
@@ -190,7 +190,7 @@ struct AutoFillUnlockView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler", action: onCancel)
+                    Button("Cancel", action: onCancel)
                 }
             }
         }
@@ -212,7 +212,7 @@ struct AutoFillUnlockView: View {
         errorMsg = nil
         do {
             let ok = try MasterPasswordManager.shared.unlock(password: password)
-            if ok { onUnlock() } else { errorMsg = "Mot de passe incorrect" }
+            if ok { onUnlock() } else { errorMsg = String(localized: "Incorrect password") }
         } catch {
             errorMsg = error.localizedDescription
         }

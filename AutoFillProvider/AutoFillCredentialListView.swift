@@ -46,10 +46,10 @@ struct AutoFillCredentialListView: View {
         VStack(spacing: 0) {
             // ── Header: title + cancel ────────────────────────────────────
             HStack {
-                Text(host.isEmpty ? "Mots de passe" : host)
+                Text(host.isEmpty ? String(localized: "Passwords") : host)
                     .font(.headline)
                 Spacer()
-                Button("Annuler", action: onCancel)
+                Button("Cancel", action: onCancel)
                     .buttonStyle(.plain)
                     .foregroundColor(.accentColor)
                     .keyboardShortcut(.escape, modifiers: [])
@@ -63,7 +63,7 @@ struct AutoFillCredentialListView: View {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.secondary)
-                TextField("Rechercher…", text: $searchText)
+                TextField("action.search", text: $searchText)
                     .textFieldStyle(.plain)
                 if !searchText.isEmpty {
                     Button { searchText = "" } label: {
@@ -83,7 +83,7 @@ struct AutoFillCredentialListView: View {
             if filtered.isEmpty {
                 Spacer()
                 ContentUnavailableView(
-                    host.isEmpty ? "Aucun mot de passe" : "Aucun résultat pour \(host)",
+                    host.isEmpty ? "No password" : "No result for \(host)",
                     systemImage: "key.slash"
                 )
                 Spacer()
@@ -124,7 +124,7 @@ struct AutoFillCredentialListView: View {
             Group {
                 if filtered.isEmpty {
                     ContentUnavailableView(
-                        host.isEmpty ? "Aucun mot de passe" : "Aucun résultat pour \(host)",
+                        host.isEmpty ? "No password" : "No result for \(host)",
                         systemImage: "key.slash"
                     )
                 } else {
@@ -146,11 +146,11 @@ struct AutoFillCredentialListView: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "Rechercher…")
-            .navigationTitle(host.isEmpty ? "Mots de passe" : host)
+            .searchable(text: $searchText, prompt: "action.search")
+            .navigationTitle(host.isEmpty ? String(localized: "Passwords") : host)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler", action: onCancel)
+                    Button("Cancel", action: onCancel)
                 }
             }
         }

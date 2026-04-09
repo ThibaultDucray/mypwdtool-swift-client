@@ -19,7 +19,13 @@ final class SecurityEventLogger {
 
     // MARK: - Public
 
-    func log(_ type: SecurityEventType, detail: String? = nil) {
+    /// Logs a security event.
+    /// - Parameters:
+    ///   - type: The event type.
+    ///   - detail: Human-readable detail string (encrypted at rest when DEK is available).
+    ///   - fromDevice: Override the device name — pass the remote sender's name for sync-originated events.
+    ///                 When nil the local device name (stored in UserDefaults by SyncStore) is used.
+    func log(_ type: SecurityEventType, detail: String? = nil, fromDevice: String? = nil) {
         guard db.isOpen else { return }
 
         let eventID    = UUID()
@@ -39,10 +45,15 @@ final class SecurityEventLogger {
             }
         }
 
-        // Read device name directly from UserDefaults to avoid a SyncStore dependency
-        // (this file is also compiled into AutoFill extension targets).
-        let rawName = UserDefaults.standard.string(forKey: "sync_device_name") ?? ""
-        let deviceName: String? = rawName.isEmpty ? nil : rawName
+        // Use the override when provided (remote sync events), otherwise fall back to
+        // the local device name stored in UserDefaults by SyncStore.
+        let deviceName: String?
+        if let fromDevice, !fromDevice.isEmpty {
+            deviceName = fromDevice
+        } else {
+            let rawName = UserDefaults.standard.string(forKey: "sync_device_name") ?? ""
+            deviceName = rawName.isEmpty ? nil : rawName
+        }
 
         let event = SecurityEvent(
             id: eventID,

@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 // MARK: - Filter
 
@@ -64,7 +63,6 @@ struct EntryListView: View {
     @State private var showCreateSheet      = false
     @State private var showDeleteConfirm    = false
     @State private var entryToDelete: Entry?
-    @State private var showCSVImporter      = false
     @State private var showSettings         = false
     @State private var showHealthAudit      = false
     /// Entry to select once the health-audit sheet has fully dismissed.
@@ -124,9 +122,6 @@ struct EntryListView: View {
         .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
         .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in
             showCreateSheet = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .importCSVRequested)) { _ in
-            showCSVImporter = true
         }
         // When listSelection changes, check for unsaved changes before accepting
         .onChange(of: listSelection) { _, new in
@@ -201,22 +196,6 @@ struct EntryListView: View {
             .frame(minWidth: 480, minHeight: 520)
             #endif
         }
-        .fileImporter(
-            isPresented: $showCSVImporter,
-            allowedContentTypes: [UTType.commaSeparatedText],
-            allowsMultipleSelection: false
-        ) { result in
-            if case .success(let urls) = result, let url = urls.first {
-                let accessed = url.startAccessingSecurityScopedResource()
-                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    let data = try Data(contentsOf: url)
-                    viewModel.importCSV(data: data)
-                } catch {
-                    viewModel.errorMessage = String(localized: "Cannot read file: \(error.localizedDescription)")
-                }
-            }
-        }
         .alert("Unsaved changes", isPresented: $showUnsavedAlert) {
             Button("Discard", role: .destructive) {
                 selectedEntryID = pendingSelectionID
@@ -275,7 +254,7 @@ struct EntryListView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .font(.system(size: 14, weight: .medium))
-                TextField("Search…", text: $viewModel.searchText)
+                TextField("action.search", text: $viewModel.searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                 if !viewModel.searchText.isEmpty {
@@ -432,10 +411,6 @@ struct EntryListView: View {
             .help("Password Health")
 
             Menu {
-                Button { showCSVImporter = true } label: {
-                    Label("Import CSV", systemImage: "square.and.arrow.down")
-                }
-                Divider()
                 Button(role: .destructive) {
                     MasterPasswordManager.shared.lock()
                 } label: {
@@ -454,7 +429,7 @@ struct EntryListView: View {
                 Label("New", systemImage: "plus")
             }
             .keyboardShortcut("n", modifiers: [.command])
-            .help("New entry")
+            .help("New Entry")
         }
 
         ToolbarItemGroup(placement: .secondaryAction) {

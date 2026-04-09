@@ -52,7 +52,7 @@ struct BackupView: View {
             formatSection
         }
         .formStyle(.grouped)
-        .navigationTitle("Backup & Export")
+        .navigationTitle("backup.section.title")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -72,7 +72,7 @@ struct BackupView: View {
         // File importer
         .fileImporter(
             isPresented: $showImporter,
-            allowedContentTypes: [.json, .data],
+            allowedContentTypes: [.json, .data, .commaSeparatedText],
             allowsMultipleSelection: false
         ) { result in
             handleImportPicked(result: result)
@@ -125,7 +125,7 @@ struct BackupView: View {
             }
             .disabled(encPassword.isEmpty || encPassword != encPasswordConfirm)
         } header: {
-            Label("Encrypted backup  (.mptbak)", systemImage: "lock.doc")
+            Label("Encrypted backup (.mptbak)", systemImage: "lock.doc")
         } footer: {
             Text("Protected with AES-256-GCM. You will need this password to restore.")
                 .font(.caption)
@@ -165,10 +165,26 @@ struct BackupView: View {
             } label: {
                 Label("Import backup or export file", systemImage: "square.and.arrow.down")
             }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 5) {
+                    Image(systemName: "tablecells")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("CSV — required header columns:")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text("Title, URL, Username, Password, Notes")
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            .padding(.vertical, 2)
         } header: {
             Label("Import", systemImage: "square.and.arrow.down")
         } footer: {
-            Text("Accepts .mptbak (encrypted) and .json (plain) files. Existing entries are skipped; no data is overwritten.")
+            Text("Accepts .mptbak (encrypted), .json (plain), and .csv. Existing entries are never overwritten.")
                 .font(.caption)
         }
     }
@@ -227,22 +243,46 @@ struct BackupView: View {
         case .success(let urls):
             guard let url = urls.first else { return }
             do {
-                // Security-scoped resource access required on both platforms
                 _ = url.startAccessingSecurityScopedResource()
                 defer { url.stopAccessingSecurityScopedResource() }
                 let data = try Data(contentsOf: url)
-                pendingImportData = data
-                if BackupManager.isEncrypted(data) {
-                    pendingIsEncrypted = true
-                    importPassword = ""
-                    showImportPassword = true
+
+                if url.pathExtension.lowercased() == "csv" {
+                    performCSVImport(data: data)
                 } else {
-                    pendingIsEncrypted = false
-                    performImport(password: nil)
+                    pendingImportData = data
+                    if BackupManager.isEncrypted(data) {
+                        pendingIsEncrypted = true
+                        importPassword = ""
+                        showImportPassword = true
+                    } else {
+                        pendingIsEncrypted = false
+                        performImport(password: nil)
+                    }
                 }
             } catch {
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    private func performCSVImport(data: Data) {
+        guard let key = MasterPasswordManager.shared.key,
+              let vaultID = DatabaseManager.shared.vaultID else {
+            errorMessage = String(localized: "Vault locked")
+            return
+        }
+        do {
+            let imported = try CSVImporter.importEntries(from: data, key: key, vaultID: vaultID)
+            for entry in imported {
+                try DatabaseManager.shared.insertEntry(entry)
+            }
+            SecurityEventLogger.shared.log(.csvImported, detail: "\(imported.count)")
+            NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
+            PasswordHealthViewModel.runInBackground()
+            successMessage = String(localized: "\(imported.count) entries imported from CSV.")
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -253,8 +293,9 @@ struct BackupView: View {
             let result = try BackupManager.importBackup(from: data, password: password)
             SecurityEventLogger.shared.log(.backupImported,
                 detail: "\(result.imported) imported, \(result.skipped) skipped")
-            successMessage = String(localized:
-                "\(result.imported) entries imported, \(result.skipped) skipped.")
+            NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
+            PasswordHealthViewModel.runInBackground()
+            successMessage = String(localized: "backup.import.result")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -273,7 +314,7 @@ private struct ImportPasswordSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("Backup password", text: $password)
+                    SecureField("backup.export.password", text: $password)
                 } footer: {
                     Text("Enter the password used when the backup was created.")
                         .font(.caption)

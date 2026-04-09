@@ -269,11 +269,19 @@ struct PasswordHealthView: View {
         Section {
             ForEach(viewModel.reusedEntries) { issue in
                 issueRow(issue) {
-                    Text("Reused")
-                        .font(.caption)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.15), in: Capsule())
-                        .foregroundStyle(.orange)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("Reused ×\(issue.reusedWith.count + 1)")
+                            .font(.caption)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.orange.opacity(0.15), in: Capsule())
+                            .foregroundStyle(.orange)
+                        if !issue.reusedWith.isEmpty {
+                            Text(issue.reusedWith.map { $0.name }.joined(separator: ", "))
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
                 }
             }
         } header: {
@@ -315,39 +323,52 @@ struct PasswordHealthView: View {
     @ViewBuilder
     private func issueRow<Badge: View>(_ issue: PasswordIssue,
                                        @ViewBuilder badge: () -> Badge) -> some View {
-        Button {
-            onSelectEntry?(issue.entryID)
-        } label: {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color(red: 0.33, green: 0.34, blue: 0.98).opacity(0.15))
-                        .frame(width: 28, height: 28)
-                    Image(systemName: "key.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.33, green: 0.34, blue: 0.98))
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(issue.entryName)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.primary)
+        if let callback = onSelectEntry {
+            Button {
+                callback(issue.entryID)
+            } label: {
+                issueContent(issue: issue, badge: badge(), showChevron: true)
+            }
+            .buttonStyle(.plain)
+        } else {
+            issueContent(issue: issue, badge: badge(), showChevron: false)
+        }
+    }
+
+    @ViewBuilder
+    private func issueContent<Badge: View>(issue: PasswordIssue,
+                                           badge: Badge,
+                                           showChevron: Bool) -> some View {
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color(red: 0.33, green: 0.34, blue: 0.98).opacity(0.15))
+                    .frame(width: 28, height: 28)
+                Image(systemName: "key.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.33, green: 0.34, blue: 0.98))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(issue.entryName)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if let u = issue.username, !u.isEmpty {
+                    Text(u)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
-                    if let u = issue.username, !u.isEmpty {
-                        Text(u)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
                 }
-                Spacer()
-                badge()
+            }
+            Spacer()
+            badge
+            if showChevron {
                 Image(systemName: "chevron.right")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .contentShape(Rectangle())
     }
 
     // MARK: - Strength pill

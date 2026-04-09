@@ -211,6 +211,19 @@ final class DatabaseManager: ObservableObject {
             detail           TEXT,
             encrypted_detail TEXT
         );
+
+        CREATE TABLE IF NOT EXISTS password_audit (
+            entry_id             TEXT PRIMARY KEY,
+            is_weak              INTEGER NOT NULL DEFAULT 0,
+            is_reused            INTEGER NOT NULL DEFAULT 0,
+            is_outdated          INTEGER NOT NULL DEFAULT 0,
+            strength_raw         INTEGER,
+            days_since_rotation  INTEGER,
+            reuse_count          INTEGER NOT NULL DEFAULT 0,
+            reused_entry_ids     TEXT,
+            reused_entry_names   TEXT,
+            audited_at           TEXT NOT NULL
+        );
         """
 
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
@@ -611,6 +624,95 @@ final class DatabaseManager: ObservableObject {
         sqlite3_step(s2)
 
         sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+    }
+
+    // MARK: - Password Audit
+
+    /// Bulk-upserts audit records in a single transaction.
+    func upsertAuditRecords(_ records: [AuditRecord]) throws {
+        guard !records.isEmpty else { return }
+        let sql = """
+        INSERT OR REPLACE INTO password_audit
+            (entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
+             reuse_count, reused_entry_ids, reused_entry_names, audited_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?);
+        """
+        sqlite3_exec(db, "BEGIN;", nil, nil, nil)
+        var stmt: OpaquePointer?
+        defer {
+            sqlite3_finalize(stmt)
+            sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+        }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        let enc = JSONEncoder()
+        for r in records {
+            sqlite3_reset(stmt)
+            sqlite3_bind_text(stmt, 1,  r.entryID.uuidString, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt,  2,  r.isWeak     ? 1 : 0)
+            sqlite3_bind_int(stmt,  3,  r.isReused   ? 1 : 0)
+            sqlite3_bind_int(stmt,  4,  r.isOutdated ? 1 : 0)
+            if let s = r.strengthRaw        { sqlite3_bind_int(stmt, 5, Int32(s)) }
+            else                            { sqlite3_bind_null(stmt, 5) }
+            if let d = r.daysSinceRotation  { sqlite3_bind_int(stmt, 6, Int32(d)) }
+            else                            { sqlite3_bind_null(stmt, 6) }
+            sqlite3_bind_int(stmt,  7,  Int32(r.reuseCount))
+            let idsJSON   = (try? enc.encode(r.reusedEntryIDs.map { $0.uuidString })).flatMap { String(data: $0, encoding: .utf8) }
+            let namesJSON = (try? enc.encode(r.reusedEntryNames)).flatMap { String(data: $0, encoding: .utf8) }
+            bindOptional(stmt, index: 8, value: idsJSON)
+            bindOptional(stmt, index: 9, value: namesJSON)
+            sqlite3_bind_text(stmt, 10, iso8601(r.auditedAt), -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+    }
+
+    func fetchAuditRecord(for entryID: UUID) -> AuditRecord? {
+        let sql = """
+        SELECT is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
+               reuse_count, reused_entry_ids, reused_entry_names, audited_at
+        FROM password_audit WHERE entry_id = ?;
+        """
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        sqlite3_bind_text(stmt, 1, entryID.uuidString, -1, SQLITE_TRANSIENT)
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+
+        let isWeak     = sqlite3_column_int(stmt, 0) != 0
+        let isReused   = sqlite3_column_int(stmt, 1) != 0
+        let isOutdated = sqlite3_column_int(stmt, 2) != 0
+        let strengthRaw: Int? = sqlite3_column_type(stmt, 3) != SQLITE_NULL
+            ? Int(sqlite3_column_int(stmt, 3)) : nil
+        let daysSince: Int? = sqlite3_column_type(stmt, 4) != SQLITE_NULL
+            ? Int(sqlite3_column_int(stmt, 4)) : nil
+        let reuseCount = Int(sqlite3_column_int(stmt, 5))
+
+        let dec = JSONDecoder()
+        let reusedIDs: [UUID] = col(stmt, 6).flatMap { $0.data(using: .utf8) }.flatMap {
+            try? dec.decode([String].self, from: $0)
+        }?.compactMap { UUID(uuidString: $0) } ?? []
+        let reusedNames: [String] = col(stmt, 7).flatMap { $0.data(using: .utf8) }.flatMap {
+            try? dec.decode([String].self, from: $0)
+        } ?? []
+
+        guard let dateStr = col(stmt, 8), let date = fromISO8601(dateStr) else { return nil }
+
+        return AuditRecord(
+            entryID: entryID, isWeak: isWeak, isReused: isReused, isOutdated: isOutdated,
+            strengthRaw: strengthRaw, daysSinceRotation: daysSince, reuseCount: reuseCount,
+            reusedEntryIDs: reusedIDs, reusedEntryNames: reusedNames, auditedAt: date
+        )
+    }
+
+    func deleteAuditRecord(for entryID: UUID) {
+        let sql = "DELETE FROM password_audit WHERE entry_id = ?;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        sqlite3_bind_text(stmt, 1, entryID.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_step(stmt)
     }
 
     // MARK: - V0 → V1 one-shot migration

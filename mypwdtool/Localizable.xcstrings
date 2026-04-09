@@ -2267,6 +2267,16 @@
         }
       }
     },
+    "Not rotated in %lldy %lldm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not rotated in %1$lldy %2$lldm"
+          }
+        }
+      }
+    },
     "Not rotated in 12+ months (%lld)" : {
 
     },
@@ -2615,6 +2625,9 @@
         }
       }
     },
+    "Password health" : {
+
+    },
     "Password Health" : {
 
     },
@@ -2819,6 +2832,12 @@
 
     },
     "Reused" : {
+
+    },
+    "Reused ×%lld" : {
+
+    },
+    "Reused in %lld entries" : {
 
     },
     "Reused passwords (%lld)" : {
@@ -3824,6 +3843,9 @@
 
     },
     "Weak" : {
+
+    },
+    "Weak password" : {
 
     },
     "Weak passwords (%lld)" : {

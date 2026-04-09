@@ -13,6 +13,7 @@ struct PasswordIssue: Identifiable {
     let isReused:  Bool
     let isOutdated: Bool
     let daysSinceRotation: Int?        // nil = cannot determine
+    let reusedWith: [(id: UUID, name: String)]  // other entries sharing the same password
 
     var hasAnyIssue: Bool { isWeak || isReused || isOutdated }
 }
@@ -54,6 +55,7 @@ final class PasswordHealthViewModel: ObservableObject {
                 let result = try await buildIssues()
                 self.issues    = result
                 self.isLoading = false
+                self.persistAuditRecords(result)
             } catch {
                 self.errorMessage = error.localizedDescription
                 self.isLoading    = false
@@ -61,11 +63,22 @@ final class PasswordHealthViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Background re-audit (called after entry save/delete)
+
+    /// Runs a full re-audit in the background and persists results to DB without updating any UI.
+    static func runInBackground() {
+        Task { @MainActor in
+            let vm = PasswordHealthViewModel()
+            guard let result = try? await vm.buildIssues() else { return }
+            vm.persistAuditRecords(result)
+        }
+    }
+
     // MARK: - Private
 
     private static let outdatedDays = 365
 
-    private func buildIssues() async throws -> [PasswordIssue] {
+    func buildIssues() async throws -> [PasswordIssue] {
         let db = DatabaseManager.shared
         guard let key     = MasterPasswordManager.shared.key else { return [] }
         guard let vaultID = db.vaultID                        else { return [] }
@@ -85,12 +98,12 @@ final class PasswordHealthViewModel: ObservableObject {
         }
 
         // — Duplicate detection: group by plaintext password value —
-        var passwordCount: [String: Int] = [:]
+        var passwordToEntries: [String: [(id: UUID, name: String)]] = [:]
         for pair in decrypted {
             guard let p = pair.plain else { continue }
-            passwordCount[p, default: 0] += 1
+            passwordToEntries[p, default: []].append((id: pair.entry.id, name: pair.entry.name))
         }
-        let reusedPasswords = Set(passwordCount.filter { $0.value > 1 }.keys)
+        let reusedPasswords = Set(passwordToEntries.filter { $0.value.count > 1 }.keys)
 
         // — Build issues —
         var result: [PasswordIssue] = []
@@ -107,6 +120,12 @@ final class PasswordHealthViewModel: ObservableObject {
 
             // Reuse
             let isReused = plain.map { reusedPasswords.contains($0) } ?? false
+            let reusedWith: [(id: UUID, name: String)]
+            if let p = plain, let group = passwordToEntries[p], group.count > 1 {
+                reusedWith = group.filter { $0.id != entry.id }
+            } else {
+                reusedWith = []
+            }
 
             // Rotation age: find when the current password was last set
             let rotationDate = passwordRotationDate(for: entry)
@@ -123,7 +142,8 @@ final class PasswordHealthViewModel: ObservableObject {
                 isWeak:            isWeak,
                 isReused:          isReused,
                 isOutdated:        isOutdated,
-                daysSinceRotation: daysSince
+                daysSinceRotation: daysSince,
+                reusedWith:        reusedWith
             ))
         }
 
@@ -132,6 +152,27 @@ final class PasswordHealthViewModel: ObservableObject {
             if $0.hasAnyIssue != $1.hasAnyIssue { return $0.hasAnyIssue }
             return $0.entryName.localizedCaseInsensitiveCompare($1.entryName) == .orderedAscending
         }
+    }
+
+    // MARK: - DB persistence
+
+    func persistAuditRecords(_ issues: [PasswordIssue]) {
+        let now = Date()
+        let records = issues.map { issue in
+            AuditRecord(
+                entryID:            issue.entryID,
+                isWeak:             issue.isWeak,
+                isReused:           issue.isReused,
+                isOutdated:         issue.isOutdated,
+                strengthRaw:        issue.strength?.rawValue,
+                daysSinceRotation:  issue.daysSinceRotation,
+                reuseCount:         issue.reusedWith.count,
+                reusedEntryIDs:     issue.reusedWith.map { $0.id },
+                reusedEntryNames:   issue.reusedWith.map { $0.name },
+                auditedAt:          now
+            )
+        }
+        try? DatabaseManager.shared.upsertAuditRecords(records)
     }
 
     /// Returns the date from which the current password has been in use.

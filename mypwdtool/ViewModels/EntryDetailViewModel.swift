@@ -40,9 +40,12 @@ final class EntryDetailViewModel: ObservableObject {
     // Changelog
     @Published var createdAt: Date?
     @Published var updatedAt: Date?
-    
+
     // History (decrypted for display)
     @Published var passwordHistory: [(date: Date, password: String)] = []
+
+    // Audit
+    @Published var auditRecord: AuditRecord? = nil
 
     private let mode: Mode
     private let db = DatabaseManager.shared
@@ -80,8 +83,9 @@ final class EntryDetailViewModel: ObservableObject {
 
         createdAt = entry.createdAt
         updatedAt = entry.updatedAt
-        
+
         loadPasswordHistory(entryId: entry.id)
+        loadAuditRecord(entryId: entry.id)
     }
 
     // MARK: - Save
@@ -159,6 +163,9 @@ final class EntryDetailViewModel: ObservableObject {
             }
 
             isSaved = true
+            // Re-run audit in background so health badges stay fresh for this and
+            // any other entry that may share the same password.
+            PasswordHealthViewModel.runInBackground()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -190,6 +197,12 @@ final class EntryDetailViewModel: ObservableObject {
     func copyUsername()  { copyToClipboard(username) }
     func copyWebsite()   { copyToClipboard(website) }
     func copyCardNumber(){ copyToClipboard(cardNumber) }
+
+    // MARK: - Audit
+
+    private func loadAuditRecord(entryId: UUID) {
+        auditRecord = DatabaseManager.shared.fetchAuditRecord(for: entryId)
+    }
 
     // MARK: - Password History
 

@@ -7,6 +7,9 @@
     "·" : {
 
     },
+    "%lld" : {
+
+    },
     "%lld devices in your sync group" : {
       "localizations" : {
         "de" : {
@@ -57,6 +60,19 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld heures"
+          }
+        }
+      }
+    },
+    "%lld login entries analysed." : {
+
+    },
+    "%lldy %lldm ago" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldy %2$lldm ago"
           }
         }
       }
@@ -295,6 +311,12 @@
           }
         }
       }
+    },
+    "All good" : {
+
+    },
+    "Analysing passwords…" : {
+
     },
     "Annuler" : {
       "localizations" : {
@@ -1289,6 +1311,9 @@
         }
       }
     },
+    "Excellent" : {
+
+    },
     "Expires" : {
       "localizations" : {
         "de" : {
@@ -1315,6 +1340,9 @@
 
     },
     "Export plain JSON" : {
+
+    },
+    "Fair" : {
 
     },
     "Filter by type" : {
@@ -1385,6 +1413,9 @@
           }
         }
       }
+    },
+    "Good" : {
+
     },
     "Group created" : {
       "localizations" : {
@@ -2086,6 +2117,9 @@
         }
       }
     },
+    "Needs attention" : {
+
+    },
     "New" : {
       "localizations" : {
         "de" : {
@@ -2202,7 +2236,13 @@
     "New Window" : {
 
     },
+    "No %@ passwords found." : {
+
+    },
     "No activity yet" : {
+
+    },
+    "No login entries with passwords found." : {
 
     },
     "No paired devices" : {
@@ -2227,6 +2267,9 @@
         }
       }
     },
+    "Not rotated in 12+ months (%lld)" : {
+
+    },
     "Note" : {
       "localizations" : {
         "de" : {
@@ -2248,6 +2291,9 @@
           }
         }
       }
+    },
+    "Nothing to audit" : {
+
     },
     "Number" : {
       "localizations" : {
@@ -2519,6 +2565,9 @@
         }
       }
     },
+    "Password age is measured from the last time it was changed." : {
+
+    },
     "Password changed successfully" : {
       "localizations" : {
         "de" : {
@@ -2565,6 +2614,9 @@
           }
         }
       }
+    },
+    "Password Health" : {
+
     },
     "Password history (%lld)" : {
       "localizations" : {
@@ -2679,6 +2731,9 @@
         }
       }
     },
+    "Passwords rated below 'Strong'. Consider using the built-in generator." : {
+
+    },
     "Paste the code here…" : {
       "localizations" : {
         "de" : {
@@ -2735,6 +2790,9 @@
     "Rechercher…" : {
 
     },
+    "Refresh" : {
+
+    },
     "Relay server URL" : {
       "localizations" : {
         "de" : {
@@ -2758,6 +2816,12 @@
       }
     },
     "Requires: `pip install cryptography`" : {
+
+    },
+    "Reused" : {
+
+    },
+    "Reused passwords (%lld)" : {
 
     },
     "Revoke" : {
@@ -3069,6 +3133,9 @@
         }
       }
     },
+    "Strong" : {
+
+    },
     "Structure" : {
 
     },
@@ -3275,6 +3342,9 @@
           }
         }
       }
+    },
+    "The same password is used for multiple entries. A breach of one exposes all." : {
+
     },
     "This device" : {
       "localizations" : {
@@ -3746,6 +3816,18 @@
           }
         }
       }
+    },
+    "Very strong" : {
+
+    },
+    "Very weak" : {
+
+    },
+    "Weak" : {
+
+    },
+    "Weak passwords (%lld)" : {
+
     },
     "Website" : {
       "localizations" : {

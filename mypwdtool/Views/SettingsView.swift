@@ -63,6 +63,9 @@ struct SettingsView: View {
                     NavigationLink(destination: ActivityLogView()) {
                         Label("Activity Log", systemImage: "list.bullet.clipboard")
                     }
+                    NavigationLink(destination: PasswordHealthView()) {
+                        Label("Password Health", systemImage: "checkmark.shield")
+                    }
                     NavigationLink(destination: DataProtectionView()) {
                         Label("How your data is protected", systemImage: "lock.shield")
                     }

@@ -61,11 +61,14 @@ struct EntryListView: View {
     @State private var showAdvancedSearch = false
 
     // Sheets / dialogs
-    @State private var showCreateSheet = false
-    @State private var showDeleteConfirm = false
+    @State private var showCreateSheet      = false
+    @State private var showDeleteConfirm    = false
     @State private var entryToDelete: Entry?
-    @State private var showCSVImporter = false
-    @State private var showSettings = false
+    @State private var showCSVImporter      = false
+    @State private var showSettings         = false
+    @State private var showHealthAudit      = false
+    /// Entry to select once the health-audit sheet has fully dismissed.
+    @State private var pendingHealthEntryID: UUID? = nil
 
     // Computed selection (confirmed UUID → Entry)
     private var selectedEntry: Entry? {
@@ -173,6 +176,30 @@ struct EntryListView: View {
                 #if os(macOS)
                 .frame(minWidth: 520, minHeight: 580)
                 #endif
+        }
+        .sheet(isPresented: $showHealthAudit, onDismiss: {
+            // Apply deferred navigation AFTER the sheet is fully gone so
+            // SwiftUI's NavigationSplitView state is stable.
+            if let id = pendingHealthEntryID {
+                selectedEntryID    = id
+                listSelection      = id
+                pendingHealthEntryID = nil
+            }
+        }) {
+            NavigationStack {
+                PasswordHealthView(onSelectEntry: { entryID in
+                    pendingHealthEntryID = entryID
+                    showHealthAudit = false
+                })
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { showHealthAudit = false }
+                    }
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 520)
+            #endif
         }
         .fileImporter(
             isPresented: $showCSVImporter,
@@ -399,6 +426,11 @@ struct EntryListView: View {
                 Image(systemName: "gearshape")
             }
 
+            Button { showHealthAudit = true } label: {
+                Image(systemName: "checkmark.shield")
+            }
+            .help("Password Health")
+
             Menu {
                 Button { showCSVImporter = true } label: {
                     Label("Import CSV", systemImage: "square.and.arrow.down")
@@ -442,6 +474,11 @@ struct EntryListView: View {
             } label: {
                 Label("Sort", systemImage: "arrow.up.arrow.down")
             }
+
+            Button { showHealthAudit = true } label: {
+                Image(systemName: "checkmark.shield")
+            }
+            .help("Password Health")
 
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape")

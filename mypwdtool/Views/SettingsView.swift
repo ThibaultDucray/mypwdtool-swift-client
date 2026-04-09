@@ -71,6 +71,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    NavigationLink(destination: BackupView()) {
+                        Label("Backup & Export", systemImage: "externaldrive")
+                    }
+                }
+
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                     LabeledContent("Encryption", value: "AES-256-GCM (DEK + KEK)")

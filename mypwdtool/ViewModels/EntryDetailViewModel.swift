@@ -183,7 +183,10 @@ final class EntryDetailViewModel: ObservableObject {
 #endif
     }
 
-    func copyPassword()  { copyToClipboard(password) }
+    func copyPassword() {
+        copyToClipboard(password)
+        SecurityEventLogger.shared.log(.passwordCopied, detail: name)
+    }
     func copyUsername()  { copyToClipboard(username) }
     func copyWebsite()   { copyToClipboard(website) }
     func copyCardNumber(){ copyToClipboard(cardNumber) }

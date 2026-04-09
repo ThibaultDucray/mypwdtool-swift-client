@@ -96,7 +96,7 @@
             endingColumnNumber = "9223372036854775807"
             startingLineNumber = "116"
             endingLineNumber = "116"
-            landmarkName = "decryptPassword(_:entry:key:)"
+            landmarkName = "resolveCredential(for:)"
             landmarkType = "7">
          </BreakpointContent>
       </BreakpointProxy>

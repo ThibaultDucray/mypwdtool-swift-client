@@ -152,18 +152,20 @@ final class MasterPasswordManager: ObservableObject {
         scheduleExpiryTimer()
         BiometricKeyStore.save(key)
         DatabaseManager.shared.flushToAppGroup()
+        SecurityEventLogger.shared.flushPendingEvents()
         populateCredentialStore()
     }
 
     private func populateCredentialStore() {
         guard let entries = try? DatabaseManager.shared.fetchAllEntries() else { return }
         var identities: [ASPasswordCredentialIdentity] = []
-        for entry in entries where entry.entryType == .login {
+        for entry in entries where entry.entryType == .login && entry.encryptedPassword != nil {
             guard let website = entry.website, !website.isEmpty else { continue }
+            let user = (entry.username?.isEmpty == false) ? entry.username! : entry.name
             let serviceID = ASCredentialServiceIdentifier(identifier: website, type: .URL)
             let identity  = ASPasswordCredentialIdentity(
                 serviceIdentifier: serviceID,
-                user: entry.username ?? "",
+                user: user,
                 recordIdentifier: entry.id.uuidString
             )
             identities.append(identity)

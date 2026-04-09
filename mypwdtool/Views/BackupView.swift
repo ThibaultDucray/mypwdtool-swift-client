@@ -1,0 +1,402 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - BackupFileDocument
+
+struct BackupFileDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json, .data] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+// MARK: - BackupView
+
+struct BackupView: View {
+
+    // MARK: Encrypted export
+    @State private var encPassword        = ""
+    @State private var encPasswordConfirm = ""
+
+    // MARK: Plain export
+    @State private var plainConfirmed = false
+
+    // MARK: Shared file exporter (SwiftUI only supports one .fileExporter per view)
+    @State private var exportDoc:      BackupFileDocument? = nil
+    @State private var exportFilename  = ""
+    @State private var showExporter    = false
+
+    // MARK: Import
+    @State private var showImporter       = false
+    @State private var pendingImportData: Data? = nil
+    @State private var pendingIsEncrypted = false
+    @State private var showImportPassword = false
+    @State private var importPassword     = ""
+
+    // MARK: Feedback
+    @State private var errorMessage:   String? = nil
+    @State private var successMessage: String? = nil
+    @State private var showFormatInfo  = false
+
+    var body: some View {
+        Form {
+            encryptedSection
+            plainSection
+            importSection
+            formatSection
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Backup & Export")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+
+        // Single file exporter — SwiftUI silently ignores all but the last
+        // .fileExporter modifier, so both export paths share this one.
+        .fileExporter(
+            isPresented: $showExporter,
+            document: exportDoc ?? BackupFileDocument(data: Data()),
+            contentType: .json,
+            defaultFilename: exportFilename
+        ) { result in
+            if case .failure(let err) = result { errorMessage = err.localizedDescription }
+            exportDoc = nil
+        }
+
+        // File importer
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: [.json, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            handleImportPicked(result: result)
+        }
+
+        // Import password sheet (for encrypted backups)
+        .sheet(isPresented: $showImportPassword) {
+            ImportPasswordSheet(
+                onConfirm: { pwd in
+                    showImportPassword = false
+                    performImport(password: pwd)
+                },
+                onCancel: {
+                    showImportPassword = false
+                    pendingImportData  = nil
+                }
+            )
+        }
+
+        .alert("Error", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK") { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+
+        .alert("Import complete", isPresented: Binding(
+            get: { successMessage != nil },
+            set: { if !$0 { successMessage = nil } }
+        )) {
+            Button("OK") { successMessage = nil }
+        } message: {
+            Text(successMessage ?? "")
+        }
+    }
+
+    // MARK: - Encrypted export section
+
+    @ViewBuilder
+    private var encryptedSection: some View {
+        Section {
+            SecureField("Password", text: $encPassword)
+            SecureField("Confirm password", text: $encPasswordConfirm)
+            Button {
+                prepareEncryptedExport()
+            } label: {
+                Label("Export encrypted backup", systemImage: "lock.doc")
+            }
+            .disabled(encPassword.isEmpty || encPassword != encPasswordConfirm)
+        } header: {
+            Label("Encrypted backup  (.mptbak)", systemImage: "lock.doc")
+        } footer: {
+            Text("Protected with AES-256-GCM. You will need this password to restore.")
+                .font(.caption)
+        }
+    }
+
+    // MARK: - Plain export section
+
+    @ViewBuilder
+    private var plainSection: some View {
+        Section {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text("This file will contain **all your passwords in plain text**. Store it in a secure location immediately after export.")
+                    .font(.caption)
+            }
+            Toggle("I understand this is an unencrypted file", isOn: $plainConfirmed)
+            Button {
+                preparePlainExport()
+            } label: {
+                Label("Export plain JSON", systemImage: "doc.plaintext")
+            }
+            .disabled(!plainConfirmed)
+        } header: {
+            Label("Unencrypted export  (.json)", systemImage: "doc.plaintext")
+        }
+    }
+
+    // MARK: - Import section
+
+    @ViewBuilder
+    private var importSection: some View {
+        Section {
+            Button {
+                showImporter = true
+            } label: {
+                Label("Import backup or export file", systemImage: "square.and.arrow.down")
+            }
+        } header: {
+            Label("Import", systemImage: "square.and.arrow.down")
+        } footer: {
+            Text("Accepts .mptbak (encrypted) and .json (plain) files. Existing entries are skipped; no data is overwritten.")
+                .font(.caption)
+        }
+    }
+
+    // MARK: - Format info section
+
+    @ViewBuilder
+    private var formatSection: some View {
+        Section {
+            NavigationLink(destination: BackupFormatInfoView()) {
+                Label("About the backup format", systemImage: "info.circle")
+            }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func prepareEncryptedExport() {
+        do {
+            let data = try BackupManager.exportEncrypted(password: encPassword)
+            let date = isoDate()
+            exportFilename = "mypwdtool-backup-\(date).mptbak"
+            exportDoc      = BackupFileDocument(data: data)
+            showExporter   = true
+            SecurityEventLogger.shared.log(.backupExported, detail: "encrypted")
+            encPassword        = ""
+            encPasswordConfirm = ""
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func preparePlainExport() {
+        do {
+            let data = try BackupManager.exportPlain()
+            exportFilename = "mypwdtool-export-\(isoDate()).json"
+            exportDoc      = BackupFileDocument(data: data)
+            showExporter   = true
+            plainConfirmed = false
+            SecurityEventLogger.shared.log(.backupExported, detail: "plain")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func isoDate() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+
+    private func handleImportPicked(result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let err):
+            errorMessage = err.localizedDescription
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            do {
+                // Security-scoped resource access required on both platforms
+                _ = url.startAccessingSecurityScopedResource()
+                defer { url.stopAccessingSecurityScopedResource() }
+                let data = try Data(contentsOf: url)
+                pendingImportData = data
+                if BackupManager.isEncrypted(data) {
+                    pendingIsEncrypted = true
+                    importPassword = ""
+                    showImportPassword = true
+                } else {
+                    pendingIsEncrypted = false
+                    performImport(password: nil)
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func performImport(password: String?) {
+        guard let data = pendingImportData else { return }
+        pendingImportData = nil
+        do {
+            let result = try BackupManager.importBackup(from: data, password: password)
+            SecurityEventLogger.shared.log(.backupImported,
+                detail: "\(result.imported) imported, \(result.skipped) skipped")
+            successMessage = String(localized:
+                "\(result.imported) entries imported, \(result.skipped) skipped.")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - ImportPasswordSheet
+
+private struct ImportPasswordSheet: View {
+    let onConfirm: (String) -> Void
+    let onCancel:  () -> Void
+
+    @State private var password = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Backup password", text: $password)
+                } footer: {
+                    Text("Enter the password used when the backup was created.")
+                        .font(.caption)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Encrypted backup")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: onCancel)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Import") { onConfirm(password) }
+                        .disabled(password.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - BackupFormatInfoView
+
+struct BackupFormatInfoView: View {
+
+    var body: some View {
+        Form {
+            Section("Encrypted backup (.mptbak)") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("A standard JSON file with one AES-256-GCM encrypted field (`payload`). The key is derived from your password using PBKDF2-SHA256 (400 000 iterations). You can decrypt it with any language that supports these primitives — no special software needed.")
+                        .font(.callout)
+                    Text("Structure")
+                        .font(.caption).bold().foregroundStyle(.secondary)
+                    codeBlock("""
+{
+  "format":         "mypwdtool-backup",
+  "version":        1,
+  "created_at":     "2026-04-08T10:00:00Z",
+  "entry_count":    42,
+  "kdf_algorithm":  "PBKDF2_SHA256",
+  "kdf_salt":       "<base64>",
+  "kdf_iterations": 400000,
+  "payload":        "<base64>"
+}
+""")
+                    Text("payload bytes: `0x01 | nonce(12 B) | ciphertext | GCM tag(16 B)`")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("AAD (additional authenticated data): `mypwdtool-backup-v1`")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("Decrypt with Python") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Requires: `pip install cryptography`")
+                        .font(.caption).foregroundStyle(.secondary)
+                    codeBlock("""
+import json, base64
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+env  = json.load(open("backup.mptbak"))
+salt = base64.b64decode(env["kdf_salt"])
+kdf  = PBKDF2HMAC(hashes.SHA256(), 32, salt,
+                  env["kdf_iterations"])
+key  = kdf.derive(b"your-master-password")
+
+blob   = base64.b64decode(env["payload"])[1:]  # skip version byte
+nonce  = blob[:12]
+ct_tag = blob[12:]
+aad    = b"mypwdtool-backup-v1"
+
+data    = AESGCM(key).decrypt(nonce, ct_tag, aad)
+entries = json.loads(data)["entries"]
+print(json.dumps(entries, indent=2))
+""")
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("Plain export (.json)") {
+                Text("Identical outer structure, but `payload` is replaced by a `vault_id` field and a cleartext `entries` array. Open with any text editor or `jq`.")
+                    .font(.callout)
+                    .padding(.vertical, 4)
+            }
+
+            Section("Compatibility") {
+                VStack(alignment: .leading, spacing: 6) {
+                    infoRow("KeePass (.kdbx)", detail: "Import from CSV or use a converter")
+                    infoRow("Bitwarden JSON", detail: "Import via plain JSON export from Bitwarden, then import here")
+                    infoRow("1Password", detail: "Export to CSV from 1Password, then use the CSV importer")
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Backup format")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    @ViewBuilder
+    private func codeBlock(_ text: String) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(text)
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(8)
+        }
+        .background(Color.secondary.opacity(0.08))
+        .cornerRadius(6)
+    }
+
+    @ViewBuilder
+    private func infoRow(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.callout).bold()
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}

@@ -128,6 +128,7 @@ struct RootView: View {
             switch newPhase {
             case .active:
                 if !db.isOpen { db.openSavedVault() }
+                SecurityEventLogger.shared.flushPendingEvents()
                 SyncManager.shared.resumeIfNeeded()
             case .background:
                 mpManager.checkAndLockIfExpired()

@@ -33,6 +33,7 @@ final class DatabaseManager: ObservableObject {
     private var db: OpaquePointer?
 
     @Published private(set) var isOpen: Bool = false
+    private(set) var isReadOnly: Bool = true
     private(set) var currentVaultURL: URL?
 
     private init() {}
@@ -103,6 +104,7 @@ final class DatabaseManager: ObservableObject {
         }
         currentVaultURL = url
         isOpen = true
+        isReadOnly = readOnly
         if !readOnly { copyVaultToAppGroup() }
         NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
     }
@@ -114,6 +116,7 @@ final class DatabaseManager: ObservableObject {
         db = nil
         currentVaultURL = nil
         isOpen = false
+        isReadOnly = true
     }
 
     // MARK: - App Group copy for AutoFill extensions

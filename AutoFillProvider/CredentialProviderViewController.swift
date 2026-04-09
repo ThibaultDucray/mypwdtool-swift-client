@@ -93,7 +93,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 withError: ASExtensionError(.credentialIdentityNotFound))
             return
         }
-        let credential = ASPasswordCredential(user: entry.username ?? "", password: pwd)
+        SecurityEventLogger.shared.log(.passwordRevealed, detail: entry.name)
+        let user = (entry.username?.isEmpty == false) ? entry.username! : entry.name
+        let credential = ASPasswordCredential(user: user, password: pwd)
         DatabaseManager.shared.close()
         extensionContext.completeRequest(withSelectedCredential: credential)
     }
@@ -110,7 +112,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let encPwd  = entry.encryptedPassword,
             let pwd     = decryptPassword(encPwd, entry: entry, key: key)
         else { return nil }
-        return ASPasswordCredential(user: entry.username ?? "", password: pwd)
+        SecurityEventLogger.shared.log(.passwordRevealed, detail: entry.name)
+        let user = (entry.username?.isEmpty == false) ? entry.username! : entry.name
+        return ASPasswordCredential(user: user, password: pwd)
     }
 
     private func decryptPassword(_ blob: String, entry: Entry, key: SymmetricKey) -> String? {

@@ -80,6 +80,7 @@
 				Services/MasterPasswordManager.swift,
 				Services/SecurityEventLogger.swift,
 				Shared/AppGroup.swift,
+				TODO.txt,
 			);
 			target = 103F92242F77DD1100B39135 /* AutoFillProvider */;
 		};
@@ -96,6 +97,7 @@
 				Services/MasterPasswordManager.swift,
 				Services/SecurityEventLogger.swift,
 				Shared/AppGroup.swift,
+				TODO.txt,
 			);
 			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;
 		};
@@ -656,7 +658,7 @@
 				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
 				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
 				ENABLE_RESOURCE_ACCESS_USB = NO;
-				ENABLE_USER_SELECTED_FILES = readonly;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mypwdtool/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "My Pwd Tool";
@@ -715,7 +717,7 @@
 				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
 				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
 				ENABLE_RESOURCE_ACCESS_USB = NO;
-				ENABLE_USER_SELECTED_FILES = readonly;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mypwdtool/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "My Pwd Tool";

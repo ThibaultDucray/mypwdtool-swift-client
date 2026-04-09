@@ -4,6 +4,8 @@ import Foundation
 
 /// Logs security events to the local (encrypted) database.
 /// Never syncs, never exports in cleartext.
+/// When the DB is read-only (AutoFill extensions), events are buffered in
+/// AppGroup.defaults and flushed the next time the main app unlocks.
 /// Nonisolated — safe to call from any synchronous context.
 final class SecurityEventLogger {
 
@@ -13,16 +15,12 @@ final class SecurityEventLogger {
     private let db = DatabaseManager.shared
     private var prunedThisSession = false
 
+    private static let pendingKey = "pending_security_events"
+
     // MARK: - Public
 
     func log(_ type: SecurityEventType, detail: String? = nil) {
         guard db.isOpen else { return }
-
-        // Prune once per session on the first event logged
-        if !prunedThisSession {
-            prunedThisSession = true
-            try? db.pruneSecurityEvents(maxCount: 500, maxAgeDays: 30)
-        }
 
         let eventID    = UUID()
         let vaultID    = db.vaultID
@@ -54,6 +52,49 @@ final class SecurityEventLogger {
             detail: plaintextDetail,
             encryptedDetail: encryptedDetail
         )
-        try? db.insertSecurityEvent(event)
+
+        if db.isReadOnly {
+            buffer(event)
+        } else {
+            // Prune once per session on the first writable event logged
+            if !prunedThisSession {
+                prunedThisSession = true
+                try? db.pruneSecurityEvents(maxCount: 500, maxAgeDays: 30)
+            }
+            try? db.insertSecurityEvent(event)
+        }
+    }
+
+    /// Called by MasterPasswordManager after a successful unlock so that events
+    /// buffered by AutoFill extensions are written to the now-writable database.
+    func flushPendingEvents() {
+        guard !db.isReadOnly else { return }
+        let defaults = AppGroup.defaults
+        guard let raw = defaults.array(forKey: Self.pendingKey) as? [[String: Any]],
+              !raw.isEmpty else { return }
+
+        // Prune once if not already done
+        if !prunedThisSession {
+            prunedThisSession = true
+            try? db.pruneSecurityEvents(maxCount: 500, maxAgeDays: 30)
+        }
+
+        for dict in raw {
+            if let event = SecurityEvent.fromDict(dict) {
+                try? db.insertSecurityEvent(event)
+            }
+        }
+        defaults.removeObject(forKey: Self.pendingKey)
+    }
+
+    // MARK: - Private
+
+    private func buffer(_ event: SecurityEvent) {
+        let defaults = AppGroup.defaults
+        var pending = (defaults.array(forKey: Self.pendingKey) as? [[String: Any]]) ?? []
+        pending.append(event.toDict())
+        // Keep at most 100 buffered events (extensions don't generate many)
+        if pending.count > 100 { pending = Array(pending.suffix(100)) }
+        defaults.set(pending, forKey: Self.pendingKey)
     }
 }

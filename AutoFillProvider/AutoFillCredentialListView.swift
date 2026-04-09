@@ -14,7 +14,7 @@ struct AutoFillCredentialListView: View {
     }
 
     private var filtered: [Entry] {
-        let logins = entries.filter { $0.entryType == .login }
+        let logins = entries.filter { $0.entryType == .login && $0.encryptedPassword != nil }
         let candidates = host.isEmpty ? logins : logins.filter { entry in
             entry.website?.lowercased().contains(host.lowercased()) == true ||
             entry.name.lowercased().contains(host.lowercased())

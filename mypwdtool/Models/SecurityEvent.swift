@@ -17,6 +17,9 @@ enum SecurityEventType: String, CaseIterable {
     case deviceRevoked          = "device_revoked"
     case selfRevoked            = "self_revoked"
     case csvImported            = "csv_imported"
+    case passwordCopied         = "password_copied"
+    case backupExported         = "backup_exported"
+    case backupImported         = "backup_imported"
 
     var displayName: String {
         switch self {
@@ -34,6 +37,9 @@ enum SecurityEventType: String, CaseIterable {
         case .deviceRevoked:          return String(localized: "Device revoked")
         case .selfRevoked:            return String(localized: "Device revoked (self-wipe)")
         case .csvImported:            return String(localized: "CSV import")
+        case .passwordCopied:         return String(localized: "Password copied")
+        case .backupExported:         return String(localized: "Backup exported")
+        case .backupImported:         return String(localized: "Backup imported")
         }
     }
 
@@ -53,6 +59,9 @@ enum SecurityEventType: String, CaseIterable {
         case .deviceRevoked:          return "xmark.shield.fill"
         case .selfRevoked:            return "exclamationmark.shield.fill"
         case .csvImported:            return "square.and.arrow.down.fill"
+        case .passwordCopied:         return "doc.on.doc.fill"
+        case .backupExported:         return "externaldrive.badge.checkmark"
+        case .backupImported:         return "externaldrive.badge.plus"
         }
     }
 
@@ -63,10 +72,11 @@ enum SecurityEventType: String, CaseIterable {
         case .masterPasswordChanged:                  return .orange
         case .entryCreated, .entryUpdated:            return .accentColor
         case .entryDeleted:                           return .red
-        case .passwordRevealed:                       return .purple
+        case .passwordRevealed, .passwordCopied:      return .purple
         case .syncGroupCreated, .syncGroupJoined:     return .teal
         case .deviceRevoked, .selfRevoked:            return .red
         case .csvImported:                            return .accentColor
+        case .backupExported, .backupImported:        return .indigo
         }
     }
 }
@@ -80,4 +90,34 @@ struct SecurityEvent: Identifiable {
     let deviceName: String?
     let detail: String?          // Plaintext (non-sensitive or fallback when DEK unavailable)
     let encryptedDetail: String? // AES-GCM encrypted detail (base64)
+
+    // MARK: UserDefaults serialization (for extension buffering)
+
+    func toDict() -> [String: Any] {
+        var d: [String: Any] = [
+            "id": id.uuidString,
+            "type": type.rawValue,
+            "occurredAt": occurredAt.timeIntervalSince1970
+        ]
+        if let v = deviceName      { d["deviceName"]      = v }
+        if let v = detail          { d["detail"]          = v }
+        if let v = encryptedDetail { d["encryptedDetail"] = v }
+        return d
+    }
+
+    static func fromDict(_ d: [String: Any]) -> SecurityEvent? {
+        guard
+            let idStr = d["id"] as? String, let id = UUID(uuidString: idStr),
+            let typeRaw = d["type"] as? String, let type = SecurityEventType(rawValue: typeRaw),
+            let ts = d["occurredAt"] as? TimeInterval
+        else { return nil }
+        return SecurityEvent(
+            id: id,
+            type: type,
+            occurredAt: Date(timeIntervalSince1970: ts),
+            deviceName: d["deviceName"] as? String,
+            detail: d["detail"] as? String,
+            encryptedDetail: d["encryptedDetail"] as? String
+        )
+    }
 }

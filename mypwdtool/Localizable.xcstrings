@@ -7,23 +7,6 @@
     "·" : {
 
     },
-    "%lld device%@ in your sync group" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld device%2$@ in your sync group"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld appareil%2$@ dans votre groupe de synchronisation"
-          }
-        }
-      }
-    },
     "%lld devices in your sync group" : {
       "localizations" : {
         "de" : {
@@ -42,6 +25,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld appareils dans votre groupe de synchronisation"
+          }
+        }
+      }
+    },
+    "%lld entries imported, %lld skipped." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld entries imported, %2$lld skipped."
           }
         }
       }
@@ -134,6 +127,9 @@
         }
       }
     },
+    "A standard JSON file with one AES-256-GCM encrypted field (`payload`). The key is derived from your password using PBKDF2-SHA256 (400 000 iterations). You can decrypt it with any language that supports these primitives — no special software needed." : {
+
+    },
     "A unique Data Encryption Key (DEK) is derived at vault creation and never stored in plaintext." : {
       "localizations" : {
         "de" : {
@@ -156,6 +152,9 @@
         }
       }
     },
+    "AAD (additional authenticated data): `mypwdtool-backup-v1`" : {
+
+    },
     "About" : {
       "localizations" : {
         "de" : {
@@ -177,6 +176,12 @@
           }
         }
       }
+    },
+    "About the backup format" : {
+
+    },
+    "Accepts .mptbak (encrypted) and .json (plain) files. Existing entries are skipped; no data is overwritten." : {
+
     },
     "Activity Log" : {
 
@@ -386,6 +391,21 @@
           }
         }
       }
+    },
+    "Backup & Export" : {
+
+    },
+    "Backup exported" : {
+
+    },
+    "Backup format" : {
+
+    },
+    "Backup imported" : {
+
+    },
+    "Backup password" : {
+
     },
     "Biometric data (Face ID / Touch ID) is stored only in the device's Secure Enclave and cannot be extracted." : {
       "localizations" : {
@@ -612,6 +632,9 @@
           }
         }
       }
+    },
+    "Compatibility" : {
+
     },
     "Confirm" : {
       "localizations" : {
@@ -927,6 +950,9 @@
         }
       }
     },
+    "Decrypt with Python" : {
+
+    },
     "Delete" : {
       "localizations" : {
         "de" : {
@@ -1154,6 +1180,15 @@
         }
       }
     },
+    "Encrypted backup" : {
+
+    },
+    "Encrypted backup  (.mptbak)" : {
+
+    },
+    "Encrypted backup (.mptbak)" : {
+
+    },
     "Encryption" : {
       "localizations" : {
         "de" : {
@@ -1175,6 +1210,9 @@
           }
         }
       }
+    },
+    "Enter the password used when the backup was created." : {
+
     },
     "Enter your master password to access your data." : {
       "localizations" : {
@@ -1272,6 +1310,12 @@
           }
         }
       }
+    },
+    "Export encrypted backup" : {
+
+    },
+    "Export plain JSON" : {
+
     },
     "Filter by type" : {
 
@@ -1408,6 +1452,12 @@
         }
       }
     },
+    "I understand this is an unencrypted file" : {
+
+    },
+    "Identical outer structure, but `payload` is replaced by a `vault_id` field and a cleartext `entries` array. Open with any text editor or `jq`." : {
+
+    },
     "If a device is lost or stolen" : {
       "localizations" : {
         "de" : {
@@ -1429,6 +1479,15 @@
           }
         }
       }
+    },
+    "Import" : {
+
+    },
+    "Import backup or export file" : {
+
+    },
+    "Import complete" : {
+
     },
     "Import CSV" : {
       "localizations" : {
@@ -1476,6 +1535,9 @@
           }
         }
       }
+    },
+    "Invalid or unrecognised backup file" : {
+
     },
     "It cannot reconstruct or read any entry, even with full database access (that it will never have)." : {
       "localizations" : {
@@ -2479,6 +2541,9 @@
         }
       }
     },
+    "Password copied" : {
+
+    },
     "Password created" : {
       "localizations" : {
         "de" : {
@@ -2636,6 +2701,15 @@
         }
       }
     },
+    "payload bytes: `0x01 | nonce(12 B) | ciphertext | GCM tag(16 B)`" : {
+
+    },
+    "Plain export (.json)" : {
+
+    },
+    "Protected with AES-256-GCM. You will need this password to restore." : {
+
+    },
     "Re-prompt password after" : {
       "localizations" : {
         "de" : {
@@ -2682,6 +2756,9 @@
           }
         }
       }
+    },
+    "Requires: `pip install cryptography`" : {
+
     },
     "Revoke" : {
 
@@ -2992,6 +3069,9 @@
         }
       }
     },
+    "Structure" : {
+
+    },
     "Sync" : {
       "localizations" : {
         "de" : {
@@ -3284,6 +3364,9 @@
         }
       }
     },
+    "This file will contain **all your passwords in plain text**. Store it in a secure location immediately after export." : {
+
+    },
     "This model does not support QR code scanning." : {
       "localizations" : {
         "de" : {
@@ -3307,6 +3390,9 @@
       }
     },
     "Type" : {
+
+    },
+    "Unencrypted export  (.json)" : {
 
     },
     "unknown" : {
@@ -3420,6 +3506,9 @@
       }
     },
     "Unsaved changes" : {
+
+    },
+    "Unsupported backup format version" : {
 
     },
     "Updated at: %@" : {
@@ -3554,6 +3643,9 @@
           }
         }
       }
+    },
+    "Vault is locked" : {
+
     },
     "Vault locked" : {
       "localizations" : {
@@ -3720,6 +3812,9 @@
           }
         }
       }
+    },
+    "Wrong password — cannot decrypt backup" : {
+
     },
     "You have unsaved changes. Discard them?" : {
 

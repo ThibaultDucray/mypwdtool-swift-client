@@ -1,0 +1,31 @@
+│  #  │               Feature               │                  Status                  │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P1  │ Local Security Audit & Activity Log │ Shipped ✓                                │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P2  │ Encrypted Backup / Export           │ Todo                                     │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P3  │ Password Health Audit               │ Todo                                     │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P4  │ TOTP / 2FA Code Generation          │ Todo                                     │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P5  │ Device & Sync Control               │ Todo (partial — revoke UI already built) │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P6  │ HIBP Breach Check (k-anonymity)     │ Todo                                     │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P7  │ Multiple Vaults                     │ Todo                                     │
+├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
+│ P8  │ Minimal Secure Sharing (Opt-in)     │ Todo                                     │
+└─────┴─────────────────────────────────────┴──────────────────────────────────────────┘
+
+    Also shipped outside the P1–P8 list:
+    - E2EE visualization (DataProtectionView)
+    - Device revocation relay message
+    - AutoFill extension (pre-existing)
+
+Done:
+JSon import / export
+ Format decision — JSON (.mptbak / .json), not binary. Rationale:
+  - Decryptable with ~10 lines of Python using only cryptography pip package
+  - No proprietary parser needed
+  - Not adopting KeePass KDBX4 (very complex: Argon2, inner stream ciphers, XML inner layer) — can add KDBX import later as a separate feature
+ 

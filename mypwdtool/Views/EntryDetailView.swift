@@ -142,43 +142,59 @@ struct EntryDetailView: View {
 
             // Password health (edit mode, login entries only)
             if !viewModel.isNewEntry, viewModel.entryType == .login,
-               let audit = viewModel.auditRecord, audit.hasAnyIssue {
+               let audit = viewModel.auditRecord, audit.strength != nil {
                 Section {
-                    if audit.isWeak, let s = audit.strength {
+                    if !audit.hasAnyIssue {
+                        // All good
                         HStack {
-                            Image(systemName: "exclamationmark.shield")
-                                .foregroundStyle(.red)
-                            Text("Weak password")
+                            Image(systemName: "checkmark.shield.fill")
+                                .foregroundStyle(.green)
+                            Text(audit.strength!.label)
                                 .font(.subheadline)
                             Spacer()
-                            Text(s.label)
+                            Text(audit.strength!.label)
                                 .font(.caption)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(s.color.opacity(0.15), in: Capsule())
-                                .foregroundStyle(s.color)
+                                .background(audit.strength!.color.opacity(0.15), in: Capsule())
+                                .foregroundStyle(audit.strength!.color)
                         }
-                    }
-                    if audit.isReused {
-                        VStack(alignment: .leading, spacing: 4) {
+                    } else {
+                        if audit.isWeak, let s = audit.strength {
                             HStack {
-                                Image(systemName: "arrow.triangle.2.circlepath")
-                                    .foregroundStyle(.orange)
-                                Text("Reused in \(audit.reuseCount + 1) entries")
+                                Image(systemName: "exclamationmark.shield")
+                                    .foregroundStyle(.red)
+                                Text("Weak password")
+                                    .font(.subheadline)
+                                Spacer()
+                                Text(s.label)
+                                    .font(.caption)
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(s.color.opacity(0.15), in: Capsule())
+                                    .foregroundStyle(s.color)
+                            }
+                        }
+                        if audit.isReused {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                        .foregroundStyle(.orange)
+                                    Text("Reused in \(audit.reuseCount + 1) entries")
+                                        .font(.subheadline)
+                                }
+                                if !audit.reusedWith.isEmpty {
+                                    Text(audit.reusedWith.map { $0.name }.joined(separator: ", "))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        if audit.isOutdated, let days = audit.daysSinceRotation {
+                            HStack {
+                                Image(systemName: "clock.badge.exclamationmark")
+                                    .foregroundStyle(.yellow)
+                                Text("Not rotated in \(days / 365)y \(days % 365 / 30)m")
                                     .font(.subheadline)
                             }
-                            if !audit.reusedWith.isEmpty {
-                                Text(audit.reusedWith.map { $0.name }.joined(separator: ", "))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    if audit.isOutdated, let days = audit.daysSinceRotation {
-                        HStack {
-                            Image(systemName: "clock.badge.exclamationmark")
-                                .foregroundStyle(.yellow)
-                            Text("Not rotated in \(days / 365)y \(days % 365 / 30)m")
-                                .font(.subheadline)
                         }
                     }
                 } header: {

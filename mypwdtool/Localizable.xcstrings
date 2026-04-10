@@ -1342,6 +1342,7 @@
       }
     },
     "Details" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2307,6 +2308,9 @@
           }
         }
       }
+    },
+    "Informations" : {
+
     },
     "Invalid or unrecognised backup file" : {
       "localizations" : {
@@ -4058,6 +4062,9 @@
         }
       }
     },
+    "Replace existing 2FA secret?" : {
+
+    },
     "Requires: `pip install cryptography`" : {
       "localizations" : {
         "en" : {
@@ -4729,6 +4736,9 @@
           }
         }
       }
+    },
+    "The current 2FA secret will be permanently removed." : {
+
     },
     "The local database is only stored on your device, never in the cloud." : {
       "localizations" : {

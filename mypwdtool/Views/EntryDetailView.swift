@@ -11,6 +11,9 @@ struct EntryDetailView: View {
     @State private var showHistory = false
     @State private var isDirty = false
     @State private var showQRScanner = false
+    @State private var showTOTPClearConfirm = false
+    @State private var pendingQRScan = false   // true = confirm is for QR replace, false = clear
+    @State private var copiedField: String? = nil
 
     init(mode: EntryDetailViewModel.Mode,
          onSaved: ((UUID) -> Void)? = nil,
@@ -40,6 +43,10 @@ struct EntryDetailView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
+                    #if os(iOS)
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                    to: nil, from: nil, for: nil)
+                    #endif
                     viewModel.save()
                 }
                 .disabled(viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -84,13 +91,39 @@ struct EntryDetailView: View {
         .modifier(EntryDetailSheets(viewModel: viewModel,
                                     showPasswordGenerator: $showPasswordGenerator,
                                     showHistory: $showHistory,
-                                    showQRScanner: $showQRScanner))
+                                    showQRScanner: $showQRScanner,
+                                    showTOTPClearConfirm: $showTOTPClearConfirm,
+                                    pendingQRScan: $pendingQRScan))
     }
 
     // MARK: - Lifecycle
 
     private func onAppear() {
         if !viewModel.totpSecret.isEmpty { viewModel.startTOTPTimer() }
+    }
+
+    // MARK: - Copy feedback
+
+    /// Executes `action`, then briefly shows a green checkmark on the button identified by `id`.
+    private func triggerCopy(id: String, action: () -> Void) {
+        action()
+        withAnimation(.easeInOut(duration: 0.15)) { copiedField = id }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                if copiedField == id { copiedField = nil }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func copyButtonIcon(id: String) -> some View {
+        let copied = copiedField == id
+        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+            .foregroundStyle(copied ? Color.green : Color.secondary)
+            #if os(iOS)
+            .scaleEffect(copied ? 1.25 : 1.0)
+            #endif
+            .animation(.easeInOut(duration: 0.15), value: copiedField)
     }
 
     // MARK: - Dirty tracking
@@ -101,7 +134,7 @@ struct EntryDetailView: View {
         onDirtyChanged?(true)
     }
 
-    // MARK: - Login sections (password + note + history)
+    // MARK: - Login sections — order: Password · 2FA · History · Note
 
     @ViewBuilder
     private var loginSections: some View {
@@ -122,9 +155,7 @@ struct EntryDetailView: View {
                 }
             }
         }
-        Section("Note") {
-            TextEditor(text: $viewModel.note).frame(minHeight: 80)
-        }
+        totpSection
         if !viewModel.passwordHistory.isEmpty {
             Section {
                 Button { showHistory.toggle() } label: {
@@ -133,7 +164,9 @@ struct EntryDetailView: View {
                 }
             }
         }
-        totpSection
+        Section("Note") {
+            TextEditor(text: $viewModel.note).frame(minHeight: 80)
+        }
     }
 
     @ViewBuilder
@@ -157,8 +190,8 @@ struct EntryDetailView: View {
                 Image(systemName: viewModel.showPassword ? "eye.slash" : "eye").foregroundColor(.secondary)
             }
             .buttonStyle(.plain)
-            Button { viewModel.copyPassword() } label: {
-                Image(systemName: "doc.on.doc").foregroundColor(.secondary)
+            Button { triggerCopy(id: "password") { viewModel.copyPassword() } } label: {
+                copyButtonIcon(id: "password")
             }
             .buttonStyle(.plain)
             Button { showPasswordGenerator = true } label: {
@@ -189,8 +222,8 @@ struct EntryDetailView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            Button { viewModel.copyToClipboard(viewModel.previousPassword) } label: {
-                Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
+            Button { triggerCopy(id: "prevPassword") { viewModel.copyToClipboard(viewModel.previousPassword) } } label: {
+                copyButtonIcon(id: "prevPassword")
             }
             .buttonStyle(.plain)
             Button { viewModel.cancelPasswordChange() } label: {
@@ -205,7 +238,7 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var cardSection: some View {
         Section("Credit Card") {
-            copyableField(label: "Number", text: $viewModel.cardNumber, placeholder: "") {
+            copyableField(label: "Number", text: $viewModel.cardNumber, placeholder: "", copyId: "cardNumber") {
                 viewModel.copyCardNumber()
             }
             LabeledContent {
@@ -259,8 +292,8 @@ struct EntryDetailView: View {
 
                     Spacer()
 
-                    Button { viewModel.copyTOTPCode() } label: {
-                        Image(systemName: "doc.on.doc").foregroundColor(.secondary)
+                    Button { triggerCopy(id: "totp") { viewModel.copyTOTPCode() } } label: {
+                        copyButtonIcon(id: "totp")
                     }
                     .buttonStyle(.plain)
                 }
@@ -279,7 +312,12 @@ struct EntryDetailView: View {
                     #endif
                 #if os(iOS)
                 Button {
-                    showQRScanner = true
+                    if totpSecretIsValid {
+                        pendingQRScan = true
+                        showTOTPClearConfirm = true
+                    } else {
+                        showQRScanner = true
+                    }
                 } label: {
                     Image(systemName: "qrcode.viewfinder").foregroundStyle(.secondary)
                 }
@@ -287,8 +325,13 @@ struct EntryDetailView: View {
                 #endif
                 if !viewModel.totpSecret.isEmpty {
                     Button {
-                        viewModel.totpSecret = ""
-                        viewModel.stopTOTPTimer()
+                        if totpSecretIsValid {
+                            pendingQRScan = false
+                            showTOTPClearConfirm = true
+                        } else {
+                            viewModel.totpSecret = ""
+                            viewModel.stopTOTPTimer()
+                        }
                     } label: {
                         Image(systemName: "xmark.circle").foregroundStyle(.secondary)
                     }
@@ -298,6 +341,12 @@ struct EntryDetailView: View {
         } header: {
             Label("Two-Factor Auth", systemImage: "lock.shield")
         }
+    }
+
+    /// True when the current secret decodes to a non-empty TOTP code (i.e. is a valid base32 seed).
+    private var totpSecretIsValid: Bool {
+        !viewModel.totpSecret.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !viewModel.totpCode.isEmpty
     }
 
     private var formattedTOTPCode: String {
@@ -372,7 +421,7 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var metadataSection: some View {
         if !viewModel.isNewEntry {
-            Section("Details") {
+            Section("Informations") {
                 let unknown = String(localized: "unknown")
                 Text("Created at: \(viewModel.createdAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
                 Text("Updated at: \(viewModel.updatedAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
@@ -391,7 +440,7 @@ struct EntryDetailView: View {
             Text("Entry name").fieldLabel()
         }
         if viewModel.entryType == .login {
-            copyableField(label: "Username", text: $viewModel.username, placeholder: "") {
+            copyableField(label: "Username", text: $viewModel.username, placeholder: "", copyId: "username") {
                 viewModel.copyUsername()
             }
             ForEach(Array(viewModel.websites.indices), id: \.self) { idx in
@@ -442,6 +491,7 @@ struct EntryDetailView: View {
         label: LocalizedStringKey,
         text: Binding<String>,
         placeholder: String,
+        copyId: String,
         onCopy: @escaping () -> Void
     ) -> some View {
         HStack {
@@ -449,9 +499,8 @@ struct EntryDetailView: View {
             Spacer()
             TextField(placeholder, text: text)
                 .multilineTextAlignment(.trailing)
-            Button(action: onCopy) {
-                Image(systemName: "doc.on.doc")
-                    .foregroundColor(.secondary)
+            Button { triggerCopy(id: copyId, action: onCopy) } label: {
+                copyButtonIcon(id: copyId)
             }
             .buttonStyle(.plain)
         }
@@ -558,6 +607,8 @@ private struct EntryDetailSheets: ViewModifier {
     @Binding var showPasswordGenerator: Bool
     @Binding var showHistory: Bool
     @Binding var showQRScanner: Bool
+    @Binding var showTOTPClearConfirm: Bool
+    @Binding var pendingQRScan: Bool
 
     private var errorBinding: Binding<Bool> {
         Binding(
@@ -581,6 +632,21 @@ private struct EntryDetailSheets: ViewModifier {
                     #if os(macOS)
                     .frame(minWidth: 400, minHeight: 300)
                     #endif
+            }
+            .confirmationDialog("Replace existing 2FA secret?",
+                                isPresented: $showTOTPClearConfirm,
+                                titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    if pendingQRScan {
+                        showQRScanner = true
+                    } else {
+                        viewModel.totpSecret = ""
+                        viewModel.stopTOTPTimer()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The current 2FA secret will be permanently removed.")
             }
             #if os(iOS)
             .sheet(isPresented: $showQRScanner) {

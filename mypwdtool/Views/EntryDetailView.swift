@@ -174,7 +174,12 @@ struct EntryDetailView: View {
                 SecureField("", text: $viewModel.previousPassword)
                     .multilineTextAlignment(.trailing)
             }
-            Button { viewModel.showPreviousPassword.toggle() } label: {
+            Button {
+                if !viewModel.showPreviousPassword {
+                    SecurityEventLogger.shared.log(.passwordRevealed, detail: "\(viewModel.name) (previous)")
+                }
+                viewModel.showPreviousPassword.toggle()
+            } label: {
                 Image(systemName: viewModel.showPreviousPassword ? "eye.slash" : "eye")
                     .foregroundStyle(.secondary)
             }

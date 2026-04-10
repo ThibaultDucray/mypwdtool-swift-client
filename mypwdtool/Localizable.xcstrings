@@ -3772,6 +3772,9 @@
         }
       }
     },
+    "Password history revealed" : {
+
+    },
     "Password must be at least 8 characters" : {
       "localizations" : {
         "de" : {

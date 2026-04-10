@@ -561,8 +561,18 @@ final class SyncManager: ObservableObject {
                 store.markApplied(eventId: payload.eventId)
                 store.markApplied(eventId: msg.messageId)
                 toAck.append(msg.messageId)
-                // Update last-seen timestamp for the sending peer
-                if let idx = store.peers.firstIndex(where: { $0.inboxId == msg.senderDeviceId }) {
+                // Update last-seen timestamp for the sending peer (matched by relay device ID)
+                var peerIdx = store.peers.firstIndex(where: { $0.relayDeviceId == msg.senderDeviceId })
+                // Fallback: match by device name for peers paired before relayDeviceId was tracked
+                if peerIdx == nil, let senderName = payload.senderDeviceName {
+                    peerIdx = store.peers.firstIndex(where: {
+                        $0.relayDeviceId == nil && $0.deviceName == senderName
+                    })
+                    if let idx = peerIdx {
+                        store.peers[idx].relayDeviceId = msg.senderDeviceId
+                    }
+                }
+                if let idx = peerIdx {
                     store.peers[idx].lastSeenAt = Date()
                 }
             } catch {
@@ -609,9 +619,14 @@ final class SyncManager: ObservableObject {
             guard let newInboxId    = payload.inboxId,
                   let newDeviceName = payload.deviceName else { return false }
             var peers = store.peers
-            // Already known — idempotent success
-            guard !peers.contains(where: { $0.inboxId == newInboxId }) else { return true }
-            peers.append(SyncPeer(inboxId: newInboxId, deviceName: newDeviceName, addedAt: Date()))
+            if let idx = peers.firstIndex(where: { $0.inboxId == newInboxId }) {
+                // Already known — update relayDeviceId in case it was missing
+                peers[idx].relayDeviceId = payload.senderDeviceId
+                store.peers = peers
+                return true
+            }
+            peers.append(SyncPeer(inboxId: newInboxId, deviceName: newDeviceName,
+                                   addedAt: Date(), relayDeviceId: payload.senderDeviceId))
             store.peers = peers
             enableFastPoll()
             Task { await self.bulkSyncAllEntries(recipientInboxIds: [newInboxId],

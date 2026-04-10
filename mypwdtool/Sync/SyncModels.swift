@@ -49,15 +49,17 @@ struct SyncPeer: Codable, Identifiable {
     var inboxId: String
     var deviceName: String
     var addedAt: Date
+    var relayDeviceId: String?   // relay-level device ID; set on hello, used for lastSeenAt
     var lastSeenAt: Date?
     var isSuspended: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case inboxId      = "inbox_id"
-        case deviceName   = "device_name"
-        case addedAt      = "added_at"
-        case lastSeenAt   = "last_seen_at"
-        case isSuspended  = "is_suspended"
+        case inboxId        = "inbox_id"
+        case deviceName     = "device_name"
+        case addedAt        = "added_at"
+        case relayDeviceId  = "relay_device_id"
+        case lastSeenAt     = "last_seen_at"
+        case isSuspended    = "is_suspended"
     }
 }
 

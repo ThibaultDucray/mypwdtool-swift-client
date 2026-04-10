@@ -172,7 +172,9 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var passwordRow: some View {
         HStack {
+            #if os(macOS)
             Text("Password").fieldLabel()
+            #endif
             if viewModel.showPassword {
                 TextField("", text: $viewModel.password,
                           prompt: Text(viewModel.previousPassword.isEmpty ? "" : "Enter new password"))

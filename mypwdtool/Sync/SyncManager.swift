@@ -433,7 +433,8 @@ final class SyncManager: ObservableObject {
                    let vaultID = DatabaseManager.shared.vaultID {
                     payload.name      = entry.name
                     payload.username  = entry.username
-                    payload.website   = entry.website
+                    payload.website   = entry.website        // first URL, backward compat
+                    payload.websites  = entry.websites.isEmpty ? nil : entry.websites
                     payload.entryType = entry.entryType.rawValue
                     payload.createdAt = iso.string(from: entry.createdAt)
 
@@ -445,11 +446,12 @@ final class SyncManager: ObservableObject {
                                                    entryID: entry.id,
                                                    fieldName: field))
                     }
-                    payload.password   = dec(entry.encryptedPassword,  field: "password")
-                    payload.note       = dec(entry.encryptedNote,       field: "note")
-                    payload.cardNumber = dec(entry.encryptedCardNumber, field: "card_number")
-                    payload.cardExpiry = dec(entry.encryptedCardExpiry, field: "card_expiry")
-                    payload.cardCVV    = dec(entry.encryptedCardCVV,    field: "card_cvv")
+                    payload.password         = dec(entry.encryptedPassword,         field: "password")
+                    payload.previousPassword = dec(entry.encryptedPreviousPassword, field: "previous_password")
+                    payload.note             = dec(entry.encryptedNote,              field: "note")
+                    payload.cardNumber       = dec(entry.encryptedCardNumber,        field: "card_number")
+                    payload.cardExpiry       = dec(entry.encryptedCardExpiry,        field: "card_expiry")
+                    payload.cardCVV          = dec(entry.encryptedCardCVV,           field: "card_cvv")
                 }
 
                 let payloadData = try JSONEncoder().encode(payload)
@@ -607,19 +609,25 @@ final class SyncManager: ObservableObject {
 
             let sender = payload.senderDeviceName
             do {
+                // Resolve websites: prefer the new array, fall back to legacy single field
+                let syncWebsites: [String] = payload.websites
+                    ?? payload.website.map { [$0] }
+                    ?? []
+
                 if let existing = try db.fetchAllEntries().first(where: { $0.id == entryId }) {
                     guard updatedAt > existing.updatedAt else { return true }    // stale, skip
                     var updated = existing
-                    updated.name                = payload.name ?? existing.name
-                    updated.username            = payload.username
-                    updated.website             = payload.website
-                    updated.encryptedPassword   = enc(payload.password,   field: "password")
-                    updated.encryptedNote       = enc(payload.note,        field: "note")
-                    updated.encryptedCardNumber = enc(payload.cardNumber,  field: "card_number")
-                    updated.encryptedCardExpiry = enc(payload.cardExpiry,  field: "card_expiry")
-                    updated.encryptedCardCVV    = enc(payload.cardCVV,     field: "card_cvv")
-                    updated.entryType           = entryType
-                    updated.updatedAt           = updatedAt
+                    updated.name                      = payload.name ?? existing.name
+                    updated.username                  = payload.username
+                    updated.websites                  = syncWebsites
+                    updated.encryptedPassword         = enc(payload.password,         field: "password")
+                    updated.encryptedPreviousPassword = enc(payload.previousPassword, field: "previous_password")
+                    updated.encryptedNote             = enc(payload.note,             field: "note")
+                    updated.encryptedCardNumber       = enc(payload.cardNumber,       field: "card_number")
+                    updated.encryptedCardExpiry       = enc(payload.cardExpiry,       field: "card_expiry")
+                    updated.encryptedCardCVV          = enc(payload.cardCVV,          field: "card_cvv")
+                    updated.entryType                 = entryType
+                    updated.updatedAt                 = updatedAt
                     try db.updateEntry(updated)
                     SecurityEventLogger.shared.log(.entryUpdated,
                         detail: updated.name, fromDevice: sender)
@@ -629,12 +637,13 @@ final class SyncManager: ObservableObject {
                         id: entryId,
                         name: payload.name ?? "(sans nom)",
                         username: payload.username,
-                        website: payload.website,
-                        encryptedPassword:   enc(payload.password,   field: "password"),
-                        encryptedNote:       enc(payload.note,        field: "note"),
-                        encryptedCardNumber: enc(payload.cardNumber,  field: "card_number"),
-                        encryptedCardExpiry: enc(payload.cardExpiry,  field: "card_expiry"),
-                        encryptedCardCVV:    enc(payload.cardCVV,     field: "card_cvv"),
+                        websites: syncWebsites,
+                        encryptedPassword:         enc(payload.password,         field: "password"),
+                        encryptedPreviousPassword: enc(payload.previousPassword, field: "previous_password"),
+                        encryptedNote:             enc(payload.note,             field: "note"),
+                        encryptedCardNumber:       enc(payload.cardNumber,       field: "card_number"),
+                        encryptedCardExpiry:       enc(payload.cardExpiry,       field: "card_expiry"),
+                        encryptedCardCVV:          enc(payload.cardCVV,          field: "card_cvv"),
                         entryType: entryType,
                         createdAt: createdAt,
                         updatedAt: updatedAt

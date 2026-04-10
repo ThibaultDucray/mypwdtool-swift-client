@@ -1,5 +1,41 @@
 import Foundation
 
+// MARK: - PasswordHistoryEntry
+
+struct PasswordHistoryEntry {
+    var id: UUID
+    var entryId: UUID
+    var encryptedPassword: String
+    var changedAt: Date
+
+    init(id: UUID = UUID(),
+         entryId: UUID,
+         encryptedPassword: String,
+         changedAt: Date = Date()) {
+        self.id = id
+        self.entryId = entryId
+        self.encryptedPassword = encryptedPassword
+        self.changedAt = changedAt
+    }
+}
+
+// MARK: - AppSettings
+
+enum AppSettings {
+    static let defaultExpiryHours: Int = 8
+}
+
+// MARK: - SortOption
+
+enum SortOption: String, CaseIterable, Identifiable {
+    case nameAsc    = "Name A→Z"
+    case nameDesc   = "Name Z→A"
+    case updatedAsc = "Updated ↑"
+    case updatedDesc = "Updated ↓"
+
+    var id: String { rawValue }
+}
+
 // MARK: - Entry Type
 
 enum EntryType: String, Codable, CaseIterable {
@@ -13,8 +49,9 @@ struct Entry: Identifiable, Equatable, Hashable {
     let id: UUID
     var name: String                        // unencrypted, required
     var username: String?                   // unencrypted
-    var website: String?                    // unencrypted
+    var websites: [String]                  // unencrypted, one or more URLs
     var encryptedPassword: String?          // AES-GCM encrypted, base64
+    var encryptedPreviousPassword: String?  // AES-GCM encrypted, stored during password-change flow
     var encryptedNote: String?              // AES-GCM encrypted, base64
     var encryptedCardNumber: String?        // AES-GCM encrypted, base64
     var encryptedCardExpiry: String?        // AES-GCM encrypted, base64
@@ -23,12 +60,18 @@ struct Entry: Identifiable, Equatable, Hashable {
     var createdAt: Date
     var updatedAt: Date
 
+    /// First non-empty URL — backward compat for AutoFill matching, search, sync.
+    var website: String? {
+        websites.first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
     init(
         id: UUID = UUID(),
         name: String,
         username: String? = nil,
-        website: String? = nil,
+        websites: [String] = [],
         encryptedPassword: String? = nil,
+        encryptedPreviousPassword: String? = nil,
         encryptedNote: String? = nil,
         encryptedCardNumber: String? = nil,
         encryptedCardExpiry: String? = nil,
@@ -40,8 +83,9 @@ struct Entry: Identifiable, Equatable, Hashable {
         self.id = id
         self.name = name
         self.username = username
-        self.website = website
+        self.websites = websites
         self.encryptedPassword = encryptedPassword
+        self.encryptedPreviousPassword = encryptedPreviousPassword
         self.encryptedNote = encryptedNote
         self.encryptedCardNumber = encryptedCardNumber
         self.encryptedCardExpiry = encryptedCardExpiry
@@ -50,41 +94,4 @@ struct Entry: Identifiable, Equatable, Hashable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
-}
-
-// MARK: - PasswordHistoryEntry
-
-struct PasswordHistoryEntry: Identifiable {
-    let id: UUID
-    let entryId: UUID
-    let encryptedPassword: String   // AES-GCM encrypted, base64
-    let changedAt: Date
-
-    init(id: UUID = UUID(), entryId: UUID, encryptedPassword: String, changedAt: Date = Date()) {
-        self.id = id
-        self.entryId = entryId
-        self.encryptedPassword = encryptedPassword
-        self.changedAt = changedAt
-    }
-}
-
-// MARK: - AppSettings
-
-struct AppSettings {
-    var passwordExpiryHours: Int = 4    // re-ask master password after N hours
-    var pbkdf2Salt: Data                // stored in DB settings table, used for key derivation
-    var verificationToken: String       // encrypted known plaintext to verify master password
-
-    static let defaultExpiryHours = 4
-}
-
-// MARK: - SortOption
-
-enum SortOption: String, CaseIterable, Identifiable {
-    case nameAsc = "Name ↑"
-    case nameDesc = "Name ↓"
-    case updatedAsc = "Modified ↑"
-    case updatedDesc = "Modified ↓"
-
-    var id: String { rawValue }
 }

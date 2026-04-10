@@ -73,7 +73,7 @@ struct CSVImporter {
                 id: entryID,
                 name: name,
                 username: username?.isEmpty == false ? username : nil,
-                website: website?.isEmpty == false ? website : nil,
+                websites: website.flatMap { $0.isEmpty ? nil : [$0] } ?? [],
                 encryptedPassword: encPassword,
                 encryptedNote: encNote,
                 entryType: .login

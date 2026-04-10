@@ -181,18 +181,20 @@ final class DatabaseManager: ObservableObject {
         );
 
         CREATE TABLE IF NOT EXISTS entries (
-            id                    TEXT PRIMARY KEY,
-            name                  TEXT NOT NULL,
-            username              TEXT,
-            website               TEXT,
-            encrypted_password    TEXT,
-            encrypted_note        TEXT,
-            encrypted_card_number TEXT,
-            encrypted_card_expiry TEXT,
-            encrypted_card_cvv    TEXT,
-            entry_type            TEXT NOT NULL DEFAULT 'login',
-            created_at            TEXT NOT NULL,
-            updated_at            TEXT NOT NULL
+            id                            TEXT PRIMARY KEY,
+            name                          TEXT NOT NULL,
+            username                      TEXT,
+            website                       TEXT,
+            encrypted_password            TEXT,
+            encrypted_note                TEXT,
+            encrypted_card_number         TEXT,
+            encrypted_card_expiry         TEXT,
+            encrypted_card_cvv            TEXT,
+            entry_type                    TEXT NOT NULL DEFAULT 'login',
+            created_at                    TEXT NOT NULL,
+            updated_at                    TEXT NOT NULL,
+            websites                      TEXT,
+            encrypted_previous_password   TEXT
         );
 
         CREATE TABLE IF NOT EXISTS password_history (
@@ -229,6 +231,13 @@ final class DatabaseManager: ObservableObject {
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
+
+        // Additive migrations — safe to run on every open; SQLite ignores duplicate columns.
+        let migrations = [
+            "ALTER TABLE entries ADD COLUMN websites TEXT;",
+            "ALTER TABLE entries ADD COLUMN encrypted_previous_password TEXT;",
+        ]
+        for m in migrations { sqlite3_exec(db, m, nil, nil, nil) }
     }
 
     // MARK: - Settings
@@ -265,8 +274,8 @@ final class DatabaseManager: ObservableObject {
         INSERT INTO entries
             (id, name, username, website, encrypted_password, encrypted_note,
              encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
-             entry_type, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?);
+             entry_type, created_at, updated_at, websites, encrypted_previous_password)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -288,7 +297,8 @@ final class DatabaseManager: ObservableObject {
             name = ?, username = ?, website = ?,
             encrypted_password = ?, encrypted_note = ?,
             encrypted_card_number = ?, encrypted_card_expiry = ?, encrypted_card_cvv = ?,
-            entry_type = ?, created_at = ?, updated_at = ?
+            entry_type = ?, created_at = ?, updated_at = ?,
+            websites = ?, encrypted_previous_password = ?
         WHERE id = ?;
         """
         var stmt: OpaquePointer?
@@ -300,7 +310,7 @@ final class DatabaseManager: ObservableObject {
 
         sqlite3_bind_text(stmt, 1,  entry.name, -1, SQLITE_TRANSIENT)
         bindOptional(stmt, index: 2, value: entry.username)
-        bindOptional(stmt, index: 3, value: entry.website)
+        bindOptional(stmt, index: 3, value: entry.website)            // first URL, legacy compat
         bindOptional(stmt, index: 4, value: entry.encryptedPassword)
         bindOptional(stmt, index: 5, value: entry.encryptedNote)
         bindOptional(stmt, index: 6, value: entry.encryptedCardNumber)
@@ -309,7 +319,9 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 9,  entry.entryType.rawValue, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 10, iso8601(entry.createdAt), -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 11, iso8601(entry.updatedAt), -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 12, entry.id.uuidString, -1, SQLITE_TRANSIENT)
+        bindOptional(stmt, index: 12, value: encodeWebsites(entry.websites))
+        bindOptional(stmt, index: 13, value: entry.encryptedPreviousPassword)
+        sqlite3_bind_text(stmt, 14, entry.id.uuidString, -1, SQLITE_TRANSIENT)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
@@ -781,7 +793,7 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 1,  entry.id.uuidString, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 2,  entry.name, -1, SQLITE_TRANSIENT)
         bindOptional(stmt, index: 3, value: entry.username)
-        bindOptional(stmt, index: 4, value: entry.website)
+        bindOptional(stmt, index: 4, value: entry.website)           // first URL, legacy compat
         bindOptional(stmt, index: 5, value: entry.encryptedPassword)
         bindOptional(stmt, index: 6, value: entry.encryptedNote)
         bindOptional(stmt, index: 7, value: entry.encryptedCardNumber)
@@ -790,6 +802,8 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 10, entry.entryType.rawValue, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 11, iso8601(entry.createdAt), -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 12, iso8601(entry.updatedAt), -1, SQLITE_TRANSIENT)
+        bindOptional(stmt, index: 13, value: encodeWebsites(entry.websites))
+        bindOptional(stmt, index: 14, value: entry.encryptedPreviousPassword)
     }
 
     private func bindOptional(_ stmt: OpaquePointer?, index: Int32, value: String?) {
@@ -817,12 +831,23 @@ final class DatabaseManager: ObservableObject {
             let updated    = fromISO8601(updatedStr)
         else { return nil }
 
+        // col(12): websites JSON array — fall back to legacy col(3) website string
+        let websites: [String]
+        if let json = col(stmt, 12), !json.isEmpty {
+            websites = decodeWebsites(json)
+        } else if let legacy = col(stmt, 3), !legacy.isEmpty {
+            websites = [legacy]
+        } else {
+            websites = []
+        }
+
         return Entry(
             id: idStr,
             name: name,
             username: col(stmt, 2),
-            website: col(stmt, 3),
+            websites: websites,
             encryptedPassword: col(stmt, 4),
+            encryptedPreviousPassword: col(stmt, 13),
             encryptedNote: col(stmt, 5),
             encryptedCardNumber: col(stmt, 6),
             encryptedCardExpiry: col(stmt, 7),
@@ -831,6 +856,20 @@ final class DatabaseManager: ObservableObject {
             createdAt: created,
             updatedAt: updated
         )
+    }
+
+    // MARK: - Websites JSON helpers
+
+    private func encodeWebsites(_ websites: [String]) -> String? {
+        let nonempty = websites.map { $0.trimmingCharacters(in: .whitespaces) }
+                               .filter { !$0.isEmpty }
+        guard !nonempty.isEmpty else { return nil }
+        return try? String(data: JSONEncoder().encode(nonempty), encoding: .utf8)
+    }
+
+    private func decodeWebsites(_ json: String) -> [String] {
+        guard let data = json.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
     }
 
     // MARK: - Date helpers

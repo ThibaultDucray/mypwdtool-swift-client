@@ -83,8 +83,10 @@ struct SyncPayload: Codable {
     // for upsert only (plaintext sensitive fields):
     var name: String?
     var username: String?
-    var website: String?
+    var website: String?           // legacy — kept for backward compat with older clients
+    var websites: [String]?        // multiple URLs; supersedes website when present
     var password: String?
+    var previousPassword: String?
     var note: String?
     var cardNumber: String?
     var cardExpiry: String?
@@ -103,7 +105,8 @@ struct SyncPayload: Codable {
         case senderCounter    = "sender_counter"
         case entryId        = "entry_id"
         case updatedAt      = "updated_at"
-        case name, username, website, password, note
+        case name, username, website, websites, password, note
+        case previousPassword = "previous_password"
         case cardNumber     = "card_number"
         case cardExpiry     = "card_expiry"
         case cardCVV        = "card_cvv"

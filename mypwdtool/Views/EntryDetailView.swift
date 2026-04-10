@@ -21,7 +21,6 @@ struct EntryDetailView: View {
 
     var body: some View {
         Form {
-            // Entry type picker
             Section {
                 Picker("Type", selection: $viewModel.entryType) {
                     Label("Login", systemImage: "key.fill").tag(EntryType.login)
@@ -29,189 +28,11 @@ struct EntryDetailView: View {
                 }
                 .pickerStyle(.segmented)
             }
-
-            // Common fields
-            Section("General") {
-                LabeledContent {
-                    TextField("", text: $viewModel.name)
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    Text("Entry name").fieldLabel()
-                }
-                if viewModel.entryType == .login {
-                    copyableField(label: "Username", text: $viewModel.username, placeholder: "") {
-                        viewModel.copyUsername()
-                    }
-                    copyableField(label: "Website", text: $viewModel.website, placeholder: "") {
-                        viewModel.copyWebsite()
-                    }
-                }
-            }
-
-            // Login-specific
-            if viewModel.entryType == .login {
-                Section("Password") {
-                    HStack {
-                        if viewModel.showPassword {
-                            TextField("", text: $viewModel.password)
-                        } else {
-                            SecureField("", text: $viewModel.password)
-                        }
-                        Spacer()
-                        Button {
-                            if !viewModel.showPassword {
-                                SecurityEventLogger.shared.log(.passwordRevealed,
-                                                               detail: viewModel.name)
-                            }
-                            viewModel.showPassword.toggle()
-                        } label: {
-                            Image(systemName: viewModel.showPassword ? "eye.slash" : "eye")
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            viewModel.copyPassword()
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            showPasswordGenerator = true
-                        } label: {
-                            Image(systemName: "dice")
-                                .foregroundColor(.accentColor)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                Section("Note") {
-                    TextEditor(text: $viewModel.note)
-                        .frame(minHeight: 80)
-                }
-
-                if !viewModel.passwordHistory.isEmpty {
-                    Section {
-                        Button {
-                            showHistory.toggle()
-                        } label: {
-                            Label("Password history (\(viewModel.passwordHistory.count))",
-                                  systemImage: "clock.arrow.circlepath")
-                        }
-                    }
-                }
-            }
-
-            // Card-specific
-            if viewModel.entryType == .card {
-                Section("Credit Card") {
-                    copyableField(label: "Number", text: $viewModel.cardNumber, placeholder: "") {
-                        viewModel.copyCardNumber()
-                    }
-                    LabeledContent {
-                        TextField("", text: $viewModel.cardExpiry)
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        Text("Expires").fieldLabel()
-                    }
-                    HStack {
-                        Text("CVV").fieldLabel()
-                        Spacer()
-                        if viewModel.showCVV {
-                            TextField("", text: $viewModel.cardCVV)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 60)
-                        } else {
-                            SecureField("", text: $viewModel.cardCVV)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 60)
-                        }
-                        Button {
-                            viewModel.showCVV.toggle()
-                        } label: {
-                            Image(systemName: viewModel.showCVV ? "eye.slash" : "eye")
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            // Password health (edit mode, login entries only)
-            if !viewModel.isNewEntry, viewModel.entryType == .login,
-               let audit = viewModel.auditRecord, audit.strength != nil {
-                Section {
-                    if !audit.hasAnyIssue {
-                        // All good
-                        HStack {
-                            Image(systemName: "checkmark.shield.fill")
-                                .foregroundStyle(.green)
-                            Text(audit.strength!.label)
-                                .font(.subheadline)
-                            Spacer()
-                            Text(audit.strength!.label)
-                                .font(.caption)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(audit.strength!.color.opacity(0.15), in: Capsule())
-                                .foregroundStyle(audit.strength!.color)
-                        }
-                    } else {
-                        if audit.isWeak, let s = audit.strength {
-                            HStack {
-                                Image(systemName: "exclamationmark.shield")
-                                    .foregroundStyle(.red)
-                                Text("Weak password")
-                                    .font(.subheadline)
-                                Spacer()
-                                Text(s.label)
-                                    .font(.caption)
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(s.color.opacity(0.15), in: Capsule())
-                                    .foregroundStyle(s.color)
-                            }
-                        }
-                        if audit.isReused {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Image(systemName: "arrow.triangle.2.circlepath")
-                                        .foregroundStyle(.orange)
-                                    Text("Reused in \(audit.reuseCount + 1) entries")
-                                        .font(.subheadline)
-                                }
-                                if !audit.reusedWith.isEmpty {
-                                    Text(audit.reusedWith.map { $0.name }.joined(separator: ", "))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        if audit.isOutdated, let days = audit.daysSinceRotation {
-                            HStack {
-                                Image(systemName: "clock.badge.exclamationmark")
-                                    .foregroundStyle(.yellow)
-                                Text("Not rotated in \(days / 365)y \(days % 365 / 30)m")
-                                    .font(.subheadline)
-                            }
-                        }
-                    }
-                } header: {
-                    Label("Password health", systemImage: "checkmark.shield")
-                }
-            }
-
-            // Metadata (edit mode)
-            if !viewModel.isNewEntry {
-                Section("Details") {
-                    if let entry = (viewModel as AnyObject) as? EntryDetailViewModel {
-                        let unknown = String(localized: "unknown")
-                        Text("Created at: \(entry.createdAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
-                        Text("Updated at: \(entry.updatedAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
-                    }
-                }
-            }
+            Section("General") { generalSection }
+            if viewModel.entryType == .login { loginSections }
+            if viewModel.entryType == .card  { cardSection }
+            healthSection
+            metadataSection
         }
         .formStyle(.grouped)
         .navigationTitle(viewModel.isNewEntry ? "New" : viewModel.name)
@@ -229,14 +50,15 @@ struct EntryDetailView: View {
             }
         }
         // Dirty tracking — only data fields, not UI toggles like showPassword
-        .onChange(of: viewModel.name)       { _, _ in markDirty() }
-        .onChange(of: viewModel.username)   { _, _ in markDirty() }
-        .onChange(of: viewModel.website)    { _, _ in markDirty() }
-        .onChange(of: viewModel.password)   { _, _ in markDirty() }
-        .onChange(of: viewModel.note)       { _, _ in markDirty() }
-        .onChange(of: viewModel.cardNumber) { _, _ in markDirty() }
-        .onChange(of: viewModel.cardExpiry) { _, _ in markDirty() }
-        .onChange(of: viewModel.cardCVV)    { _, _ in markDirty() }
+        .onChange(of: viewModel.name)             { _, _ in markDirty() }
+        .onChange(of: viewModel.username)         { _, _ in markDirty() }
+        .onChange(of: viewModel.websites)         { _, _ in markDirty() }
+        .onChange(of: viewModel.password)         { _, _ in markDirty() }
+        .onChange(of: viewModel.previousPassword) { _, _ in markDirty() }
+        .onChange(of: viewModel.note)             { _, _ in markDirty() }
+        .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
+        .onChange(of: viewModel.cardExpiry)       { _, _ in markDirty() }
+        .onChange(of: viewModel.cardCVV)          { _, _ in markDirty() }
         .onChange(of: viewModel.entryType)  { _, _ in markDirty() }
         // Save completed
         .onChange(of: viewModel.isSaved) { _, saved in
@@ -244,7 +66,8 @@ struct EntryDetailView: View {
                 isDirty = false
                 onDirtyChanged?(false)
                 onSaved?(id)
-                dismiss()
+                viewModel.isSaved = false   // reset so a subsequent save works
+                if viewModel.isNewEntry { dismiss() }
             }
         }
         .alert("Error", isPresented: Binding(
@@ -272,6 +95,259 @@ struct EntryDetailView: View {
         guard !isDirty else { return }
         isDirty = true
         onDirtyChanged?(true)
+    }
+
+    // MARK: - Login sections (password + note + history)
+
+    @ViewBuilder
+    private var loginSections: some View {
+        Section {
+            passwordRow
+            if !viewModel.previousPassword.isEmpty { previousPasswordRow }
+        } header: {
+            HStack {
+                Text("Password")
+                Spacer()
+                if !viewModel.isNewEntry && !viewModel.password.isEmpty {
+                    Button { viewModel.initiatePasswordChange() } label: {
+                        Label("Change", systemImage: "arrow.trianglehead.clockwise.rotate.90")
+                            .font(.caption).labelStyle(.iconOnly).foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Start password change: moves current password to 'Previous' slot")
+                }
+            }
+        }
+        Section("Note") {
+            TextEditor(text: $viewModel.note).frame(minHeight: 80)
+        }
+        if !viewModel.passwordHistory.isEmpty {
+            Section {
+                Button { showHistory.toggle() } label: {
+                    Label("Password history (\(viewModel.passwordHistory.count))",
+                          systemImage: "clock.arrow.circlepath")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var passwordRow: some View {
+        HStack {
+            Text("Password").fieldLabel()
+            if viewModel.showPassword {
+                TextField("", text: $viewModel.password,
+                          prompt: Text(viewModel.previousPassword.isEmpty ? "" : "Enter new password"))
+            } else {
+                SecureField("", text: $viewModel.password,
+                            prompt: Text(viewModel.previousPassword.isEmpty ? "" : "Enter new password"))
+            }
+            Spacer()
+            Button {
+                if !viewModel.showPassword {
+                    SecurityEventLogger.shared.log(.passwordRevealed, detail: viewModel.name)
+                }
+                viewModel.showPassword.toggle()
+            } label: {
+                Image(systemName: viewModel.showPassword ? "eye.slash" : "eye").foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
+            Button { viewModel.copyPassword() } label: {
+                Image(systemName: "doc.on.doc").foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
+            Button { showPasswordGenerator = true } label: {
+                Image(systemName: "dice").foregroundStyle(Color.accentColor)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private var previousPasswordRow: some View {
+        HStack {
+            Text("Previous").fieldLabel()
+            if viewModel.showPreviousPassword {
+                TextField("", text: $viewModel.previousPassword)
+                    .multilineTextAlignment(.trailing).foregroundStyle(.secondary)
+            } else {
+                SecureField("", text: $viewModel.previousPassword)
+                    .multilineTextAlignment(.trailing)
+            }
+            Button { viewModel.showPreviousPassword.toggle() } label: {
+                Image(systemName: viewModel.showPreviousPassword ? "eye.slash" : "eye")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            Button { viewModel.copyToClipboard(viewModel.previousPassword) } label: {
+                Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            Button { viewModel.cancelPasswordChange() } label: {
+                Image(systemName: "xmark.circle").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - Card section
+
+    @ViewBuilder
+    private var cardSection: some View {
+        Section("Credit Card") {
+            copyableField(label: "Number", text: $viewModel.cardNumber, placeholder: "") {
+                viewModel.copyCardNumber()
+            }
+            LabeledContent {
+                TextField("", text: $viewModel.cardExpiry).multilineTextAlignment(.trailing)
+            } label: {
+                Text("Expires").fieldLabel()
+            }
+            HStack {
+                Text("CVV").fieldLabel()
+                Spacer()
+                if viewModel.showCVV {
+                    TextField("", text: $viewModel.cardCVV)
+                        .multilineTextAlignment(.trailing).frame(width: 60)
+                } else {
+                    SecureField("", text: $viewModel.cardCVV)
+                        .multilineTextAlignment(.trailing).frame(width: 60)
+                }
+                Button { viewModel.showCVV.toggle() } label: {
+                    Image(systemName: viewModel.showCVV ? "eye.slash" : "eye").foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: - Health section
+
+    @ViewBuilder
+    private var healthSection: some View {
+        if !viewModel.isNewEntry, viewModel.entryType == .login,
+           let audit = viewModel.auditRecord, audit.strength != nil {
+            Section {
+                if !audit.hasAnyIssue {
+                    HStack {
+                        Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
+                        Text(audit.strength!.label).font(.subheadline)
+                        Spacer()
+                        Text(audit.strength!.label)
+                            .font(.caption)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(audit.strength!.color.opacity(0.15), in: Capsule())
+                            .foregroundStyle(audit.strength!.color)
+                    }
+                } else {
+                    auditIssueRows(audit: audit)
+                }
+            } header: {
+                Label("Password health", systemImage: "checkmark.shield")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func auditIssueRows(audit: AuditRecord) -> some View {
+        if audit.isWeak, let s = audit.strength {
+            HStack {
+                Image(systemName: "exclamationmark.shield").foregroundStyle(.red)
+                Text("Weak password").font(.subheadline)
+                Spacer()
+                Text(s.label)
+                    .font(.caption)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(s.color.opacity(0.15), in: Capsule())
+                    .foregroundStyle(s.color)
+            }
+        }
+        if audit.isReused {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.orange)
+                    Text("Reused in \(audit.reuseCount + 1) entries").font(.subheadline)
+                }
+                if !audit.reusedWith.isEmpty {
+                    Text(audit.reusedWith.map { $0.name }.joined(separator: ", "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        if audit.isOutdated, let days = audit.daysSinceRotation {
+            HStack {
+                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.yellow)
+                Text("Not rotated in \(days / 365)y \(days % 365 / 30)m").font(.subheadline)
+            }
+        }
+    }
+
+    // MARK: - Metadata section
+
+    @ViewBuilder
+    private var metadataSection: some View {
+        if !viewModel.isNewEntry {
+            Section("Details") {
+                let unknown = String(localized: "unknown")
+                Text("Created at: \(viewModel.createdAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
+                Text("Updated at: \(viewModel.updatedAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
+            }
+        }
+    }
+
+    // MARK: - General section
+
+    @ViewBuilder
+    private var generalSection: some View {
+        LabeledContent {
+            TextField("", text: $viewModel.name)
+                .multilineTextAlignment(.trailing)
+        } label: {
+            Text("Entry name").fieldLabel()
+        }
+        if viewModel.entryType == .login {
+            copyableField(label: "Username", text: $viewModel.username, placeholder: "") {
+                viewModel.copyUsername()
+            }
+            ForEach(Array(viewModel.websites.indices), id: \.self) { idx in
+                websiteRow(idx: idx)
+            }
+            Button {
+                viewModel.addWebsite()
+            } label: {
+                Label("Add URL", systemImage: "plus.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.accentColor)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - Website row helper
+
+    @ViewBuilder
+    private func websiteRow(idx: Int) -> some View {
+        HStack(spacing: 6) {
+            Text("URL").fieldLabel()
+            TextField("", text: Binding(
+                get: { viewModel.websites[idx] },
+                set: { viewModel.websites[idx] = $0 }
+            ))
+            .multilineTextAlignment(.trailing)
+            #if os(iOS)
+            .keyboardType(.URL)
+            .autocapitalization(.none)
+            #endif
+            if viewModel.websites.count > 1 {
+                Button {
+                    viewModel.removeWebsite(at: idx)
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     // MARK: - Copyable field helper

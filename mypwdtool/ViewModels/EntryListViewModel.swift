@@ -46,7 +46,7 @@ final class EntryListViewModel: ObservableObject {
             filtered = entries.filter {
                 $0.name.lowercased().contains(q) ||
                 ($0.username?.lowercased().contains(q) ?? false) ||
-                ($0.website?.lowercased().contains(q) ?? false)
+                $0.websites.contains { $0.lowercased().contains(q) }
             }
         }
         return sorted(filtered)

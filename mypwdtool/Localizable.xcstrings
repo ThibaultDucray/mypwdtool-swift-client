@@ -356,6 +356,9 @@
         }
       }
     },
+    "Add URL" : {
+
+    },
     "Advanced search" : {
       "localizations" : {
         "de" : {
@@ -715,6 +718,9 @@
           }
         }
       }
+    },
+    "Change" : {
+
     },
     "Change master password" : {
       "localizations" : {
@@ -1783,6 +1789,9 @@
         }
       }
     },
+    "Enter new password" : {
+
+    },
     "Enter the password used when the backup was created." : {
       "localizations" : {
         "en" : {
@@ -1973,10 +1982,28 @@
     },
     "Fair" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fair"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moyen"
           }
         }
       }
@@ -2760,6 +2787,7 @@
       }
     },
     "Modified ↑" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2788,6 +2816,7 @@
       }
     },
     "Modified ↓" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2910,6 +2939,7 @@
       }
     },
     "Name ↑" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2938,6 +2968,7 @@
       }
     },
     "Name ↓" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3865,10 +3896,28 @@
     },
     "Passwords rated below 'Strong'. Consider using the built-in generator." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter, die als „nicht sicher“ eingestuft wurden. Ziehen Sie die Verwendung des integrierten Generators in Betracht."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwords rated below 'Strong'. Consider using the built-in generator."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas con una calificación inferior a «Fuerte». Considera la posibilidad de utilizar el generador integrado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe dont le niveau de sécurité est inférieur à « Fort ». Pensez à utiliser le générateur intégré."
           }
         }
       }
@@ -3920,6 +3969,9 @@
           }
         }
       }
+    },
+    "Previous" : {
+
     },
     "Protected with AES-256-GCM. You will need this password to restore." : {
       "localizations" : {
@@ -4412,6 +4464,9 @@
         }
       }
     },
+    "Start password change: moves current password to 'Previous' slot" : {
+
+    },
     "Storage" : {
       "localizations" : {
         "de" : {
@@ -4442,10 +4497,28 @@
     },
     "Strong" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stark"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Strong"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuerte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fort"
           }
         }
       }
@@ -5408,55 +5481,146 @@
     },
     "Very strong" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr stark"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Very strong"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy fuerte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très fort"
           }
         }
       }
     },
     "Very weak" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr schwach"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Very weak"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy débil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très faible"
           }
         }
       }
     },
     "Weak" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwach"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weak"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faible"
           }
         }
       }
     },
     "Weak password" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwaches Passwort"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weak password"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña débil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot de passe faible"
           }
         }
       }
     },
     "Weak passwords (%lld)" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwache Passwörter (%lld)"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weak passwords (%lld)"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas débiles (%lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe faibles (%lld)"
+          }
         }
       }
     },
     "Website" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

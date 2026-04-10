@@ -24,18 +24,20 @@ enum BackupError: LocalizedError {
 // snake_case keys match the JSON output directly.
 
 struct BackupEntry: Codable {
-    let id:          String
-    let name:        String
-    let type:        String
-    let username:    String?
-    let website:     String?
-    let password:    String?
-    let note:        String?
-    let card_number: String?
-    let card_expiry: String?
-    let card_cvv:    String?
-    let created_at:  String
-    let updated_at:  String
+    let id:               String
+    let name:             String
+    let type:             String
+    let username:         String?
+    let website:          String?       // legacy — kept for backward compat when reading old backups
+    let websites:         [String]?
+    let password:         String?
+    let previous_password: String?
+    let note:             String?
+    let card_number:      String?
+    let card_expiry:      String?
+    let card_cvv:         String?
+    let created_at:       String
+    let updated_at:       String
 }
 
 // MARK: - BackupImportResult
@@ -199,18 +201,20 @@ enum BackupManager {
                     aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
             }
             return BackupEntry(
-                id:          entry.id.uuidString,
-                name:        entry.name,
-                type:        entry.entryType.rawValue,
-                username:    entry.username,
-                website:     entry.website,
-                password:    dec(entry.encryptedPassword,   field: "password"),
-                note:        dec(entry.encryptedNote,        field: "note"),
-                card_number: dec(entry.encryptedCardNumber,  field: "card_number"),
-                card_expiry: dec(entry.encryptedCardExpiry,  field: "card_expiry"),
-                card_cvv:    dec(entry.encryptedCardCVV,     field: "card_cvv"),
-                created_at:  iso8601.string(from: entry.createdAt),
-                updated_at:  iso8601.string(from: entry.updatedAt)
+                id:                entry.id.uuidString,
+                name:              entry.name,
+                type:              entry.entryType.rawValue,
+                username:          entry.username,
+                website:           nil,
+                websites:          entry.websites.isEmpty ? nil : entry.websites,
+                password:          dec(entry.encryptedPassword,          field: "password"),
+                previous_password: dec(entry.encryptedPreviousPassword,  field: "previous_password"),
+                note:              dec(entry.encryptedNote,              field: "note"),
+                card_number:       dec(entry.encryptedCardNumber,        field: "card_number"),
+                card_expiry:       dec(entry.encryptedCardExpiry,        field: "card_expiry"),
+                card_cvv:          dec(entry.encryptedCardCVV,           field: "card_cvv"),
+                created_at:        iso8601.string(from: entry.createdAt),
+                updated_at:        iso8601.string(from: entry.updatedAt)
             )
         }
         return (result, vaultID)
@@ -281,19 +285,23 @@ enum BackupManager {
                     aad: CryptoManager.aad(vaultID: vaultID, entryID: entryID, fieldName: field))
             }
 
+            // Resolve websites: prefer new `websites` array, fall back to legacy `website`
+            let resolvedWebsites = be.websites ?? be.website.map { [$0] } ?? []
+
             let entry = Entry(
-                id:                  entryID,
-                name:                be.name,
-                username:            be.username,
-                website:             be.website,
-                encryptedPassword:   try enc(be.password,     field: "password"),
-                encryptedNote:       try enc(be.note,         field: "note"),
-                encryptedCardNumber: try enc(be.card_number,  field: "card_number"),
-                encryptedCardExpiry: try enc(be.card_expiry,  field: "card_expiry"),
-                encryptedCardCVV:    try enc(be.card_cvv,     field: "card_cvv"),
-                entryType:           type,
-                createdAt:           iso8601.date(from: be.created_at) ?? Date(),
-                updatedAt:           iso8601.date(from: be.updated_at) ?? Date()
+                id:                        entryID,
+                name:                      be.name,
+                username:                  be.username,
+                websites:                  resolvedWebsites,
+                encryptedPassword:         try enc(be.password,          field: "password"),
+                encryptedPreviousPassword: try enc(be.previous_password, field: "previous_password"),
+                encryptedNote:             try enc(be.note,              field: "note"),
+                encryptedCardNumber:       try enc(be.card_number,       field: "card_number"),
+                encryptedCardExpiry:       try enc(be.card_expiry,       field: "card_expiry"),
+                encryptedCardCVV:          try enc(be.card_cvv,          field: "card_cvv"),
+                entryType:                 type,
+                createdAt:                 iso8601.date(from: be.created_at) ?? Date(),
+                updatedAt:                 iso8601.date(from: be.updated_at) ?? Date()
             )
             try db.insertEntry(entry)
             SyncManager.shared.enqueueUpsert(entry)

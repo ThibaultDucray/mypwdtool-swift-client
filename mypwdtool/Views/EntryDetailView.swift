@@ -10,6 +10,7 @@ struct EntryDetailView: View {
     @State private var showPasswordGenerator = false
     @State private var showHistory = false
     @State private var isDirty = false
+    @State private var showQRScanner = false
 
     init(mode: EntryDetailViewModel.Mode,
          onSaved: ((UUID) -> Void)? = nil,
@@ -82,7 +83,8 @@ struct EntryDetailView: View {
         }
         .modifier(EntryDetailSheets(viewModel: viewModel,
                                     showPasswordGenerator: $showPasswordGenerator,
-                                    showHistory: $showHistory))
+                                    showHistory: $showHistory,
+                                    showQRScanner: $showQRScanner))
     }
 
     // MARK: - Lifecycle
@@ -275,6 +277,14 @@ struct EntryDetailView: View {
                     .autocapitalization(.allCharacters)
                     .keyboardType(.asciiCapable)
                     #endif
+                #if os(iOS)
+                Button {
+                    showQRScanner = true
+                } label: {
+                    Image(systemName: "qrcode.viewfinder").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                #endif
                 if !viewModel.totpSecret.isEmpty {
                     Button {
                         viewModel.totpSecret = ""
@@ -547,6 +557,7 @@ private struct EntryDetailSheets: ViewModifier {
     @ObservedObject var viewModel: EntryDetailViewModel
     @Binding var showPasswordGenerator: Bool
     @Binding var showHistory: Bool
+    @Binding var showQRScanner: Bool
 
     private var errorBinding: Binding<Bool> {
         Binding(
@@ -571,5 +582,19 @@ private struct EntryDetailSheets: ViewModifier {
                     .frame(minWidth: 400, minHeight: 300)
                     #endif
             }
+            #if os(iOS)
+            .sheet(isPresented: $showQRScanner) {
+                QRScannerSheet { raw in
+                    if let secret = OTPAuthParser.secret(from: raw) {
+                        viewModel.totpSecret = secret
+                    } else {
+                        // Raw value might itself be a plain base32 secret
+                        viewModel.totpSecret = raw.uppercased()
+                            .replacingOccurrences(of: " ", with: "")
+                            .replacingOccurrences(of: "-", with: "")
+                    }
+                }
+            }
+            #endif
     }
 }

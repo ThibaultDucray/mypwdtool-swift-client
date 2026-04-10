@@ -591,8 +591,11 @@ struct QRScannerSheet: View {
         NavigationStack {
             Group {
                 if DataScannerViewController.isSupported {
-                    DataScannerRepresentable(onScan: onScan)
-                        .ignoresSafeArea()
+                    DataScannerRepresentable {
+                        onScan($0)
+                        dismiss()
+                    }
+                    .ignoresSafeArea()
                 } else {
                     ContentUnavailableView(
                         "Scanner unavailable",

@@ -82,7 +82,7 @@ struct EntryDetailView: View {
             PasswordGeneratorSheet(password: $viewModel.password)
         }
         .sheet(isPresented: $showHistory) {
-            PasswordHistoryView(history: viewModel.passwordHistory)
+            PasswordHistoryView(history: viewModel.passwordHistory, entryName: viewModel.name)
                 #if os(macOS)
                 .frame(minWidth: 400, minHeight: 300)
                 #endif
@@ -434,6 +434,7 @@ struct PasswordGeneratorSheet: View {
 
 struct PasswordHistoryView: View {
     let history: [(date: Date, password: String)]
+    let entryName: String
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -457,6 +458,9 @@ struct PasswordHistoryView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Close") { dismiss() }
                 }
+            }
+            .onAppear {
+                SecurityEventLogger.shared.log(.passwordHistoryRevealed, detail: entryName)
             }
         }
     }

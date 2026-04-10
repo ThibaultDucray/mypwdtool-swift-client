@@ -18,8 +18,9 @@ enum SecurityEventType: String, CaseIterable {
     case selfRevoked            = "self_revoked"
     case csvImported            = "csv_imported"
     case passwordCopied         = "password_copied"
-    case backupExported         = "backup_exported"
-    case backupImported         = "backup_imported"
+    case backupExported             = "backup_exported"
+    case backupImported             = "backup_imported"
+    case passwordHistoryRevealed    = "password_history_revealed"
 
     var displayName: String {
         switch self {
@@ -38,8 +39,9 @@ enum SecurityEventType: String, CaseIterable {
         case .selfRevoked:            return String(localized: "Device revoked (self-wipe)")
         case .csvImported:            return String(localized: "CSV import")
         case .passwordCopied:         return String(localized: "Password copied")
-        case .backupExported:         return String(localized: "Backup exported")
-        case .backupImported:         return String(localized: "Backup imported")
+        case .backupExported:             return String(localized: "Backup exported")
+        case .backupImported:             return String(localized: "Backup imported")
+        case .passwordHistoryRevealed:    return String(localized: "Password history revealed")
         }
     }
 
@@ -53,7 +55,8 @@ enum SecurityEventType: String, CaseIterable {
         case .entryCreated:           return "plus.circle.fill"
         case .entryUpdated:           return "pencil.circle.fill"
         case .entryDeleted:           return "trash.fill"
-        case .passwordRevealed:       return "eye.fill"
+        case .passwordRevealed:           return "eye.fill"
+        case .passwordHistoryRevealed:    return "clock.arrow.circlepath"
         case .syncGroupCreated:       return "personalhotspot"
         case .syncGroupJoined:        return "iphone.and.arrow.forward"
         case .deviceRevoked:          return "xmark.shield.fill"
@@ -72,7 +75,8 @@ enum SecurityEventType: String, CaseIterable {
         case .masterPasswordChanged:                  return .orange
         case .entryCreated, .entryUpdated:            return .accentColor
         case .entryDeleted:                           return .red
-        case .passwordRevealed, .passwordCopied:      return .purple
+        case .passwordRevealed, .passwordCopied,
+             .passwordHistoryRevealed:                return .purple
         case .syncGroupCreated, .syncGroupJoined:     return .teal
         case .deviceRevoked, .selfRevoked:            return .red
         case .csvImported:                            return .accentColor

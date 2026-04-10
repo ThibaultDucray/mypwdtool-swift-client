@@ -362,25 +362,83 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var healthSection: some View {
         if !viewModel.isNewEntry, viewModel.entryType == .login,
-           let audit = viewModel.auditRecord, audit.strength != nil {
+           !viewModel.password.isEmpty {
             Section {
-                if !audit.hasAnyIssue {
-                    HStack {
-                        Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
-                        Text(audit.strength!.label).font(.subheadline)
-                        Spacer()
-                        Text(audit.strength!.label)
-                            .font(.caption)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(audit.strength!.color.opacity(0.15), in: Capsule())
-                            .foregroundStyle(audit.strength!.color)
+                if let audit = viewModel.auditRecord, audit.strength != nil {
+                    if !audit.hasAnyIssue {
+                        HStack {
+                            Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
+                            Text(audit.strength!.label).font(.subheadline)
+                            Spacer()
+                            Text(audit.strength!.label)
+                                .font(.caption)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(audit.strength!.color.opacity(0.15), in: Capsule())
+                                .foregroundStyle(audit.strength!.color)
+                        }
+                    } else {
+                        auditIssueRows(audit: audit)
                     }
-                } else {
-                    auditIssueRows(audit: audit)
                 }
+                breachRow
             } header: {
                 Label("Password health", systemImage: "checkmark.shield")
             }
+        }
+    }
+
+    @ViewBuilder
+    private var breachRow: some View {
+        let audit = viewModel.auditRecord
+        let breachCount = audit?.hibpBreachCount
+        let checkedAt   = audit?.hibpCheckedAt
+        let isFresh     = HIBPService.isFresh(checkedAt: checkedAt)
+
+        HStack(spacing: 10) {
+            if viewModel.isCheckingBreach {
+                ProgressView().controlSize(.small)
+                Text("Checking breaches…").font(.subheadline).foregroundStyle(.secondary)
+            } else if let count = breachCount {
+                if count > 0 {
+                    Image(systemName: "shield.slash.fill").foregroundStyle(.red)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Found in \(count) breach\(count == 1 ? "" : "es")")
+                            .font(.subheadline)
+                        if let d = checkedAt {
+                            Text("Checked \(d.formatted(.relative(presentation: .named)))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                } else {
+                    Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Not found in known breaches").font(.subheadline)
+                        if let d = checkedAt {
+                            Text("Checked \(d.formatted(.relative(presentation: .named)))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else {
+                Image(systemName: "shield").foregroundStyle(.secondary)
+                Text("Breach check not run").font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !viewModel.isCheckingBreach && !isFresh {
+                Button {
+                    viewModel.checkBreach()
+                } label: {
+                    Text(breachCount == nil ? "Check" : "Refresh")
+                        .font(.caption)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Color.accentColor.opacity(0.1), in: Capsule())
+                        .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        if let err = viewModel.breachCheckError {
+            Text(err).font(.caption).foregroundStyle(.red)
         }
     }
 

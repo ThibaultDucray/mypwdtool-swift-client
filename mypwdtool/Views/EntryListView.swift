@@ -476,6 +476,11 @@ struct EntryRowView: View {
             : (Color(red: 0.98, green: 0.55, blue: 0.18), Color(red: 0.98, green: 0.80, blue: 0.10))
     }
 
+    private var isBreached: Bool {
+        guard let record = DatabaseManager.shared.fetchAuditRecord(for: entry.id) else { return false }
+        return record.isBreached
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
@@ -505,6 +510,11 @@ struct EntryRowView: View {
                 }
             }
             Spacer()
+            if isBreached {
+                Image(systemName: "shield.slash.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.red)
+            }
         }
         .padding(.vertical, 3)
     }

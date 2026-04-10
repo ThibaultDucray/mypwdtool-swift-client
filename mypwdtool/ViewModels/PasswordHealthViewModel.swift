@@ -12,11 +12,18 @@ final class PasswordHealthViewModel: ObservableObject {
     @Published var errorMessage:  String? = nil
     @Published var lastAuditedAt: Date? = nil
 
+    // HIBP bulk check
+    @Published var isCheckingBreaches: Bool = false
+    @Published var breachCheckProgress: Int = 0   // entries checked so far
+    @Published var breachCheckTotal: Int = 0
+    private var breachCheckTask: Task<Void, Never>?
+
     // MARK: Derived lists
 
     var weakEntries:    [PasswordIssue] { issues.filter { $0.isWeak    } }
     var reusedEntries:  [PasswordIssue] { issues.filter { $0.isReused  } }
     var outdatedEntries:[PasswordIssue] { issues.filter { $0.isOutdated} }
+    var breachedEntries:[PasswordIssue] { issues.filter { $0.isBreached } }
 
     var affectedCount: Int { issues.filter { $0.hasAnyIssue }.count }
 
@@ -91,7 +98,9 @@ final class PasswordHealthViewModel: ObservableObject {
                 isReused:          record.isReused,
                 isOutdated:        record.isOutdated,
                 daysSinceRotation: record.daysSinceRotation,
-                reusedWith:        record.reusedWith
+                reusedWith:        record.reusedWith,
+                hibpBreachCount:   record.hibpBreachCount,
+                hibpCheckedAt:     record.hibpCheckedAt
             )
         }.sorted {
             if $0.hasAnyIssue != $1.hasAnyIssue { return $0.hasAnyIssue }
@@ -164,5 +173,91 @@ final class PasswordHealthViewModel: ObservableObject {
 
     func persistAuditRecords(_ issues: [PasswordIssue]) {
         Self.persistAuditRecordsStatic(issues)
+    }
+
+    // MARK: - HIBP bulk check
+
+    func checkAllBreaches() {
+        guard !isCheckingBreaches else {
+            breachCheckTask?.cancel()
+            isCheckingBreaches = false
+            return
+        }
+
+        let db = DatabaseManager.shared
+        guard let key    = MasterPasswordManager.shared.key,
+              let vaultID = db.vaultID,
+              let allEntries = try? db.fetchAllEntries() else { return }
+
+        // Build entry lookup once — O(1) per issue
+        let entryMap = Dictionary(uniqueKeysWithValues: allEntries.map { ($0.id, $0) })
+
+        // Gather entries that need checking (never checked, or stale)
+        let candidates: [(entryID: UUID, entryName: String, encryptedPwd: String)] = issues.compactMap { issue in
+            guard !HIBPService.isFresh(checkedAt: issue.hibpCheckedAt),
+                  let entry = entryMap[issue.entryID],
+                  let blob  = entry.encryptedPassword
+            else { return nil }
+            return (issue.entryID, issue.entryName, blob)
+        }
+
+        guard !candidates.isEmpty else { return }
+
+        isCheckingBreaches  = true
+        breachCheckProgress = 0
+        breachCheckTotal    = candidates.count
+
+        // Capture immutable values for the detached task
+        let capturedKey     = key
+        let capturedVaultID = vaultID
+
+        breachCheckTask = Task.detached(priority: .utility) { [weak self] in
+            for (idx, candidate) in candidates.enumerated() {
+                guard !Task.isCancelled else { break }
+
+                let aad = CryptoManager.aad(vaultID: capturedVaultID,
+                                            entryID: candidate.entryID,
+                                            fieldName: "password")
+                guard let plain = try? CryptoManager.decrypt(candidate.encryptedPwd,
+                                                              key: capturedKey, aad: aad) else {
+                    // Only update progress every 5 entries to avoid toolbar churn
+                    if idx % 5 == 0 {
+                        await MainActor.run { self?.breachCheckProgress = idx + 1 }
+                    }
+                    continue
+                }
+
+                var count = 0
+                do {
+                    count = try await HIBPService.checkPassword(plain)
+                } catch {
+                    // Network error — skip this entry, keep going
+                }
+
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    DatabaseManager.shared.saveHIBPResult(for: candidate.entryID, breachCount: count)
+                    if let i = self.issues.firstIndex(where: { $0.entryID == candidate.entryID }) {
+                        self.issues[i].hibpBreachCount = count
+                        self.issues[i].hibpCheckedAt   = Date()
+                    }
+                    if count > 0 {
+                        SecurityEventLogger.shared.log(.breachedPasswordFound,
+                                                       detail: candidate.entryName)
+                    }
+                    // Throttle UI updates: publish progress every 5 entries or on last one
+                    if idx % 5 == 0 || idx == candidates.count - 1 {
+                        self.breachCheckProgress = idx + 1
+                    }
+                }
+
+                // 700 ms between requests — HIBP rate limit is ~1.5 req/s
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+
+            await MainActor.run { [weak self] in
+                self?.isCheckingBreaches = false
+            }
+        }
     }
 }

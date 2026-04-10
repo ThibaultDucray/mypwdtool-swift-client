@@ -10,6 +10,16 @@
     "%lld" : {
 
     },
+    "%lld breach%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld breach%2$@"
+          }
+        }
+      }
+    },
     "%lld devices in your sync group" : {
       "localizations" : {
         "de" : {
@@ -75,6 +85,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld login entries analysed."
+          }
+        }
+      }
+    },
+    "%lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
           }
         }
       }
@@ -687,6 +707,15 @@
         }
       }
     },
+    "Breach check not run" : {
+
+    },
+    "Breached password found" : {
+
+    },
+    "Breached passwords (%lld)" : {
+
+    },
     "Cancel" : {
       "localizations" : {
         "de" : {
@@ -811,6 +840,21 @@
           }
         }
       }
+    },
+    "Check" : {
+
+    },
+    "Check all breaches" : {
+
+    },
+    "Check all passwords against HaveIBeenPwned" : {
+
+    },
+    "Checked %@" : {
+
+    },
+    "Checking breaches…" : {
+
     },
     "Choose a master password. It will never be stored." : {
       "localizations" : {
@@ -2042,6 +2086,19 @@
           }
         }
       }
+    },
+    "Found in %lld breach%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Found in %1$lld breach%2$@"
+          }
+        }
+      }
+    },
+    "Found in known data breaches via HaveIBeenPwned (k-anonymity — your password never leaves the device)." : {
+
     },
     "General" : {
       "localizations" : {
@@ -3275,6 +3332,9 @@
         }
       }
     },
+    "Not found in known breaches" : {
+
+    },
     "Not rotated in %lldy %lldm" : {
       "localizations" : {
         "en" : {
@@ -4055,6 +4115,9 @@
         }
       }
     },
+    "Refresh audit" : {
+
+    },
     "Relay server URL" : {
       "localizations" : {
         "de" : {
@@ -4505,6 +4568,9 @@
       }
     },
     "Start password change: moves current password to 'Previous' slot" : {
+
+    },
+    "Stop breach check" : {
 
     },
     "Storage" : {

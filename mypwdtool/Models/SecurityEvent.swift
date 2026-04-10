@@ -21,6 +21,7 @@ enum SecurityEventType: String, CaseIterable {
     case backupExported             = "backup_exported"
     case backupImported             = "backup_imported"
     case passwordHistoryRevealed    = "password_history_revealed"
+    case breachedPasswordFound      = "breached_password_found"
 
     var displayName: String {
         switch self {
@@ -42,6 +43,7 @@ enum SecurityEventType: String, CaseIterable {
         case .backupExported:             return String(localized: "Backup exported")
         case .backupImported:             return String(localized: "Backup imported")
         case .passwordHistoryRevealed:    return String(localized: "Password history revealed")
+        case .breachedPasswordFound:      return String(localized: "Breached password found")
         }
     }
 
@@ -57,6 +59,7 @@ enum SecurityEventType: String, CaseIterable {
         case .entryDeleted:           return "trash.fill"
         case .passwordRevealed:           return "eye.fill"
         case .passwordHistoryRevealed:    return "clock.arrow.circlepath"
+        case .breachedPasswordFound:      return "shield.slash.fill"
         case .syncGroupCreated:       return "personalhotspot"
         case .syncGroupJoined:        return "iphone.and.arrow.forward"
         case .deviceRevoked:          return "xmark.shield.fill"
@@ -77,6 +80,7 @@ enum SecurityEventType: String, CaseIterable {
         case .entryDeleted:                           return .red
         case .passwordRevealed, .passwordCopied,
              .passwordHistoryRevealed:                return .purple
+        case .breachedPasswordFound:                  return .red
         case .syncGroupCreated, .syncGroupJoined:     return .teal
         case .deviceRevoked, .selfRevoked:            return .red
         case .csvImported:                            return .accentColor

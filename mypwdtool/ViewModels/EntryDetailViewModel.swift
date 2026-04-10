@@ -56,6 +56,10 @@ final class EntryDetailViewModel: ObservableObject {
     // Audit
     @Published var auditRecord: AuditRecord? = nil
 
+    // HIBP
+    @Published var isCheckingBreach: Bool = false
+    @Published var breachCheckError: String? = nil
+
     private let mode: Mode
     private let db = DatabaseManager.shared
     private var originalEntry: Entry?
@@ -274,6 +278,43 @@ final class EntryDetailViewModel: ObservableObject {
 
     private func loadAuditRecord(entryId: UUID) {
         auditRecord = DatabaseManager.shared.fetchAuditRecord(for: entryId)
+    }
+
+    // MARK: - HIBP Breach Check
+
+    func checkBreach() {
+        guard !password.isEmpty, !isCheckingBreach else { return }
+        isCheckingBreach = true
+        breachCheckError = nil
+        let pwd = password
+        let entryId: UUID? = {
+            if case .edit(let e) = mode { return e.id }
+            return nil
+        }()
+        Task {
+            do {
+                let count = try await HIBPService.checkPassword(pwd)
+                if var record = auditRecord {
+                    record.hibpBreachCount = count
+                    record.hibpCheckedAt   = Date()
+                    auditRecord = record
+                } else if let id = entryId {
+                    // No audit row yet — store a minimal one
+                    DatabaseManager.shared.saveHIBPResult(for: id, breachCount: count)
+                    auditRecord = DatabaseManager.shared.fetchAuditRecord(for: id)
+                }
+                if let id = entryId {
+                    DatabaseManager.shared.saveHIBPResult(for: id, breachCount: count)
+                }
+                if count > 0 {
+                    SecurityEventLogger.shared.log(.breachedPasswordFound,
+                                                   detail: "\(count) breach(es)")
+                }
+            } catch {
+                breachCheckError = error.localizedDescription
+            }
+            isCheckingBreach = false
+        }
     }
 
     // MARK: - Password History

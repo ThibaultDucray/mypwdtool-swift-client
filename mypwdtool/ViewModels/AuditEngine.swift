@@ -15,7 +15,11 @@ struct PasswordIssue: Identifiable, Sendable {
     let daysSinceRotation: Int?
     let reusedWith: [(id: UUID, name: String)]
 
-    nonisolated var hasAnyIssue: Bool { isWeak || isReused || isOutdated }
+    var hibpBreachCount: Int? = nil     // nil = never checked; populated from DB on load
+    var hibpCheckedAt:   Date? = nil
+
+    var isBreached: Bool { (hibpBreachCount ?? 0) > 0 }
+    nonisolated var hasAnyIssue: Bool { isWeak || isReused || isOutdated || isBreached }
 }
 
 // MARK: - buildPasswordIssues

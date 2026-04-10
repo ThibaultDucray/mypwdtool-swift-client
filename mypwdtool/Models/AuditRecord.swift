@@ -14,9 +14,12 @@ struct AuditRecord {
     let reusedEntryIDs: [UUID]      // other entries sharing the same password
     let reusedEntryNames: [String]  // parallel array to reusedEntryIDs
     let auditedAt: Date
+    var hibpBreachCount: Int?       // nil = never checked; 0 = clean; >0 = breached
+    var hibpCheckedAt: Date?        // timestamp of last HIBP check
 
     var strength: PasswordStrength? { strengthRaw.flatMap { PasswordStrength(rawValue: $0) } }
-    var hasAnyIssue: Bool { isWeak || isReused || isOutdated }
+    var isBreached: Bool { (hibpBreachCount ?? 0) > 0 }
+    var hasAnyIssue: Bool { isWeak || isReused || isOutdated || isBreached }
 
     /// Convenience zip of ID+name pairs for display.
     var reusedWith: [(id: UUID, name: String)] { Array(zip(reusedEntryIDs, reusedEntryNames)) }

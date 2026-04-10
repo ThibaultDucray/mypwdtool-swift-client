@@ -238,6 +238,8 @@ final class DatabaseManager: ObservableObject {
             "ALTER TABLE entries ADD COLUMN websites TEXT;",
             "ALTER TABLE entries ADD COLUMN encrypted_previous_password TEXT;",
             "ALTER TABLE entries ADD COLUMN encrypted_totp_secret TEXT;",
+            "ALTER TABLE password_audit ADD COLUMN hibp_breach_count INTEGER;",
+            "ALTER TABLE password_audit ADD COLUMN hibp_checked_at TEXT;",
         ]
         for m in migrations { sqlite3_exec(db, m, nil, nil, nil) }
     }
@@ -742,7 +744,8 @@ final class DatabaseManager: ObservableObject {
     func fetchAuditRecord(for entryID: UUID) -> AuditRecord? {
         let sql = """
         SELECT is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
-               reuse_count, reused_entry_ids, reused_entry_names, audited_at
+               reuse_count, reused_entry_ids, reused_entry_names, audited_at,
+               hibp_breach_count, hibp_checked_at
         FROM password_audit WHERE entry_id = ?;
         """
         var stmt: OpaquePointer?
@@ -770,11 +773,39 @@ final class DatabaseManager: ObservableObject {
 
         guard let dateStr = col(stmt, 8), let date = fromISO8601(dateStr) else { return nil }
 
+        let hibpCount: Int? = sqlite3_column_type(stmt, 9) != SQLITE_NULL
+            ? Int(sqlite3_column_int(stmt, 9)) : nil
+        let hibpCheckedAt: Date? = col(stmt, 10).flatMap { fromISO8601($0) }
+
         return AuditRecord(
             entryID: entryID, isWeak: isWeak, isReused: isReused, isOutdated: isOutdated,
             strengthRaw: strengthRaw, daysSinceRotation: daysSince, reuseCount: reuseCount,
-            reusedEntryIDs: reusedIDs, reusedEntryNames: reusedNames, auditedAt: date
+            reusedEntryIDs: reusedIDs, reusedEntryNames: reusedNames, auditedAt: date,
+            hibpBreachCount: hibpCount, hibpCheckedAt: hibpCheckedAt
         )
+    }
+
+    /// Persists the HIBP check result for an entry. Creates a stub audit row if one
+    /// doesn't exist yet (so the result is stored even before a full audit runs).
+    func saveHIBPResult(for entryID: UUID, breachCount: Int) {
+        let now = iso8601(Date())
+        let upsertSQL = """
+        INSERT INTO password_audit
+            (entry_id, is_weak, is_reused, is_outdated, reuse_count, audited_at,
+             hibp_breach_count, hibp_checked_at)
+        VALUES (?, 0, 0, 0, 0, ?, ?, ?)
+        ON CONFLICT(entry_id) DO UPDATE SET
+            hibp_breach_count = excluded.hibp_breach_count,
+            hibp_checked_at   = excluded.hibp_checked_at;
+        """
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, upsertSQL, -1, &stmt, nil) == SQLITE_OK else { return }
+        sqlite3_bind_text(stmt, 1, entryID.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, now, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int(stmt,  3, Int32(breachCount))
+        sqlite3_bind_text(stmt, 4, now, -1, SQLITE_TRANSIENT)
+        sqlite3_step(stmt)
     }
 
     func deleteAuditRecord(for entryID: UUID) {

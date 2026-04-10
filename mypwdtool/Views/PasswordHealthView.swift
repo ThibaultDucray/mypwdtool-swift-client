@@ -7,6 +7,7 @@ enum HealthFilter: String, CaseIterable, Identifiable {
     case weak     = "Weak"
     case reused   = "Reused"
     case outdated = "Outdated"
+    case breached = "Breached"
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum HealthFilter: String, CaseIterable, Identifiable {
         case .weak:     return "exclamationmark.shield"
         case .reused:   return "arrow.triangle.2.circlepath"
         case .outdated: return "clock.badge.exclamationmark"
+        case .breached: return "shield.slash"
         }
     }
 }
@@ -38,9 +40,11 @@ struct PasswordHealthView: View {
             } else {
                 List {
                     scoreSection
+                    if viewModel.isCheckingBreaches { breachProgressRow }
                     if showSection(.weak)     { weakSection     }
                     if showSection(.reused)   { reusedSection   }
                     if showSection(.outdated) { outdatedSection }
+                    if showSection(.breached) { breachedSection }
                     if viewModel.issues.isEmpty {
                         Section {
                             ContentUnavailableView(
@@ -75,18 +79,47 @@ struct PasswordHealthView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            #if os(iOS)
             ToolbarItem(placement: .confirmationAction) {
                 if viewModel.isRefreshing {
-                    ProgressView()
-                        .controlSize(.small)
+                    ProgressView().controlSize(.small)
                 } else {
-                    Button {
-                        viewModel.load()
-                    } label: {
+                    Button { viewModel.load() } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
                 }
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button { viewModel.checkAllBreaches() } label: {
+                    if viewModel.isCheckingBreaches {
+                        Label("Stop breach check", systemImage: "stop.circle")
+                    } else {
+                        Label("Check all breaches", systemImage: "shield.slash")
+                    }
+                }
+                .disabled(viewModel.isLoading)
+            }
+            #else
+            ToolbarItemGroup(placement: .automatic) {
+                if viewModel.isRefreshing {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button { viewModel.load() } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                    .help("Refresh audit")
+                }
+                Button { viewModel.checkAllBreaches() } label: {
+                    if viewModel.isCheckingBreaches {
+                        Label("Stop breach check", systemImage: "stop.circle")
+                    } else {
+                        Label("Check all breaches", systemImage: "shield.slash")
+                    }
+                }
+                .help(viewModel.isCheckingBreaches ? "Stop breach check" : "Check all passwords against HaveIBeenPwned")
+                .disabled(viewModel.isLoading)
+            }
+            #endif
         }
         .alert("Error", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
@@ -107,6 +140,7 @@ struct PasswordHealthView: View {
         case .weak:     return !viewModel.weakEntries.isEmpty
         case .reused:   return !viewModel.reusedEntries.isEmpty
         case .outdated: return !viewModel.outdatedEntries.isEmpty
+        case .breached: return !viewModel.breachedEntries.isEmpty
         case .all:      return true
         }
     }
@@ -118,6 +152,7 @@ struct PasswordHealthView: View {
         case .weak:     return viewModel.weakEntries.isEmpty
         case .reused:   return viewModel.reusedEntries.isEmpty
         case .outdated: return viewModel.outdatedEntries.isEmpty
+        case .breached: return viewModel.breachedEntries.isEmpty
         }
     }
 
@@ -191,6 +226,9 @@ struct PasswordHealthView: View {
                         statBadge(count: viewModel.outdatedEntries.count,
                                   label: "Outdated", color: .yellow,
                                   filter: .outdated)
+                        statBadge(count: viewModel.breachedEntries.count,
+                                  label: "Breached", color: .red,
+                                  filter: .breached)
                     }
                 }
                 Spacer()
@@ -372,6 +410,61 @@ struct PasswordHealthView: View {
             }
         }
         .contentShape(Rectangle())
+    }
+
+    // MARK: - Breached section
+
+    @ViewBuilder
+    private var breachedSection: some View {
+        Section {
+            ForEach(viewModel.breachedEntries) { issue in
+                issueRow(issue) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(issue.hibpBreachCount ?? 0) breach\(issue.hibpBreachCount == 1 ? "" : "es")")
+                            .font(.caption)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.red.opacity(0.15), in: Capsule())
+                            .foregroundStyle(.red)
+                        if let d = issue.hibpCheckedAt {
+                            Text(d.formatted(.relative(presentation: .named)))
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        } header: {
+            Label("Breached passwords (\(viewModel.breachedEntries.count))",
+                  systemImage: "shield.slash")
+        } footer: {
+            Text("Found in known data breaches via HaveIBeenPwned (k-anonymity — your password never leaves the device).")
+                .font(.caption)
+        }
+    }
+
+    // MARK: - Breach check progress row
+
+    @ViewBuilder
+    private var breachProgressRow: some View {
+        Section {
+            HStack(spacing: 12) {
+                ProgressView(value: Double(viewModel.breachCheckProgress),
+                             total: Double(max(viewModel.breachCheckTotal, 1)))
+                    .progressViewStyle(.linear)
+                Text("\(viewModel.breachCheckProgress)/\(viewModel.breachCheckTotal)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Button {
+                    viewModel.checkAllBreaches()   // second tap cancels
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            Label("Checking breaches…", systemImage: "shield.slash")
+        }
     }
 
     // MARK: - Strength pill

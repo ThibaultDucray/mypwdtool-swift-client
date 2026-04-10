@@ -145,6 +145,9 @@
         }
       }
     },
+    "2FA secret" : {
+
+    },
     "A standard JSON file with one AES-256-GCM encrypted field (`payload`). The key is derived from your password using PBKDF2-SHA256 (400 000 iterations). You can decrypt it with any language that supports these primitives — no special software needed." : {
       "localizations" : {
         "en" : {
@@ -606,6 +609,9 @@
           }
         }
       }
+    },
+    "Base32 seed" : {
+
     },
     "Biometric data (Face ID / Touch ID) is stored only in the device's Secure Enclave and cannot be extracted." : {
       "localizations" : {
@@ -4997,6 +5003,9 @@
       }
     },
     "Title, URL, Username, Password, Notes" : {
+
+    },
+    "Two-Factor Auth" : {
 
     },
     "Type" : {

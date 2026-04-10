@@ -36,6 +36,7 @@ struct BackupEntry: Codable {
     let card_number:      String?
     let card_expiry:      String?
     let card_cvv:         String?
+    let totp_secret:      String?
     let created_at:       String
     let updated_at:       String
 }
@@ -213,6 +214,7 @@ enum BackupManager {
                 card_number:       dec(entry.encryptedCardNumber,        field: "card_number"),
                 card_expiry:       dec(entry.encryptedCardExpiry,        field: "card_expiry"),
                 card_cvv:          dec(entry.encryptedCardCVV,           field: "card_cvv"),
+                totp_secret:       dec(entry.encryptedTOTPSecret,        field: "totp_secret"),
                 created_at:        iso8601.string(from: entry.createdAt),
                 updated_at:        iso8601.string(from: entry.updatedAt)
             )
@@ -299,6 +301,7 @@ enum BackupManager {
                 encryptedCardNumber:       try enc(be.card_number,       field: "card_number"),
                 encryptedCardExpiry:       try enc(be.card_expiry,       field: "card_expiry"),
                 encryptedCardCVV:          try enc(be.card_cvv,          field: "card_cvv"),
+                encryptedTOTPSecret:       try enc(be.totp_secret,       field: "totp_secret"),
                 entryType:                 type,
                 createdAt:                 iso8601.date(from: be.created_at) ?? Date(),
                 updatedAt:                 iso8601.date(from: be.updated_at) ?? Date()

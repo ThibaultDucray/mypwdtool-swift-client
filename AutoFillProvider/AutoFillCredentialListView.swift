@@ -15,16 +15,23 @@ struct AutoFillCredentialListView: View {
 
     private var filtered: [Entry] {
         let logins = entries.filter { $0.entryType == .login && $0.encryptedPassword != nil }
-        let candidates = host.isEmpty ? logins : logins.filter { entry in
-            entry.website?.lowercased().contains(host.lowercased()) == true ||
-            entry.name.lowercased().contains(host.lowercased())
+
+        // When the user is actively searching, search all entries regardless of host
+        if !searchText.isEmpty {
+            let q = searchText.lowercased()
+            return logins.filter {
+                $0.name.lowercased().contains(q) ||
+                $0.username?.lowercased().contains(q) == true ||
+                $0.websites.contains { $0.lowercased().contains(q) }
+            }
         }
-        if searchText.isEmpty { return candidates }
-        let q = searchText.lowercased()
-        return candidates.filter {
-            $0.name.lowercased().contains(q) ||
-            $0.username?.lowercased().contains(q) == true ||
-            $0.website?.lowercased().contains(q) == true
+
+        // No search text: filter by host across all stored URLs
+        guard !host.isEmpty else { return logins }
+        let h = host.lowercased()
+        return logins.filter { entry in
+            entry.name.lowercased().contains(h) ||
+            entry.websites.contains { $0.lowercased().contains(h) }
         }
     }
 

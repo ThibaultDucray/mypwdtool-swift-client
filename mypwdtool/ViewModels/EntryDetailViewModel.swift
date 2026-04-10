@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import CryptoKit
+import SwiftUI
 
 #if canImport(UIKit)
 import UIKit
@@ -30,6 +31,12 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var cardExpiry: String = ""
     @Published var cardCVV: String = ""
 
+    // TOTP fields
+    @Published var totpSecret: String = ""          // base32, plaintext in memory only
+    @Published var totpCode: String = ""            // current 6-digit code
+    @Published var totpSecondsRemaining: Int = 30
+    @Published var totpProgress: Double = 0        // 0→1 fraction elapsed in window
+
     // UI State
     @Published var showPassword: Bool = false
     @Published var showPreviousPassword: Bool = false
@@ -52,6 +59,7 @@ final class EntryDetailViewModel: ObservableObject {
     private let mode: Mode
     private let db = DatabaseManager.shared
     private var originalEntry: Entry?
+    private var totpTimer: AnyCancellable?
 
     var isNewEntry: Bool {
         if case .create = mode { return true }
@@ -88,11 +96,14 @@ final class EntryDetailViewModel: ObservableObject {
         cardExpiry       = (try? entry.encryptedCardExpiry.flatMap       { try decryptField($0, entry: entry, field: "card_expiry",       key: key) }) ?? ""
         cardCVV          = (try? entry.encryptedCardCVV.flatMap          { try decryptField($0, entry: entry, field: "card_cvv",          key: key) }) ?? ""
 
+        totpSecret = (try? entry.encryptedTOTPSecret.flatMap { try decryptField($0, entry: entry, field: "totp_secret", key: key) }) ?? ""
+
         createdAt = entry.createdAt
         updatedAt = entry.updatedAt
 
         loadPasswordHistory(entryId: entry.id)
         loadAuditRecord(entryId: entry.id)
+        if !totpSecret.isEmpty { startTOTPTimer() }
     }
 
     // MARK: - Save
@@ -121,6 +132,8 @@ final class EntryDetailViewModel: ObservableObject {
             let encCardNumber       = try encryptFieldIfNotEmpty(cardNumber,       entryID: targetID, vaultID: vaultID, field: "card_number",        key: key)
             let encCardExpiry       = try encryptFieldIfNotEmpty(cardExpiry,       entryID: targetID, vaultID: vaultID, field: "card_expiry",        key: key)
             let encCardCVV          = try encryptFieldIfNotEmpty(cardCVV,          entryID: targetID, vaultID: vaultID, field: "card_cvv",           key: key)
+            let encTOTPSecret       = try encryptFieldIfNotEmpty(totpSecret.trimmingCharacters(in: .whitespaces),
+                                                                 entryID: targetID, vaultID: vaultID, field: "totp_secret", key: key)
 
             let cleanWebsites = websites.map { $0.trimmingCharacters(in: .whitespaces) }
                                         .filter { !$0.isEmpty }
@@ -138,6 +151,7 @@ final class EntryDetailViewModel: ObservableObject {
                     encryptedCardNumber: encCardNumber,
                     encryptedCardExpiry: encCardExpiry,
                     encryptedCardCVV: encCardCVV,
+                    encryptedTOTPSecret: encTOTPSecret,
                     entryType: entryType
                 )
                 try db.insertEntry(entry)
@@ -166,6 +180,7 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.encryptedCardNumber         = encCardNumber
                 updated.encryptedCardExpiry         = encCardExpiry
                 updated.encryptedCardCVV            = encCardCVV
+                updated.encryptedTOTPSecret         = encTOTPSecret
                 updated.entryType                   = entryType
                 updated.updatedAt                   = Date()
                 try db.updateEntry(updated)
@@ -227,6 +242,33 @@ final class EntryDetailViewModel: ObservableObject {
     func copyUsername()  { copyToClipboard(username) }
     func copyWebsite()   { if let w = websites.first(where: { !$0.isEmpty }) { copyToClipboard(w) } }
     func copyCardNumber(){ copyToClipboard(cardNumber) }
+
+    // MARK: - TOTP
+
+    func startTOTPTimer() {
+        refreshTOTPCode()
+        totpTimer = Timer.publish(every: 1, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in self?.refreshTOTPCode() }
+    }
+
+    func stopTOTPTimer() {
+        totpTimer = nil
+        totpCode = ""
+    }
+
+    private func refreshTOTPCode() {
+        let secret = totpSecret.trimmingCharacters(in: .whitespaces)
+        guard !secret.isEmpty else { stopTOTPTimer(); return }
+        totpCode             = TOTPGenerator.generate(base32Secret: secret) ?? "------"
+        totpSecondsRemaining = TOTPGenerator.secondsRemaining()
+        totpProgress         = TOTPGenerator.progress()
+    }
+
+    func copyTOTPCode() {
+        guard !totpCode.isEmpty else { return }
+        copyToClipboard(totpCode)
+    }
 
     // MARK: - Audit
 

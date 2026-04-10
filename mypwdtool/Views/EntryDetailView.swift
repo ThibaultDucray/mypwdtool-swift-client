@@ -59,7 +59,17 @@ struct EntryDetailView: View {
         .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
         .onChange(of: viewModel.cardExpiry)       { _, _ in markDirty() }
         .onChange(of: viewModel.cardCVV)          { _, _ in markDirty() }
-        .onChange(of: viewModel.entryType)  { _, _ in markDirty() }
+        .onChange(of: viewModel.entryType)   { _, _ in markDirty() }
+        .onChange(of: viewModel.totpSecret) { _, secret in
+            markDirty()
+            if secret.trimmingCharacters(in: .whitespaces).isEmpty {
+                viewModel.stopTOTPTimer()
+            } else {
+                viewModel.startTOTPTimer()
+            }
+        }
+        .onAppear(perform: onAppear)
+        .onDisappear { viewModel.stopTOTPTimer() }
         // Save completed
         .onChange(of: viewModel.isSaved) { _, saved in
             if saved, let id = viewModel.savedEntryID {
@@ -70,23 +80,15 @@ struct EntryDetailView: View {
                 if viewModel.isNewEntry { dismiss() }
             }
         }
-        .alert("Error", isPresented: Binding(
-            get: { viewModel.errorMessage != nil },
-            set: { if !$0 { viewModel.errorMessage = nil } }
-        )) {
-            Button("OK") { viewModel.errorMessage = nil }
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
-        .sheet(isPresented: $showPasswordGenerator) {
-            PasswordGeneratorSheet(password: $viewModel.password)
-        }
-        .sheet(isPresented: $showHistory) {
-            PasswordHistoryView(history: viewModel.passwordHistory, entryName: viewModel.name)
-                #if os(macOS)
-                .frame(minWidth: 400, minHeight: 300)
-                #endif
-        }
+        .modifier(EntryDetailSheets(viewModel: viewModel,
+                                    showPasswordGenerator: $showPasswordGenerator,
+                                    showHistory: $showHistory))
+    }
+
+    // MARK: - Lifecycle
+
+    private func onAppear() {
+        if !viewModel.totpSecret.isEmpty { viewModel.startTOTPTimer() }
     }
 
     // MARK: - Dirty tracking
@@ -129,6 +131,7 @@ struct EntryDetailView: View {
                 }
             }
         }
+        totpSection
     }
 
     @ViewBuilder
@@ -224,6 +227,73 @@ struct EntryDetailView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    // MARK: - TOTP section
+
+    @ViewBuilder
+    private var totpSection: some View {
+        Section {
+            if !viewModel.totpSecret.isEmpty && !viewModel.totpCode.isEmpty {
+                // Live code row
+                HStack(spacing: 12) {
+                    // Countdown ring
+                    ZStack {
+                        Circle()
+                            .stroke(Color.secondary.opacity(0.2), lineWidth: 3)
+                        Circle()
+                            .trim(from: 0, to: 1 - viewModel.totpProgress)
+                            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Text("\(viewModel.totpSecondsRemaining)")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(width: 28, height: 28)
+
+                    Text(formattedTOTPCode)
+                        .font(.system(.title2, design: .monospaced).weight(.semibold))
+                        .tracking(4)
+
+                    Spacer()
+
+                    Button { viewModel.copyTOTPCode() } label: {
+                        Image(systemName: "doc.on.doc").foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // Secret input row
+            HStack {
+                Text("2FA secret").fieldLabel()
+                Spacer()
+                SecureField("Base32 seed", text: $viewModel.totpSecret)
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .autocapitalization(.allCharacters)
+                    .keyboardType(.asciiCapable)
+                    #endif
+                if !viewModel.totpSecret.isEmpty {
+                    Button {
+                        viewModel.totpSecret = ""
+                        viewModel.stopTOTPTimer()
+                    } label: {
+                        Image(systemName: "xmark.circle").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } header: {
+            Label("Two-Factor Auth", systemImage: "lock.shield")
+        }
+    }
+
+    private var formattedTOTPCode: String {
+        let code = viewModel.totpCode
+        guard code.count == 6 else { return code }
+        return String(code.prefix(3)) + " " + String(code.suffix(3))
     }
 
     // MARK: - Health section
@@ -335,8 +405,8 @@ struct EntryDetailView: View {
         HStack(spacing: 6) {
             Text("URL").fieldLabel()
             TextField("", text: Binding(
-                get: { viewModel.websites[idx] },
-                set: { viewModel.websites[idx] = $0 }
+                get: { idx < viewModel.websites.count ? viewModel.websites[idx] : "" },
+                set: { if idx < viewModel.websites.count { viewModel.websites[idx] = $0 } }
             ))
             .multilineTextAlignment(.trailing)
             #if os(iOS)
@@ -468,5 +538,38 @@ struct PasswordHistoryView: View {
                 SecurityEventLogger.shared.log(.passwordHistoryRevealed, detail: entryName)
             }
         }
+    }
+}
+
+// MARK: - EntryDetailSheets
+
+private struct EntryDetailSheets: ViewModifier {
+    @ObservedObject var viewModel: EntryDetailViewModel
+    @Binding var showPasswordGenerator: Bool
+    @Binding var showHistory: Bool
+
+    private var errorBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.errorMessage != nil },
+            set: { if !$0 { viewModel.errorMessage = nil } }
+        )
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Error", isPresented: errorBinding) {
+                Button("OK") { viewModel.errorMessage = nil }
+            } message: {
+                Text(viewModel.errorMessage ?? "")
+            }
+            .sheet(isPresented: $showPasswordGenerator) {
+                PasswordGeneratorSheet(password: $viewModel.password)
+            }
+            .sheet(isPresented: $showHistory) {
+                PasswordHistoryView(history: viewModel.passwordHistory, entryName: viewModel.name)
+                    #if os(macOS)
+                    .frame(minWidth: 400, minHeight: 300)
+                    #endif
+            }
     }
 }

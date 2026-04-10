@@ -452,6 +452,7 @@ final class SyncManager: ObservableObject {
                     payload.cardNumber       = dec(entry.encryptedCardNumber,        field: "card_number")
                     payload.cardExpiry       = dec(entry.encryptedCardExpiry,        field: "card_expiry")
                     payload.cardCVV          = dec(entry.encryptedCardCVV,           field: "card_cvv")
+                    payload.totpSecret       = dec(entry.encryptedTOTPSecret,        field: "totp_secret")
                 }
 
                 let payloadData = try JSONEncoder().encode(payload)
@@ -626,6 +627,7 @@ final class SyncManager: ObservableObject {
                     updated.encryptedCardNumber       = enc(payload.cardNumber,       field: "card_number")
                     updated.encryptedCardExpiry       = enc(payload.cardExpiry,       field: "card_expiry")
                     updated.encryptedCardCVV          = enc(payload.cardCVV,          field: "card_cvv")
+                    updated.encryptedTOTPSecret       = enc(payload.totpSecret,       field: "totp_secret")
                     updated.entryType                 = entryType
                     updated.updatedAt                 = updatedAt
                     try db.updateEntry(updated)
@@ -644,6 +646,7 @@ final class SyncManager: ObservableObject {
                         encryptedCardNumber:       enc(payload.cardNumber,       field: "card_number"),
                         encryptedCardExpiry:       enc(payload.cardExpiry,       field: "card_expiry"),
                         encryptedCardCVV:          enc(payload.cardCVV,          field: "card_cvv"),
+                        encryptedTOTPSecret:       enc(payload.totpSecret,       field: "totp_secret"),
                         entryType: entryType,
                         createdAt: createdAt,
                         updatedAt: updatedAt

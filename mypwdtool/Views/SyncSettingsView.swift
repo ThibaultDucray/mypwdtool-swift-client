@@ -120,29 +120,21 @@ struct SyncSettingsView: View {
             Section("This device") {
                 LabeledContent("Name", value: store.deviceName)
                 LabeledContent("Server", value: store.serverURL)
+                Button {
+                    manager.forceSyncNow()
+                } label: {
+                    Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(manager.isBusy)
             }
 
             Section("Paired devices") {
-                let peers = store.peers
-                if peers.isEmpty {
+                if manager.peers.isEmpty {
                     Text("No paired devices")
                         .foregroundColor(.secondary)
                 } else {
-                    ForEach(peers) { peer in
-                        HStack {
-                            Label(peer.deviceName, systemImage: "laptopcomputer.and.iphone")
-                            Spacer()
-                            Button(role: .destructive) {
-                                peerToRevoke = peer
-                                showRevokeConfirm = true
-                            } label: {
-                                Image(systemName: "xmark.shield")
-                                    .foregroundStyle(.red)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Revoke \(peer.deviceName)")
-                            .disabled(manager.isBusy)
-                        }
+                    ForEach(manager.peers) { peer in
+                        peerRow(peer)
                     }
                 }
             }
@@ -168,6 +160,52 @@ struct SyncSettingsView: View {
         }
     }
 
+    @ViewBuilder
+    private func peerRow(_ peer: SyncPeer) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Label(peer.deviceName, systemImage: "laptopcomputer.and.iphone")
+                    if peer.isSuspended {
+                        Text("Suspended")
+                            .font(.caption2)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.orange.opacity(0.15))
+                            .foregroundStyle(.orange)
+                            .clipShape(Capsule())
+                    }
+                }
+                if let seen = peer.lastSeenAt {
+                    Text("Last seen \(seen.formatted(.relative(presentation: .named)))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            // Suspend / Resume toggle
+            Button {
+                toggleSuspend(peer)
+            } label: {
+                Image(systemName: peer.isSuspended ? "play.circle" : "pause.circle")
+                    .foregroundStyle(peer.isSuspended ? .green : .orange)
+            }
+            .buttonStyle(.plain)
+            .help(peer.isSuspended ? "Resume \(peer.deviceName)" : "Suspend \(peer.deviceName)")
+            // Revoke button
+            Button(role: .destructive) {
+                peerToRevoke = peer
+                showRevokeConfirm = true
+            } label: {
+                Image(systemName: "xmark.shield")
+                    .foregroundStyle(.red)
+            }
+            .buttonStyle(.plain)
+            .help("Revoke \(peer.deviceName)")
+            .disabled(manager.isBusy)
+        }
+    }
+
     // MARK: - Actions
 
     private func disableSync() {
@@ -177,6 +215,13 @@ struct SyncSettingsView: View {
             } catch {
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    private func toggleSuspend(_ peer: SyncPeer) {
+        let store = SyncStore.shared
+        if let idx = store.peers.firstIndex(where: { $0.id == peer.id }) {
+            store.peers[idx].isSuspended.toggle()
         }
     }
 

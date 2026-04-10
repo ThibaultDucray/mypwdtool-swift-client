@@ -49,11 +49,15 @@ struct SyncPeer: Codable, Identifiable {
     var inboxId: String
     var deviceName: String
     var addedAt: Date
+    var lastSeenAt: Date?
+    var isSuspended: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case inboxId    = "inbox_id"
-        case deviceName = "device_name"
-        case addedAt    = "added_at"
+        case inboxId      = "inbox_id"
+        case deviceName   = "device_name"
+        case addedAt      = "added_at"
+        case lastSeenAt   = "last_seen_at"
+        case isSuspended  = "is_suspended"
     }
 }
 

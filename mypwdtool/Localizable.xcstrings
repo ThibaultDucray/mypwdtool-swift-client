@@ -602,10 +602,28 @@
     },
     "backup.section.title" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicherung & Export"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Backup & Export"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad y exportación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde et Export"
           }
         }
       }
@@ -2602,6 +2620,9 @@
         }
       }
     },
+    "Last seen %@" : {
+
+    },
     "Local only — sync not configured" : {
       "localizations" : {
         "de" : {
@@ -4075,6 +4096,9 @@
         }
       }
     },
+    "Resume %@" : {
+
+    },
     "Reused" : {
       "localizations" : {
         "en" : {
@@ -4549,6 +4573,12 @@
         }
       }
     },
+    "Suspend %@" : {
+
+    },
+    "Suspended" : {
+
+    },
     "Sync" : {
       "localizations" : {
         "de" : {
@@ -4624,6 +4654,9 @@
           }
         }
       }
+    },
+    "Sync now" : {
+
     },
     "Synchronization is used to make your data available across devices, but it does not store it in the cloud." : {
       "localizations" : {

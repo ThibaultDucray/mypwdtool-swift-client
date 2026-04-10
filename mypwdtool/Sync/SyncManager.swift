@@ -25,6 +25,7 @@ final class SyncManager: ObservableObject {
 
     @Published private(set) var isConfigured: Bool = false
     @Published private(set) var isBusy: Bool = false
+    @Published private(set) var peers: [SyncPeer] = []
 
     private var pollTask: Task<Void, Never>?
     private var drainTask: Task<Void, Never>?
@@ -56,11 +57,28 @@ final class SyncManager: ObservableObject {
 
     private init() {
         isConfigured = SyncStore.shared.isConfigured
+        peers = SyncStore.shared.peers
 
         MasterPasswordManager.shared.$isUnlocked
             .receive(on: RunLoop.main)
             .sink { [weak self] unlocked in
                 if unlocked { self?.startEngine() } else { self?.stopEngine() }
+            }
+            .store(in: &cancellables)
+
+        // Mirror SyncStore.peers into the @Published property so views re-render
+        NotificationCenter.default
+            .publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let fresh = SyncStore.shared.peers
+                if self.peers.map(\.id) != fresh.map(\.id)
+                    || zip(self.peers, fresh).contains(where: {
+                        $0.lastSeenAt != $1.lastSeenAt || $0.isSuspended != $1.isSuspended
+                    }) {
+                    self.peers = fresh
+                }
             }
             .store(in: &cancellables)
     }
@@ -82,6 +100,13 @@ final class SyncManager: ObservableObject {
     func stopEngine() {
         pollTask?.cancel();  pollTask = nil
         drainTask?.cancel(); drainTask = nil
+    }
+
+    /// Triggers an immediate poll + outbox drain, restarting the engine.
+    func forceSyncNow() {
+        guard SyncStore.shared.isConfigured,
+              MasterPasswordManager.shared.isUnlocked else { return }
+        startEngine()
     }
 
     /// Restarts the engine only if the poll loop has stopped (e.g. after an iOS
@@ -373,7 +398,8 @@ final class SyncManager: ObservableObject {
         guard !items.isEmpty else { return }
 
         let client     = makeClient(serverURL: store.serverURL)
-        let recipients = store.peers.map { $0.inboxId }
+        let recipients = store.peers.filter { !$0.isSuspended }.map { $0.inboxId }
+        guard !recipients.isEmpty else { return }
 
         await sendItems(items, toInboxIds: recipients,
                         client: client, store: store,
@@ -535,6 +561,10 @@ final class SyncManager: ObservableObject {
                 store.markApplied(eventId: payload.eventId)
                 store.markApplied(eventId: msg.messageId)
                 toAck.append(msg.messageId)
+                // Update last-seen timestamp for the sending peer
+                if let idx = store.peers.firstIndex(where: { $0.inboxId == msg.senderDeviceId }) {
+                    store.peers[idx].lastSeenAt = Date()
+                }
             } catch {
                 print("[Sync] decrypt/apply error: \(error)")
                 // Decrypt errors are permanent failures — ACK to clear poison messages,

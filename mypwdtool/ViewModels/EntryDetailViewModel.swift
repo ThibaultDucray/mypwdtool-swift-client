@@ -346,9 +346,19 @@ final class EntryDetailViewModel: ObservableObject {
     // MARK: - Crypto helpers
 
     private func decryptField(_ blob: String, entry: Entry, field: String, key: SymmetricKey) throws -> String {
-        guard let vaultID = db.vaultID else { throw CryptoError.decryptionFailed }
-        return try CryptoManager.decrypt(blob, key: key,
-            aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
+        guard let vaultID = db.vaultID else {
+            print("[DecryptField] vaultID nil for field=\(field) entry=\(entry.id)")
+            throw CryptoError.decryptionFailed
+        }
+        do {
+            let result = try CryptoManager.decrypt(blob, key: key,
+                aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
+            if field == "password" { print("[DecryptField] OK vaultID=\(vaultID) entryID=\(entry.id)") }
+            return result
+        } catch {
+            if field == "password" { print("[DecryptField] FAILED vaultID=\(vaultID) entryID=\(entry.id) error=\(error)") }
+            throw error
+        }
     }
 
     private func encryptFieldIfNotEmpty(_ text: String, entryID: UUID, vaultID: UUID,

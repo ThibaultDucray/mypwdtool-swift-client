@@ -48,9 +48,14 @@ final class MasterPasswordManager: ObservableObject {
         guard let params = db.getKDFParams(), let wrappedDEK = db.getWrappedDEK() else {
             return false
         }
+        print("[Unlock] KDF salt prefix: \(params.salt.prefix(4).map { String(format: "%02x", $0) }.joined())")
+        print("[Unlock] iterations: \(params.iterations)")
+        print("[Unlock] wrappedDEK prefix: \(wrappedDEK.prefix(8).map { String(format: "%02x", $0) }.joined())")
         let kek = try CryptoManager.deriveKey(from: password, salt: params.salt,
                                               iterations: params.iterations)
         let dek = try CryptoManager.unwrapDEK(wrappedDEK, withKEK: kek)
+        let dekBytes = dek.withUnsafeBytes { Data($0) }
+        print("[Unlock] DEK prefix: \(dekBytes.prefix(4).map { String(format: "%02x", $0) }.joined())")
         unlock(key: dek)
         SecurityEventLogger.shared.log(.vaultUnlocked)
         return true
@@ -91,7 +96,7 @@ final class MasterPasswordManager: ObservableObject {
         db.rewrapDEK(vaultID: vaultID, newKDFSalt: newSalt, newIterations: 400_000,
                      newWrappedDEK: newWrapped)
 
-        BiometricKeyStore.clear()
+        BiometricKeyStore.clear(for: vaultID.uuidString)
         unlock(key: dek)
         SecurityEventLogger.shared.log(.masterPasswordChanged)
     }
@@ -126,15 +131,17 @@ final class MasterPasswordManager: ObservableObject {
     // MARK: - Biometric unlock
 
     var canUnlockWithBiometrics: Bool {
-        BiometricKeyStore.isAvailable && BiometricKeyStore.hasKey
+        let vaultID = DatabaseManager.shared.vaultID?.uuidString
+        return BiometricKeyStore.isAvailable && BiometricKeyStore.hasKey(for: vaultID)
     }
 
     var biometryType: LABiometryType { BiometricKeyStore.biometryType }
 
     @MainActor
     func unlockWithBiometrics() async -> Bool {
+        let vaultID = DatabaseManager.shared.vaultID?.uuidString
         do {
-            let key = try await BiometricKeyStore.load(reason: String(localized: "Unlock My Pwd Tool"))
+            let key = try await BiometricKeyStore.load(reason: String(localized: "Unlock My Pwd Tool"), for: vaultID)
             unlock(key: key)
             SecurityEventLogger.shared.log(.vaultUnlockedBiometric)
             return true
@@ -150,7 +157,8 @@ final class MasterPasswordManager: ObservableObject {
         unlockTime   = Date()
         isUnlocked   = true
         scheduleExpiryTimer()
-        BiometricKeyStore.save(key)
+        let vaultID = DatabaseManager.shared.vaultID?.uuidString
+        BiometricKeyStore.save(key, for: vaultID)
         DatabaseManager.shared.flushToAppGroup()
         SecurityEventLogger.shared.flushPendingEvents()
         populateCredentialStore()

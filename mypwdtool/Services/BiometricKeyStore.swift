@@ -17,9 +17,15 @@ import CryptoKit
 enum BiometricKeyStore {
 
     private static let service     = "com.thibaultducray.mypwdtool.vault"
-    private static let account     = "master_key"
     /// Shared between the main app and all extensions via the App Group.
     private static let accessGroup = AppGroup.suiteName   // "group.com.thibaultducray.mypwdtool"
+
+    /// Returns the keychain account string for a given vault ID.
+    /// Falls back to "master_key" for the legacy single-vault case.
+    private static func account(for vaultID: String?) -> String {
+        guard let vaultID else { return "master_key" }
+        return "vault_key_\(vaultID)"
+    }
 
     // MARK: - Biometry availability
 
@@ -36,12 +42,12 @@ enum BiometricKeyStore {
 
     // MARK: - Key presence (no auth prompt)
 
-    /// Returns true if a key has been saved, without triggering a biometric prompt.
-    static var hasKey: Bool {
+    /// Returns true if a key has been saved for the given vault, without triggering a biometric prompt.
+    static func hasKey(for vaultID: String? = nil) -> Bool {
         let query: [String: Any] = [
             kSecClass as String:               kSecClassGenericPassword,
             kSecAttrService as String:         service,
-            kSecAttrAccount as String:         account,
+            kSecAttrAccount as String:         account(for: vaultID),
             kSecAttrAccessGroup as String:     accessGroup,
             // Do NOT show UI — errSecInteractionNotAllowed means the item exists
             // but is guarded by an access control we can't evaluate silently.
@@ -57,14 +63,15 @@ enum BiometricKeyStore {
 
     /// Persists the key so future unlocks can use biometrics instead of the master password.
     /// Call this immediately after every successful password-based unlock.
-    static func save(_ key: SymmetricKey) {
+    static func save(_ key: SymmetricKey, for vaultID: String? = nil) {
         let keyData = key.withUnsafeBytes { Data($0) }
+        let acct = account(for: vaultID)
 
         // Remove any stale item first (silently — skip auth UI for the delete).
         let deleteQuery: [String: Any] = [
             kSecClass as String:               kSecClassGenericPassword,
             kSecAttrService as String:         service,
-            kSecAttrAccount as String:         account,
+            kSecAttrAccount as String:         acct,
             kSecAttrAccessGroup as String:     accessGroup,
             kSecUseAuthenticationContext as String: { let c = LAContext(); c.interactionNotAllowed = true; return c }(),
         ]
@@ -73,7 +80,7 @@ enum BiometricKeyStore {
         let addQuery: [String: Any] = [
             kSecClass as String:          kSecClassGenericPassword,
             kSecAttrService as String:    service,
-            kSecAttrAccount as String:    account,
+            kSecAttrAccount as String:    acct,
             kSecAttrAccessGroup as String: accessGroup,
             kSecValueData as String:      keyData,
             // Readable only while the device is unlocked; never migrated off-device.
@@ -84,9 +91,9 @@ enum BiometricKeyStore {
 
     // MARK: - Load with biometric gate
 
-    /// Evaluates biometrics then returns the stored key.
+    /// Evaluates biometrics then returns the stored key for the given vault.
     /// Throws `LAError` (including `.userCancel`) or `BiometricError` on failure.
-    static func load(reason: String) async throws -> SymmetricKey {
+    static func load(reason: String, for vaultID: String? = nil) async throws -> SymmetricKey {
         let context = LAContext()
 
         var policyError: NSError?
@@ -106,7 +113,7 @@ enum BiometricKeyStore {
         let readQuery: [String: Any] = [
             kSecClass as String:                  kSecClassGenericPassword,
             kSecAttrService as String:            service,
-            kSecAttrAccount as String:            account,
+            kSecAttrAccount as String:            account(for: vaultID),
             kSecAttrAccessGroup as String:        accessGroup,
             kSecReturnData as String:             true,
             kSecMatchLimit as String:             kSecMatchLimitOne,
@@ -123,12 +130,12 @@ enum BiometricKeyStore {
 
     // MARK: - Clear
 
-    /// Removes the stored key, e.g. when the master password changes.
-    static func clear() {
+    /// Removes the stored key for the given vault, e.g. when the master password changes.
+    static func clear(for vaultID: String? = nil) {
         let query: [String: Any] = [
             kSecClass as String:               kSecClassGenericPassword,
             kSecAttrService as String:         service,
-            kSecAttrAccount as String:         account,
+            kSecAttrAccount as String:         account(for: vaultID),
             kSecAttrAccessGroup as String:     accessGroup,
             kSecUseAuthenticationContext as String: { let c = LAContext(); c.interactionNotAllowed = true; return c }(),
         ]

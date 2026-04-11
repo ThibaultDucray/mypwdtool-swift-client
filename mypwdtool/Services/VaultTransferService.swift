@@ -65,6 +65,10 @@ enum VaultTransferService {
               let targetVaultID  = targetDB.vaultID
         else { throw VaultTransferError.targetVaultNotSetup }
 
+        print("[Transfer] targetVault KDF salt prefix: \(targetParams.salt.prefix(4).map { String(format: "%02x", $0) }.joined())")
+        print("[Transfer] targetVault iterations: \(targetParams.iterations)")
+        print("[Transfer] targetVault wrappedDEK prefix: \(wrappedDEK.prefix(8).map { String(format: "%02x", $0) }.joined())")
+
         let targetKEK: SymmetricKey
         do {
             targetKEK = try CryptoManager.deriveKey(
@@ -81,6 +85,8 @@ enum VaultTransferService {
         } catch {
             throw VaultTransferError.wrongPassword
         }
+        let targetDEKBytes = targetDEK.withUnsafeBytes { Data($0) }
+        print("[Transfer] targetDEK prefix: \(targetDEKBytes.prefix(4).map { String(format: "%02x", $0) }.joined())")
 
         // MARK: 4 — Fetch source entry
         guard let entry = try DatabaseManager.shared.fetchAllEntries().first(where: { $0.id == entryID })
@@ -123,6 +129,25 @@ enum VaultTransferService {
         )
 
         try targetDB.upsertEntry(transcoded)
+
+        // MARK: 5.5 — Verify write: re-read entry from target and confirm encrypted fields survive
+        let stored = try targetDB.fetchAllEntries().first(where: { $0.id == entryID })
+        print("[Transfer] stored.encryptedPassword nil? \(stored?.encryptedPassword == nil)")
+        print("[Transfer] transcoded.encryptedPassword nil? \(transcoded.encryptedPassword == nil)")
+        print("[Transfer] sourceVaultID=\(sourceVaultID) targetVaultID=\(targetVaultID) entryID=\(entryID)")
+        if let blob = stored?.encryptedPassword {
+            let aad = CryptoManager.aad(vaultID: targetVaultID, entryID: entryID, fieldName: "password")
+            if let plain = try? CryptoManager.decrypt(blob, key: targetDEK, aad: aad) {
+                print("[Transfer] verify decrypt OK, pwd length=\(plain.count)")
+            } else {
+                print("[Transfer] verify decrypt FAILED")
+                throw VaultTransferError.transcodeFailure
+            }
+        } else if transcoded.encryptedPassword != nil {
+            print("[Transfer] WRITE FAILED: transcoded has password but stored doesn't")
+            throw VaultTransferError.transcodeFailure
+        }
+        print("[Transfer] encryptedTOTPSecret nil after write? \(stored?.encryptedTOTPSecret == nil)")
 
         // MARK: 6 — Transfer password history
         let history = (try? DatabaseManager.shared.fetchPasswordHistory(for: entryID)) ?? []

@@ -295,7 +295,7 @@ struct BackupView: View {
                 detail: "\(result.imported) imported, \(result.skipped) skipped")
             NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
             PasswordHealthViewModel.runInBackground()
-            successMessage = String(localized: "backup.import.result")
+            successMessage = String(localized: "\(result.imported) entries imported, \(result.skipped) skipped.")
         } catch {
             errorMessage = error.localizedDescription
         }

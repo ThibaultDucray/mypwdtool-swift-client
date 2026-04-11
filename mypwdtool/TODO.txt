@@ -10,11 +10,11 @@
 ├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
 │ P5  │ Device & Sync Control               │ Shipped ✓                                │
 ├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
-│ P6  │ HIBP Breach Check (k-anonymity)     │ Todo                                     │
+│ P6  │ HIBP Breach Check (k-anonymity)     │ Shipped ✓                                │
 ├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
 │ P7  │ Multiple Vaults                     │ Todo                                     │
 ├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
-│ P8  │ Minimal Secure Sharing (Opt-in)     │ Todo                                     │
+│ P8  │ Minimal Secure Sharing (Opt-in)     │ Not Todo                                 │
 └─────┴─────────────────────────────────────┴──────────────────────────────────────────┘
 
     Also shipped outside the P1–P8 list:
@@ -29,3 +29,13 @@ JSon import / export
   - No proprietary parser needed
   - Not adopting KeePass KDBX4 (very complex: Argon2, inner stream ciphers, XML inner layer) — can add KDBX import later as a separate feature
  
+ What would actually differentiate the app more:
+
+  - P7 Multiple Vaults — genuinely useful for power users (work vs personal, family vault), no external dependency, pure local value
+  - Passkey / WebAuthn storage — storing passkey metadata alongside entries, increasingly relevant
+  - Apple Watch companion — TOTP codes and password copy from wrist, niche but viral
+  - CSV/browser extension import polish — Chrome/Firefox/Safari export parsers, reduces onboarding friction significantly
+  - Emergency access — time-locked vault access for a trusted contact (local, no server needed if using iCloud Drive as the transport)
+ 
+   My recommendation: drop P8, implement P7 (Multiple Vaults) — it's the next logical step after sync, adds real value for anyone with work/personal separation, and the infrastructure is
+  already 80% there (one vault per DB file, sync is already stream-based).

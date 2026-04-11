@@ -36,7 +36,15 @@ final class DatabaseManager: ObservableObject {
     private(set) var isReadOnly: Bool = true
     private(set) var currentVaultURL: URL?
 
+    /// When true, `openCore` skips app-group sync and notifications.
+    /// Set for secondary (vault-transfer) instances.
+    var isSilent: Bool = false
+
     private init() {}
+
+    /// Creates a secondary, non-shared instance for vault-transfer operations.
+    /// Call `close()` when done.
+    static func secondary() -> DatabaseManager { DatabaseManager() }
 
     // MARK: - Vault location
 
@@ -53,12 +61,29 @@ final class DatabaseManager: ObservableObject {
 
     // MARK: - Open / Close
 
-    /// Opens (and creates if needed) the vault at the fixed sandbox location.
-    /// Extensions call this with readOnly: true — they cannot access the main app's
-    /// sandbox, so the call fails silently and the App Group copy is used instead.
+    /// Opens a specific vault file. Used when switching vaults.
+    @discardableResult
+    func openVault(at url: URL) -> Bool {
+        do {
+            try openCore(at: url, readOnly: false)
+            return true
+        } catch {
+            print("[DB] openVault failed: \(error)")
+            return false
+        }
+    }
+
+    /// Opens (and creates if needed) the vault at the active vault's location,
+    /// falling back to the fixed default path for backward compat and extensions.
     @discardableResult
     func openSavedVault(readOnly: Bool = false) -> Bool {
-        let url = DatabaseManager.defaultVaultURL
+        // Use the active vault from the registry when available (main app only)
+        let url: URL
+        if !readOnly, let activeURL = VaultRegistry.shared.activeVault?.url {
+            url = activeURL
+        } else {
+            url = DatabaseManager.defaultVaultURL
+        }
         // In an extension process the main app's Application Support is unreachable;
         // sqlite3_open_v2 will fail and we fall through to the App Group copy.
         if !readOnly || FileManager.default.fileExists(atPath: url.path) {
@@ -105,8 +130,8 @@ final class DatabaseManager: ObservableObject {
         currentVaultURL = url
         isOpen = true
         isReadOnly = readOnly
-        if !readOnly { copyVaultToAppGroup() }
-        NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
+        if !readOnly && !isSilent { copyVaultToAppGroup() }
+        if !isSilent { NotificationCenter.default.post(name: .databaseDidOpen, object: nil) }
     }
 
     func close() {
@@ -234,14 +259,29 @@ final class DatabaseManager: ObservableObject {
         }
 
         // Additive migrations — safe to run on every open; SQLite ignores duplicate columns.
-        let migrations = [
-            "ALTER TABLE entries ADD COLUMN websites TEXT;",
-            "ALTER TABLE entries ADD COLUMN encrypted_previous_password TEXT;",
-            "ALTER TABLE entries ADD COLUMN encrypted_totp_secret TEXT;",
-            "ALTER TABLE password_audit ADD COLUMN hibp_breach_count INTEGER;",
-            "ALTER TABLE password_audit ADD COLUMN hibp_checked_at TEXT;",
+        let migrations: [(table: String, column: String, ddl: String)] = [
+            ("entries",        "websites",                     "ALTER TABLE entries ADD COLUMN websites TEXT;"),
+            ("entries",        "encrypted_previous_password",  "ALTER TABLE entries ADD COLUMN encrypted_previous_password TEXT;"),
+            ("entries",        "encrypted_totp_secret",        "ALTER TABLE entries ADD COLUMN encrypted_totp_secret TEXT;"),
+            ("password_audit", "hibp_breach_count",            "ALTER TABLE password_audit ADD COLUMN hibp_breach_count INTEGER;"),
+            ("password_audit", "hibp_checked_at",              "ALTER TABLE password_audit ADD COLUMN hibp_checked_at TEXT;"),
         ]
-        for m in migrations { sqlite3_exec(db, m, nil, nil, nil) }
+        for m in migrations where !columnExists(m.column, in: m.table) {
+            sqlite3_exec(db, m.ddl, nil, nil, nil)
+        }
+    }
+
+    private func columnExists(_ column: String, in table: String) -> Bool {
+        let sql = "PRAGMA table_info(\(table));"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return false }
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            if let name = sqlite3_column_text(stmt, 1).map({ String(cString: $0) }), name == column {
+                return true
+            }
+        }
+        return false
     }
 
     // MARK: - Settings
@@ -650,11 +690,23 @@ final class DatabaseManager: ObservableObject {
     /// Bulk-upserts audit records in a single transaction.
     func upsertAuditRecords(_ records: [AuditRecord]) throws {
         guard !records.isEmpty else { return }
+        // ON CONFLICT DO UPDATE preserves hibp_breach_count / hibp_checked_at
+        // that were stored by a separate HIBP check — INSERT OR REPLACE would wipe them.
         let sql = """
-        INSERT OR REPLACE INTO password_audit
+        INSERT INTO password_audit
             (entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
              reuse_count, reused_entry_ids, reused_entry_names, audited_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?);
+        VALUES (?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(entry_id) DO UPDATE SET
+            is_weak             = excluded.is_weak,
+            is_reused           = excluded.is_reused,
+            is_outdated         = excluded.is_outdated,
+            strength_raw        = excluded.strength_raw,
+            days_since_rotation = excluded.days_since_rotation,
+            reuse_count         = excluded.reuse_count,
+            reused_entry_ids    = excluded.reused_entry_ids,
+            reused_entry_names  = excluded.reused_entry_names,
+            audited_at          = excluded.audited_at;
         """
         sqlite3_exec(db, "BEGIN;", nil, nil, nil)
         var stmt: OpaquePointer?
@@ -706,7 +758,8 @@ final class DatabaseManager: ObservableObject {
     func fetchAllAuditRecords() -> [AuditRecord] {
         let sql = """
         SELECT entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
-               reuse_count, reused_entry_ids, reused_entry_names, audited_at
+               reuse_count, reused_entry_ids, reused_entry_names, audited_at,
+               hibp_breach_count, hibp_checked_at
         FROM password_audit;
         """
         var stmt: OpaquePointer?
@@ -732,13 +785,24 @@ final class DatabaseManager: ObservableObject {
                 try? dec.decode([String].self, from: $0)
             } ?? []
             guard let dateStr = col(stmt, 9), let date = fromISO8601(dateStr) else { continue }
+            let hibpCount: Int? = sqlite3_column_type(stmt, 10) != SQLITE_NULL
+                ? Int(sqlite3_column_int(stmt, 10)) : nil
+            let hibpCheckedAt: Date? = col(stmt, 11).flatMap { fromISO8601($0) }
             results.append(AuditRecord(
                 entryID: entryID, isWeak: isWeak, isReused: isReused, isOutdated: isOutdated,
                 strengthRaw: strengthRaw, daysSinceRotation: daysSince, reuseCount: reuseCount,
-                reusedEntryIDs: reusedIDs, reusedEntryNames: reusedNames, auditedAt: date
+                reusedEntryIDs: reusedIDs, reusedEntryNames: reusedNames, auditedAt: date,
+                hibpBreachCount: hibpCount, hibpCheckedAt: hibpCheckedAt
             ))
         }
         return results
+    }
+
+    /// Deletes audit rows whose entry_id has no matching row in entries.
+    /// Removes cross-vault contamination left by a vault-switch bug.
+    func purgeOrphanedAuditRecords() {
+        let sql = "DELETE FROM password_audit WHERE entry_id NOT IN (SELECT id FROM entries);"
+        sqlite3_exec(db, sql, nil, nil, nil)
     }
 
     func fetchAuditRecord(for entryID: UUID) -> AuditRecord? {

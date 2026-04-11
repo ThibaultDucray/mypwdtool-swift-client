@@ -1,7 +1,9 @@
 import SwiftUI
 
 extension Notification.Name {
-    static let newEntryRequested = Notification.Name("newEntryRequested")
+    static let newEntryRequested    = Notification.Name("newEntryRequested")
+    static let manageVaultsRequested = Notification.Name("manageVaultsRequested")
+    static let settingsRequested    = Notification.Name("settingsRequested")
 }
 
 // MARK: - Commands
@@ -19,10 +21,22 @@ struct AppCommands: Commands {
         }
 
         CommandGroup(after: .newItem) {
+            Button("Manage Vaults…") {
+                NotificationCenter.default.post(name: .manageVaultsRequested, object: nil)
+            }
+            Divider()
             Button("Lock Vault") {
                 MasterPasswordManager.shared.lock()
             }
             .keyboardShortcut("l", modifiers: [.command, .shift])
+        }
+
+        // MARK: App menu — Settings (opens sheet, not native window)
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") {
+                NotificationCenter.default.post(name: .settingsRequested, object: nil)
+            }
+            .keyboardShortcut(",", modifiers: .command)
         }
 
         // MARK: Window menu — reopen after closing
@@ -40,6 +54,7 @@ struct mypwdtoolApp: App {
 
     @ObservedObject private var mpManager = MasterPasswordManager.shared
     @ObservedObject private var db        = DatabaseManager.shared
+    @ObservedObject private var vaultRegistry = VaultRegistry.shared
     @AppStorage("appLanguage") private var appLanguage: String = ""
 
     // Changing this ID forces SwiftUI to destroy and recreate the entire view
@@ -51,6 +66,8 @@ struct mypwdtoolApp: App {
         // Apply stored language BEFORE the first view render so the bundle
         // returns the right lproj from the very first draw.
         Self.applyLanguage(UserDefaults.standard.string(forKey: "appLanguage") ?? "")
+        // Register existing vault.mpt as "Personal" on first launch
+        VaultRegistry.shared.migrateDefaultVaultIfNeeded()
         DatabaseManager.shared.openSavedVault()
     }
 
@@ -74,6 +91,7 @@ struct mypwdtoolApp: App {
                 .id(refreshKey)               // recreate tree on language change
                 .environmentObject(mpManager)
                 .environmentObject(db)
+                .environmentObject(vaultRegistry)
                 .environment(\.locale, locale) // keeps date/number formatting in sync
                 .onChange(of: appLanguage) { _, newCode in
                     Self.applyLanguage(newCode)
@@ -103,6 +121,7 @@ struct mypwdtoolApp: App {
 struct RootView: View {
     @EnvironmentObject private var mpManager: MasterPasswordManager
     @EnvironmentObject private var db: DatabaseManager
+    @EnvironmentObject private var vaultRegistry: VaultRegistry
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -133,5 +152,16 @@ struct RootView: View {
                 break
             }
         }
+        .onChange(of: vaultRegistry.activeVaultID) { _, _ in
+            switchVault()
+        }
+    }
+
+    private func switchVault() {
+        SyncManager.shared.stopEngine()
+        mpManager.vaultDidChange()   // locks vault, clears DEK
+        guard let vault = vaultRegistry.activeVault else { return }
+        db.openVault(at: vault.url)
+        // mpManager is now locked — RootView shows MasterPasswordView automatically
     }
 }

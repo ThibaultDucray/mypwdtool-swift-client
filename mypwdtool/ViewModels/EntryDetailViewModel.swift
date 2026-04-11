@@ -70,6 +70,11 @@ final class EntryDetailViewModel: ObservableObject {
         return false
     }
 
+    var entryID: UUID? {
+        if case .edit(let entry) = mode { return entry.id }
+        return nil
+    }
+
     // MARK: - Init
 
     init(mode: Mode) {

@@ -35,10 +35,15 @@ final class PasswordHealthViewModel: ObservableObject {
 
     // MARK: - Load (instant from DB + background refresh)
 
+    private var refreshTask: Task<Void, Never>?
+
     func load() {
         errorMessage = nil
-        loadFromDB()
+        loadFromDB(purgeFirst: true)
         if issues.isEmpty { isLoading = true }
+        // Cancel any stuck/previous refresh so an explicit Refresh always starts fresh
+        refreshTask?.cancel()
+        isRefreshing = false
         startBackgroundRefresh()
     }
 
@@ -59,6 +64,7 @@ final class PasswordHealthViewModel: ObservableObject {
                   let entries = try? db.fetchAllEntries().filter({ $0.entryType == .login })
             else { return }
             let rotationDates = db.fetchLatestPasswordChangeDates()
+            let capturedVaultID = vaultID   // snapshot — validate before writing
 
             Task.detached(priority: .utility) {
                 do {
@@ -67,6 +73,8 @@ final class PasswordHealthViewModel: ObservableObject {
                         vaultID: vaultID, rotationDates: rotationDates
                     )
                     await MainActor.run {
+                        // Discard results if the active vault changed while we were working
+                        guard DatabaseManager.shared.vaultID == capturedVaultID else { return }
                         PasswordHealthViewModel.persistAuditRecordsStatic(result)
                     }
                 } catch {
@@ -78,9 +86,10 @@ final class PasswordHealthViewModel: ObservableObject {
 
     // MARK: - Private: load from DB (main actor, fast)
 
-    private func loadFromDB() {
+    private func loadFromDB(purgeFirst: Bool = false) {
         let db = DatabaseManager.shared
         guard db.isOpen else { return }
+        if purgeFirst { db.purgeOrphanedAuditRecords() }
         let records = db.fetchAllAuditRecords()
         guard !records.isEmpty else { return }
 
@@ -125,20 +134,29 @@ final class PasswordHealthViewModel: ObservableObject {
             isRefreshing = false
             return
         }
-        let rotationDates = db.fetchLatestPasswordChangeDates()
+        let rotationDates   = db.fetchLatestPasswordChangeDates()
+        let capturedVaultID = vaultID
 
-        Task.detached(priority: .utility) { [weak self] in
+        refreshTask = Task.detached(priority: .utility) { [weak self] in
             do {
                 let result = try buildPasswordIssues(
                     entries: entries, key: key,
                     vaultID: vaultID, rotationDates: rotationDates
                 )
+                guard !Task.isCancelled else { return }
                 await MainActor.run { [weak self] in
-                    self?.issues        = result
-                    self?.isLoading     = false
-                    self?.isRefreshing  = false
-                    self?.lastAuditedAt = Date()
+                    guard let self else { return }
+                    guard DatabaseManager.shared.vaultID == capturedVaultID else {
+                        self.isLoading    = false
+                        self.isRefreshing = false
+                        return
+                    }
+                    // Persist first, then reload from DB so HIBP columns are included
                     PasswordHealthViewModel.persistAuditRecordsStatic(result)
+                    self.loadFromDB()
+                    self.isLoading     = false
+                    self.isRefreshing  = false
+                    self.lastAuditedAt = Date()
                 }
             } catch {
                 await MainActor.run { [weak self] in
@@ -222,31 +240,36 @@ final class PasswordHealthViewModel: ObservableObject {
                                                               key: capturedKey, aad: aad) else {
                     // Only update progress every 5 entries to avoid toolbar churn
                     if idx % 5 == 0 {
-                        await MainActor.run { self?.breachCheckProgress = idx + 1 }
+                        let progress = idx + 1
+                        await MainActor.run { [weak self] in self?.breachCheckProgress = progress }
                     }
                     continue
                 }
 
-                var count = 0
+                let count: Int
                 do {
                     count = try await HIBPService.checkPassword(plain)
                 } catch {
                     // Network error — skip this entry, keep going
+                    count = 0
                 }
 
+                let finalCount = count
+                let entryID    = candidate.entryID
+                let entryName  = candidate.entryName
+                let isLast     = idx == candidates.count - 1
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    DatabaseManager.shared.saveHIBPResult(for: candidate.entryID, breachCount: count)
-                    if let i = self.issues.firstIndex(where: { $0.entryID == candidate.entryID }) {
-                        self.issues[i].hibpBreachCount = count
+                    DatabaseManager.shared.saveHIBPResult(for: entryID, breachCount: finalCount)
+                    if let i = self.issues.firstIndex(where: { $0.entryID == entryID }) {
+                        self.issues[i].hibpBreachCount = finalCount
                         self.issues[i].hibpCheckedAt   = Date()
                     }
-                    if count > 0 {
-                        SecurityEventLogger.shared.log(.breachedPasswordFound,
-                                                       detail: candidate.entryName)
+                    if finalCount > 0 {
+                        SecurityEventLogger.shared.log(.breachedPasswordFound, detail: entryName)
                     }
                     // Throttle UI updates: publish progress every 5 entries or on last one
-                    if idx % 5 == 0 || idx == candidates.count - 1 {
+                    if idx % 5 == 0 || isLast {
                         self.breachCheckProgress = idx + 1
                     }
                 }

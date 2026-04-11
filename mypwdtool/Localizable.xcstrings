@@ -51,6 +51,16 @@
     "%lld entries imported from CSV." : {
 
     },
+    "%lld entries imported, %lld skipped." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld entries imported, %2$lld skipped."
+          }
+        }
+      }
+    },
     "%lld hours" : {
       "localizations" : {
         "de" : {
@@ -312,6 +322,9 @@
           }
         }
       }
+    },
+    "Active" : {
+
     },
     "Activity Log" : {
       "localizations" : {
@@ -610,16 +623,6 @@
         }
       }
     },
-    "backup.import.result" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld entries imported, %2$lld skipped."
-          }
-        }
-      }
-    },
     "backup.section.title" : {
       "localizations" : {
         "de" : {
@@ -743,6 +746,12 @@
           }
         }
       }
+    },
+    "Cannot delete the last vault. Create another vault first." : {
+
+    },
+    "Cannot open the target vault file" : {
+
     },
     "Cards" : {
       "localizations" : {
@@ -1006,6 +1015,12 @@
         }
       }
     },
+    "Copy" : {
+
+    },
+    "Copy / Move to another vault…" : {
+
+    },
     "Copy code" : {
       "localizations" : {
         "de" : {
@@ -1033,6 +1048,9 @@
           }
         }
       }
+    },
+    "Copy to Vault" : {
+
     },
     "Create" : {
       "localizations" : {
@@ -1375,6 +1393,9 @@
         }
       }
     },
+    "Delete \"%@\"?" : {
+
+    },
     "Delete this entry?" : {
       "localizations" : {
         "de" : {
@@ -1402,6 +1423,15 @@
           }
         }
       }
+    },
+    "Delete…" : {
+
+    },
+    "Destination vault" : {
+
+    },
+    "Destination vault password" : {
+
     },
     "Details" : {
       "extractionState" : "stale",
@@ -1686,6 +1716,9 @@
         }
       }
     },
+    "e.g. Work, Family, Personal" : {
+
+    },
     "Each field is independently encrypted with its own authenticated context (vault ID · entry ID · field name), preventing cross-entry substitution attacks." : {
       "localizations" : {
         "de" : {
@@ -1713,6 +1746,9 @@
           }
         }
       }
+    },
+    "Each vault is a separate encrypted file with its own master password and sync settings." : {
+
     },
     "Échec de la dérivation de clé" : {
       "localizations" : {
@@ -1905,6 +1941,12 @@
         }
       }
     },
+    "Entry" : {
+
+    },
+    "Entry copied to \"%@\"." : {
+
+    },
     "Entry created" : {
       "localizations" : {
         "en" : {
@@ -1924,6 +1966,9 @@
           }
         }
       }
+    },
+    "Entry moved to \"%@\"." : {
+
     },
     "Entry name" : {
       "localizations" : {
@@ -1952,6 +1997,9 @@
           }
         }
       }
+    },
+    "Entry not found in source vault" : {
+
     },
     "Entry updated" : {
       "localizations" : {
@@ -2048,6 +2096,9 @@
           }
         }
       }
+    },
+    "Failed to re-encrypt entry data" : {
+
     },
     "Fair" : {
       "localizations" : {
@@ -2802,6 +2853,15 @@
         }
       }
     },
+    "Manage Vaults" : {
+
+    },
+    "Manage vaults…" : {
+
+    },
+    "Manage Vaults…" : {
+
+    },
     "Master password" : {
       "localizations" : {
         "de" : {
@@ -2845,6 +2905,9 @@
           }
         }
       }
+    },
+    "Master password of %@" : {
+
     },
     "Messages are deleted from the server once acknowledged by all recipients." : {
       "localizations" : {
@@ -2931,6 +2994,15 @@
           }
         }
       }
+    },
+    "Move" : {
+
+    },
+    "Move (delete from this vault after copying)" : {
+
+    },
+    "Move to Vault" : {
+
     },
     "My iPhone" : {
       "localizations" : {
@@ -3243,6 +3315,12 @@
           }
         }
       }
+    },
+    "New vault" : {
+
+    },
+    "New Vault" : {
+
     },
     "New Window" : {
       "localizations" : {
@@ -4054,6 +4132,9 @@
         }
       }
     },
+    "Personal" : {
+
+    },
     "Plain export (.json)" : {
       "localizations" : {
         "en" : {
@@ -4146,7 +4227,16 @@
         }
       }
     },
+    "Rename Vault" : {
+
+    },
+    "Rename…" : {
+
+    },
     "Replace existing 2FA secret?" : {
+
+    },
+    "Required to re-encrypt the entry for the destination vault." : {
 
     },
     "Requires: `pip install cryptography`" : {
@@ -4494,6 +4584,9 @@
         }
       }
     },
+    "Settings…" : {
+
+    },
     "Shows the pairing code to scan on the new device." : {
       "localizations" : {
         "de" : {
@@ -4549,6 +4642,9 @@
           }
         }
       }
+    },
+    "Source vault is locked" : {
+
     },
     "SQLite (local)" : {
       "extractionState" : "manual",
@@ -4639,10 +4735,16 @@
         }
       }
     },
+    "Success" : {
+
+    },
     "Suspend %@" : {
 
     },
     "Suspended" : {
+
+    },
+    "Switch to this vault" : {
 
     },
     "Sync" : {
@@ -4836,6 +4938,9 @@
         }
       }
     },
+    "Target vault has not been set up yet — unlock it at least once first" : {
+
+    },
     "The current 2FA secret will be permanently removed." : {
 
     },
@@ -4988,6 +5093,9 @@
           }
         }
       }
+    },
+    "The vault file and all its contents will be permanently deleted. This cannot be undone." : {
+
     },
     "This device" : {
       "localizations" : {
@@ -5486,6 +5594,9 @@
         }
       }
     },
+    "Vault name" : {
+
+    },
     "Vault not initialized" : {
       "localizations" : {
         "de" : {
@@ -5533,6 +5644,9 @@
           }
         }
       }
+    },
+    "Vaults" : {
+
     },
     "Vérification…" : {
       "localizations" : {
@@ -5834,6 +5948,9 @@
           }
         }
       }
+    },
+    "Wrong password for the target vault" : {
+
     },
     "You have unsaved changes. Discard them?" : {
       "localizations" : {

@@ -5,34 +5,53 @@ import Security
 
 final class SyncStore {
 
-    static let shared = SyncStore()
+    /// Returns the store for the currently active vault.
+    /// SyncManager always calls this at the start of each operation, so vault
+    /// switches are picked up automatically without restarting SyncManager.
+    static var shared: SyncStore {
+        let vaultID = VaultRegistry.shared.activeVault?.id
+        return SyncStore(vaultID: vaultID)
+    }
 
     private let defaults = UserDefaults.standard
     private let keychainService = "com.thibaultducray.mypwdtool.sync"
 
-    private init() {}
+    /// nil = default vault (legacy unprefixed keys); non-nil = additional vault
+    private let vaultID: UUID?
 
-    // MARK: - UserDefaults keys
+    init(vaultID: UUID?) {
+        self.vaultID = vaultID
+    }
 
-    private enum Keys {
-        static let isEnabled       = "sync_enabled"
-        static let serverURL       = "sync_server_url"
-        static let streamId        = "sync_stream_id"
-        static let deviceId        = "sync_device_id"
-        static let inboxId         = "sync_inbox_id"
-        static let deviceName      = "sync_device_name"
-        static let peers           = "sync_peers"
-        static let cursor          = "sync_cursor"
-        static let senderCounter   = "sync_sender_counter"
-        static let appliedEvents   = "sync_applied_events"
-        static let lastSyncAt      = "sync_last_sync_at"
+    // MARK: - UserDefaults keys (vault-scoped)
+
+    private func key(_ base: String) -> String {
+        guard let id = vaultID else { return base }   // default vault: keep old keys
+        return "\(base)_\(id.uuidString)"
+    }
+
+    // Computed key names — scoped by vault when non-default
+    private var kIsEnabled:      String { key("sync_enabled") }
+    private var kStreamId:       String { key("sync_stream_id") }
+    private var kDeviceId:       String { key("sync_device_id") }
+    private var kInboxId:        String { key("sync_inbox_id") }
+    private var kDeviceName:     String { key("sync_device_name") }
+    private var kPeers:          String { key("sync_peers") }
+    private var kCursor:         String { key("sync_cursor") }
+    private var kSenderCounter:  String { key("sync_sender_counter") }
+    private var kAppliedEvents:  String { key("sync_applied_events") }
+    private var kLastSyncAt:     String { key("sync_last_sync_at") }
+
+    private var keychainSuffix: String {
+        guard let id = vaultID else { return "" }
+        return "_\(id.uuidString)"
     }
 
     // MARK: - Non-sensitive (UserDefaults)
 
     var isEnabled: Bool {
-        get { defaults.bool(forKey: Keys.isEnabled) }
-        set { defaults.set(newValue, forKey: Keys.isEnabled) }
+        get { defaults.bool(forKey: kIsEnabled) }
+        set { defaults.set(newValue, forKey: kIsEnabled) }
     }
 
     var serverURL: String {
@@ -44,59 +63,57 @@ final class SyncStore {
 #endif
         }
         set { }
-        //get { defaults.string(forKey: Keys.serverURL) ?? "" }
-        //set { defaults.set(newValue, forKey: Keys.serverURL) }
     }
 
     var streamId: String {
-        get { defaults.string(forKey: Keys.streamId) ?? "" }
-        set { defaults.set(newValue, forKey: Keys.streamId) }
+        get { defaults.string(forKey: kStreamId) ?? "" }
+        set { defaults.set(newValue, forKey: kStreamId) }
     }
 
     var deviceId: String {
-        get { defaults.string(forKey: Keys.deviceId) ?? "" }
-        set { defaults.set(newValue, forKey: Keys.deviceId) }
+        get { defaults.string(forKey: kDeviceId) ?? "" }
+        set { defaults.set(newValue, forKey: kDeviceId) }
     }
 
     var inboxId: String {
-        get { defaults.string(forKey: Keys.inboxId) ?? "" }
-        set { defaults.set(newValue, forKey: Keys.inboxId) }
+        get { defaults.string(forKey: kInboxId) ?? "" }
+        set { defaults.set(newValue, forKey: kInboxId) }
     }
 
     var deviceName: String {
-        get { defaults.string(forKey: Keys.deviceName) ?? "" }
-        set { defaults.set(newValue, forKey: Keys.deviceName) }
+        get { defaults.string(forKey: kDeviceName) ?? "" }
+        set { defaults.set(newValue, forKey: kDeviceName) }
     }
 
     var peers: [SyncPeer] {
         get {
-            guard let data = defaults.data(forKey: Keys.peers) else { return [] }
+            guard let data = defaults.data(forKey: kPeers) else { return [] }
             return (try? JSONDecoder().decode([SyncPeer].self, from: data)) ?? []
         }
         set {
             let data = try? JSONEncoder().encode(newValue)
-            defaults.set(data, forKey: Keys.peers)
+            defaults.set(data, forKey: kPeers)
         }
     }
 
     var cursor: String {
-        get { defaults.string(forKey: Keys.cursor) ?? "" }
-        set { defaults.set(newValue, forKey: Keys.cursor) }
+        get { defaults.string(forKey: kCursor) ?? "" }
+        set { defaults.set(newValue, forKey: kCursor) }
     }
 
     var senderCounter: Int {
-        get { defaults.integer(forKey: Keys.senderCounter) }
-        set { defaults.set(newValue, forKey: Keys.senderCounter) }
+        get { defaults.integer(forKey: kSenderCounter) }
+        set { defaults.set(newValue, forKey: kSenderCounter) }
     }
 
     var lastSyncAt: Date? {
-        let interval = defaults.double(forKey: Keys.lastSyncAt)
+        let interval = defaults.double(forKey: kLastSyncAt)
         guard interval > 0 else { return nil }
         return Date(timeIntervalSince1970: interval)
     }
 
     func setLastSyncAt(_ date: Date) {
-        defaults.set(date.timeIntervalSince1970, forKey: Keys.lastSyncAt)
+        defaults.set(date.timeIntervalSince1970, forKey: kLastSyncAt)
     }
 
     // MARK: - Applied event IDs (anti-replay)
@@ -105,7 +122,7 @@ final class SyncStore {
 
     private func loadAppliedEvents() -> [String] {
         if let cached = _appliedEvents { return cached }
-        guard let data = defaults.data(forKey: Keys.appliedEvents) else {
+        guard let data = defaults.data(forKey: kAppliedEvents) else {
             _appliedEvents = []
             return []
         }
@@ -117,7 +134,7 @@ final class SyncStore {
     private func persistAppliedEvents(_ events: [String]) {
         _appliedEvents = events
         let data = try? JSONEncoder().encode(events)
-        defaults.set(data, forKey: Keys.appliedEvents)
+        defaults.set(data, forKey: kAppliedEvents)
     }
 
     func hasApplied(eventId: String) -> Bool {
@@ -144,45 +161,25 @@ final class SyncStore {
         return next
     }
 
-    // MARK: - Keychain (sensitive)
+    // MARK: - Keychain (sensitive, vault-scoped account names)
 
-    private enum KeychainAccount {
-        static let sendToken = "send_token"
-        static let recvToken = "recv_token"
-        static let sgk       = "sgk"
-    }
+    private var kcSendToken: String { "send_token\(keychainSuffix)" }
+    private var kcRecvToken: String { "recv_token\(keychainSuffix)" }
+    private var kcSGK:       String { "sgk\(keychainSuffix)" }
 
     var sendToken: String? {
-        get { keychainReadString(account: KeychainAccount.sendToken) }
-        set {
-            if let v = newValue {
-                keychainWriteString(v, account: KeychainAccount.sendToken)
-            } else {
-                keychainDelete(account: KeychainAccount.sendToken)
-            }
-        }
+        get { keychainReadString(account: kcSendToken) }
+        set { newValue != nil ? keychainWriteString(newValue!, account: kcSendToken) : keychainDelete(account: kcSendToken) }
     }
 
     var recvToken: String? {
-        get { keychainReadString(account: KeychainAccount.recvToken) }
-        set {
-            if let v = newValue {
-                keychainWriteString(v, account: KeychainAccount.recvToken)
-            } else {
-                keychainDelete(account: KeychainAccount.recvToken)
-            }
-        }
+        get { keychainReadString(account: kcRecvToken) }
+        set { newValue != nil ? keychainWriteString(newValue!, account: kcRecvToken) : keychainDelete(account: kcRecvToken) }
     }
 
     var sgk: Data? {
-        get { keychainReadData(account: KeychainAccount.sgk) }
-        set {
-            if let v = newValue {
-                keychainWriteData(v, account: KeychainAccount.sgk)
-            } else {
-                keychainDelete(account: KeychainAccount.sgk)
-            }
-        }
+        get { keychainReadData(account: kcSGK) }
+        set { newValue != nil ? keychainWriteData(newValue!, account: kcSGK) : keychainDelete(account: kcSGK) }
     }
 
     // MARK: - Computed: isConfigured
@@ -202,16 +199,15 @@ final class SyncStore {
 
     func clearAll() {
         isEnabled = false
-        defaults.removeObject(forKey: Keys.serverURL)
-        defaults.removeObject(forKey: Keys.streamId)
-        defaults.removeObject(forKey: Keys.deviceId)
-        defaults.removeObject(forKey: Keys.inboxId)
-        defaults.removeObject(forKey: Keys.deviceName)
-        defaults.removeObject(forKey: Keys.peers)
-        defaults.removeObject(forKey: Keys.cursor)
-        defaults.removeObject(forKey: Keys.senderCounter)
-        defaults.removeObject(forKey: Keys.appliedEvents)
-        defaults.removeObject(forKey: Keys.lastSyncAt)
+        defaults.removeObject(forKey: kStreamId)
+        defaults.removeObject(forKey: kDeviceId)
+        defaults.removeObject(forKey: kInboxId)
+        defaults.removeObject(forKey: kDeviceName)
+        defaults.removeObject(forKey: kPeers)
+        defaults.removeObject(forKey: kCursor)
+        defaults.removeObject(forKey: kSenderCounter)
+        defaults.removeObject(forKey: kAppliedEvents)
+        defaults.removeObject(forKey: kLastSyncAt)
         _appliedEvents = nil
         sendToken = nil
         recvToken = nil

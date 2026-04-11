@@ -14,6 +14,7 @@ struct EntryDetailView: View {
     @State private var showTOTPClearConfirm = false
     @State private var pendingQRScan = false   // true = confirm is for QR replace, false = clear
     @State private var copiedField: String? = nil
+    @State private var showVaultTransfer = false
 
     init(mode: EntryDetailViewModel.Mode,
          onSaved: ((UUID) -> Void)? = nil,
@@ -93,7 +94,8 @@ struct EntryDetailView: View {
                                     showHistory: $showHistory,
                                     showQRScanner: $showQRScanner,
                                     showTOTPClearConfirm: $showTOTPClearConfirm,
-                                    pendingQRScan: $pendingQRScan))
+                                    pendingQRScan: $pendingQRScan,
+                                    showVaultTransfer: $showVaultTransfer))
     }
 
     // MARK: - Lifecycle
@@ -486,6 +488,15 @@ struct EntryDetailView: View {
                 Text("Created at: \(viewModel.createdAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
                 Text("Updated at: \(viewModel.updatedAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
             }
+            if VaultRegistry.shared.vaults.count > 1 {
+                Section {
+                    Button {
+                        showVaultTransfer = true
+                    } label: {
+                        Label("Copy / Move to another vault…", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                }
+            }
         }
     }
 
@@ -669,6 +680,7 @@ private struct EntryDetailSheets: ViewModifier {
     @Binding var showQRScanner: Bool
     @Binding var showTOTPClearConfirm: Bool
     @Binding var pendingQRScan: Bool
+    @Binding var showVaultTransfer: Bool
 
     private var errorBinding: Binding<Bool> {
         Binding(
@@ -722,5 +734,14 @@ private struct EntryDetailSheets: ViewModifier {
                 }
             }
             #endif
+            .sheet(isPresented: $showVaultTransfer) {
+                if let entryID = viewModel.entryID {
+                    VaultTransferView(entryID: entryID, entryName: viewModel.name)
+                        .environmentObject(VaultRegistry.shared)
+                        #if os(macOS)
+                        .frame(minWidth: 400, minHeight: 300)
+                        #endif
+                }
+            }
     }
 }

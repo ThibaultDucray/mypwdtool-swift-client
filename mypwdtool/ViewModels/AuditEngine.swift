@@ -19,7 +19,7 @@ struct PasswordIssue: Identifiable, Sendable {
     var hibpCheckedAt:   Date? = nil
 
     var isBreached: Bool { (hibpBreachCount ?? 0) > 0 }
-    nonisolated var hasAnyIssue: Bool { isWeak || isReused || isOutdated || isBreached }
+    nonisolated var hasAnyIssue: Bool { isWeak || isReused || isOutdated || (hibpBreachCount ?? 0) > 0 }
 }
 
 // MARK: - buildPasswordIssues

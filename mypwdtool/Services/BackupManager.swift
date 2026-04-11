@@ -19,6 +19,13 @@ enum BackupError: LocalizedError {
     }
 }
 
+// MARK: - BackupPasswordHistoryEntry
+
+struct BackupPasswordHistoryEntry: Codable {
+    let password:   String
+    let changed_at: String
+}
+
 // MARK: - BackupEntry
 // Plaintext model used inside the backup payload.
 // snake_case keys match the JSON output directly.
@@ -37,6 +44,7 @@ struct BackupEntry: Codable {
     let card_expiry:      String?
     let card_cvv:         String?
     let totp_secret:      String?
+    let password_history: [BackupPasswordHistoryEntry]?
     let created_at:       String
     let updated_at:       String
 }
@@ -201,6 +209,18 @@ enum BackupManager {
                     blob, key: key,
                     aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: field))
             }
+            let historyRows = (try? db.fetchPasswordHistory(for: entry.id)) ?? []
+            let passwordHistory: [BackupPasswordHistoryEntry]? = historyRows.isEmpty ? nil : historyRows.compactMap { row in
+                guard let plain = try? CryptoManager.decrypt(
+                    row.encryptedPassword, key: key,
+                    aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
+                else { return nil }
+                return BackupPasswordHistoryEntry(
+                    password:   plain,
+                    changed_at: iso8601.string(from: row.changedAt)
+                )
+            }
+
             return BackupEntry(
                 id:                entry.id.uuidString,
                 name:              entry.name,
@@ -215,6 +235,7 @@ enum BackupManager {
                 card_expiry:       dec(entry.encryptedCardExpiry,        field: "card_expiry"),
                 card_cvv:          dec(entry.encryptedCardCVV,           field: "card_cvv"),
                 totp_secret:       dec(entry.encryptedTOTPSecret,        field: "totp_secret"),
+                password_history:  passwordHistory,
                 created_at:        iso8601.string(from: entry.createdAt),
                 updated_at:        iso8601.string(from: entry.updatedAt)
             )
@@ -308,6 +329,21 @@ enum BackupManager {
             )
             try db.insertEntry(entry)
             SyncManager.shared.enqueueUpsert(entry)
+
+            // Restore password history
+            if let history = be.password_history {
+                for h in history {
+                    guard let encPwd = try? enc(h.password, field: "password") else { continue }
+                    let changedAt = iso8601.date(from: h.changed_at) ?? Date()
+                    let row = PasswordHistoryEntry(
+                        entryId:           entryID,
+                        encryptedPassword: encPwd,
+                        changedAt:         changedAt
+                    )
+                    try? db.insertPasswordHistory(row)
+                }
+            }
+
             imported += 1
         }
         return BackupImportResult(imported: imported, skipped: skipped)

@@ -78,7 +78,7 @@ struct SyncSettingsView: View {
             }
             Button("Cancel", role: .cancel) { peerToRevoke = nil }
         } message: {
-            Text("syncsettings.message.revocation")
+            Text(String(format: String(localized: "syncsettings.message.revocation"), peerToRevoke?.deviceName ?? ""))
         }
         .alert("Error", isPresented: Binding(
             get: { errorMessage != nil },

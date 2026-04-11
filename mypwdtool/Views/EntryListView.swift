@@ -65,6 +65,8 @@ struct EntryListView: View {
     @State private var entryToDelete: Entry?
     @State private var showSettings         = false
     @State private var showHealthAudit      = false
+    @State private var showVaultManager     = false
+    @EnvironmentObject private var vaultRegistry: VaultRegistry
     /// Entry to select once the health-audit sheet has fully dismissed.
     @State private var pendingHealthEntryID: UUID? = nil
 
@@ -122,6 +124,12 @@ struct EntryListView: View {
         .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
         .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in
             showCreateSheet = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .manageVaultsRequested)) { _ in
+            showVaultManager = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .settingsRequested)) { _ in
+            showSettings = true
         }
         // When listSelection changes, check for unsaved changes before accepting
         .onChange(of: listSelection) { _, new in
@@ -230,8 +238,12 @@ struct EntryListView: View {
             }
             entryList
         }
-        .navigationTitle("Vault")
+        .navigationTitle(vaultRegistry.activeVault?.name ?? "Vault")
         .toolbar { sidebarToolbar }
+        .sheet(isPresented: $showVaultManager) {
+            VaultManagerView()
+                .environmentObject(vaultRegistry)
+        }
         .confirmationDialog("Delete this entry?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 if let entry = entryToDelete {
@@ -402,16 +414,20 @@ struct EntryListView: View {
                 Image(systemName: "plus")
             }
 
-            Button { showSettings = true } label: {
-                Image(systemName: "gearshape")
-            }
-
             Button { showHealthAudit = true } label: {
                 Image(systemName: "checkmark.shield")
             }
             .help("Password Health")
 
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape")
+            }
+
             Menu {
+                Button { showVaultManager = true } label: {
+                    Label("Manage vaults…", systemImage: "lock.doc")
+                }
+                Divider()
                 Button(role: .destructive) {
                     MasterPasswordManager.shared.lock()
                 } label: {
@@ -422,17 +438,8 @@ struct EntryListView: View {
             }
         }
         #else
-        // macOS: "New" as a labelled primary action; Sort + Settings in secondary
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                showCreateSheet = true
-            } label: {
-                Label("New", systemImage: "plus")
-            }
-            .keyboardShortcut("n", modifiers: [.command])
-            .help("New Entry")
-        }
-
+        // macOS: all actions in secondaryAction so overflow order is predictable.
+        // Left→right: Sort · New · Health · Settings · Vaults
         ToolbarItemGroup(placement: .secondaryAction) {
             Menu {
                 ForEach(SortOption.allCases) { option in
@@ -451,15 +458,30 @@ struct EntryListView: View {
                 Label("Sort", systemImage: "arrow.up.arrow.down")
             }
 
+            Button {
+                showCreateSheet = true
+            } label: {
+                Label("New", systemImage: "plus")
+            }
+            .keyboardShortcut("n", modifiers: [.command])
+            .help("New Entry")
+
             Button { showHealthAudit = true } label: {
                 Image(systemName: "checkmark.shield")
             }
             .help("Password Health")
 
-            Button { showSettings = true } label: {
+            Button {
+                showSettings = true
+            } label: {
                 Image(systemName: "gearshape")
             }
             .help("Settings")
+
+            Button { showVaultManager = true } label: {
+                Image(systemName: "lock.doc")
+            }
+            .help("Manage Vaults")
         }
         #endif
     }

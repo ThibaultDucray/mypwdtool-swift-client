@@ -1,0 +1,147 @@
+import Foundation
+import CryptoKit
+
+// MARK: - VaultTransferError
+
+enum VaultTransferError: LocalizedError {
+    case sourceVaultLocked
+    case cannotOpenTarget
+    case targetVaultNotSetup
+    case wrongPassword
+    case entryNotFound
+    case transcodeFailure
+
+    var errorDescription: String? {
+        switch self {
+        case .sourceVaultLocked:   return String(localized: "Source vault is locked")
+        case .cannotOpenTarget:    return String(localized: "Cannot open the target vault file")
+        case .targetVaultNotSetup: return String(localized: "Target vault has not been set up yet — unlock it at least once first")
+        case .wrongPassword:       return String(localized: "Wrong password for the target vault")
+        case .entryNotFound:       return String(localized: "Entry not found in source vault")
+        case .transcodeFailure:    return String(localized: "Failed to re-encrypt entry data")
+        }
+    }
+}
+
+// MARK: - VaultTransferService
+
+/// Copies or moves a single entry (and its password history) from the currently
+/// active vault to a different vault, re-encrypting all fields on the fly.
+enum VaultTransferService {
+
+    /// Transfers `entryID` from the active vault to `targetVault`.
+    ///
+    /// - Parameters:
+    ///   - entryID:          The UUID of the entry to transfer.
+    ///   - targetVault:      Destination `VaultRecord`.
+    ///   - targetPassword:   Master password of the target vault (needed to derive its DEK).
+    ///   - deleteFromSource: When `true` the entry is deleted from the source vault after
+    ///                       a successful copy (i.e. a "move" operation).
+    static func transfer(
+        entryID: UUID,
+        to targetVault: VaultRecord,
+        targetPassword: String,
+        deleteFromSource: Bool
+    ) async throws {
+        // MARK: 1 — Source vault credentials
+        guard let sourceDEK = MasterPasswordManager.shared.key else {
+            throw VaultTransferError.sourceVaultLocked
+        }
+        guard let sourceVaultID = DatabaseManager.shared.vaultID else {
+            throw VaultTransferError.sourceVaultLocked
+        }
+
+        // MARK: 2 — Open target vault (silent: no app-group sync, no notifications)
+        let targetDB = DatabaseManager.secondary()
+        targetDB.isSilent = true
+        guard targetDB.openVault(at: targetVault.url) else {
+            throw VaultTransferError.cannotOpenTarget
+        }
+        defer { targetDB.close() }
+
+        // MARK: 3 — Derive target DEK
+        guard let targetParams   = targetDB.getKDFParams(),
+              let wrappedDEK     = targetDB.getWrappedDEK(),
+              let targetVaultID  = targetDB.vaultID
+        else { throw VaultTransferError.targetVaultNotSetup }
+
+        let targetKEK: SymmetricKey
+        do {
+            targetKEK = try CryptoManager.deriveKey(
+                from: targetPassword,
+                salt: targetParams.salt,
+                iterations: targetParams.iterations)
+        } catch {
+            throw VaultTransferError.wrongPassword
+        }
+
+        let targetDEK: SymmetricKey
+        do {
+            targetDEK = try CryptoManager.unwrapDEK(wrappedDEK, withKEK: targetKEK)
+        } catch {
+            throw VaultTransferError.wrongPassword
+        }
+
+        // MARK: 4 — Fetch source entry
+        guard let entry = try DatabaseManager.shared.fetchAllEntries().first(where: { $0.id == entryID })
+        else { throw VaultTransferError.entryNotFound }
+
+        // MARK: 5 — Transcode all encrypted fields
+        func transcode(_ blob: String?, field: String) throws -> String? {
+            guard let blob else { return nil }
+            do {
+                let plain = try CryptoManager.decrypt(
+                    blob, key: sourceDEK,
+                    aad: CryptoManager.aad(vaultID: sourceVaultID, entryID: entryID, fieldName: field))
+                return try CryptoManager.encrypt(
+                    plain, key: targetDEK,
+                    aad: CryptoManager.aad(vaultID: targetVaultID, entryID: entryID, fieldName: field))
+            } catch {
+                throw VaultTransferError.transcodeFailure
+            }
+        }
+
+        let transcoded = Entry(
+            id:                        entry.id,
+            name:                      entry.name,
+            username:                  entry.username,
+            websites:                  entry.websites,
+            encryptedPassword:         try transcode(entry.encryptedPassword,         field: "password"),
+            encryptedPreviousPassword: try transcode(entry.encryptedPreviousPassword, field: "previous_password"),
+            encryptedNote:             try transcode(entry.encryptedNote,             field: "note"),
+            encryptedCardNumber:       try transcode(entry.encryptedCardNumber,       field: "card_number"),
+            encryptedCardExpiry:       try transcode(entry.encryptedCardExpiry,       field: "card_expiry"),
+            encryptedCardCVV:          try transcode(entry.encryptedCardCVV,          field: "card_cvv"),
+            encryptedTOTPSecret:       try transcode(entry.encryptedTOTPSecret,       field: "totp_secret"),
+            entryType:                 entry.entryType,
+            createdAt:                 entry.createdAt,
+            updatedAt:                 entry.updatedAt
+        )
+
+        try targetDB.insertEntry(transcoded)
+
+        // MARK: 6 — Transfer password history
+        let history = (try? DatabaseManager.shared.fetchPasswordHistory(for: entryID)) ?? []
+        for row in history {
+            guard let plain = try? CryptoManager.decrypt(
+                row.encryptedPassword, key: sourceDEK,
+                aad: CryptoManager.aad(vaultID: sourceVaultID, entryID: entryID, fieldName: "password")),
+                  let reEncrypted = try? CryptoManager.encrypt(
+                    plain, key: targetDEK,
+                    aad: CryptoManager.aad(vaultID: targetVaultID, entryID: entryID, fieldName: "password"))
+            else { continue }
+            try? targetDB.insertPasswordHistory(PasswordHistoryEntry(
+                id: row.id,
+                entryId: entryID,
+                encryptedPassword: reEncrypted,
+                changedAt: row.changedAt
+            ))
+        }
+
+        // MARK: 7 — Remove from source if move
+        if deleteFromSource {
+            try DatabaseManager.shared.deleteEntry(id: entryID)
+            SyncManager.shared.enqueueDelete(entryId: entryID)
+        }
+    }
+}

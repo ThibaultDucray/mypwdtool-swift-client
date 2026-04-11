@@ -87,8 +87,7 @@ enum VaultTransferService {
         else { throw VaultTransferError.entryNotFound }
 
         // MARK: 5 — Transcode all encrypted fields
-        func transcode(_ blob: String?, field: String) throws -> String? {
-            guard let blob else { return nil }
+        func transcodeField(_ blob: String, field: String) throws -> String {
             do {
                 let plain = try CryptoManager.decrypt(
                     blob, key: sourceDEK,
@@ -101,24 +100,29 @@ enum VaultTransferService {
             }
         }
 
+        func transcodeOptional(_ blob: String?, field: String) throws -> String? {
+            guard let blob else { return nil }
+            return try transcodeField(blob, field: field)
+        }
+
         let transcoded = Entry(
             id:                        entry.id,
             name:                      entry.name,
             username:                  entry.username,
             websites:                  entry.websites,
-            encryptedPassword:         try transcode(entry.encryptedPassword,         field: "password"),
-            encryptedPreviousPassword: try transcode(entry.encryptedPreviousPassword, field: "previous_password"),
-            encryptedNote:             try transcode(entry.encryptedNote,             field: "note"),
-            encryptedCardNumber:       try transcode(entry.encryptedCardNumber,       field: "card_number"),
-            encryptedCardExpiry:       try transcode(entry.encryptedCardExpiry,       field: "card_expiry"),
-            encryptedCardCVV:          try transcode(entry.encryptedCardCVV,          field: "card_cvv"),
-            encryptedTOTPSecret:       try transcode(entry.encryptedTOTPSecret,       field: "totp_secret"),
+            encryptedPassword:         try transcodeOptional(entry.encryptedPassword,         field: "password"),
+            encryptedPreviousPassword: try transcodeOptional(entry.encryptedPreviousPassword, field: "previous_password"),
+            encryptedNote:             try transcodeOptional(entry.encryptedNote,             field: "note"),
+            encryptedCardNumber:       try transcodeOptional(entry.encryptedCardNumber,       field: "card_number"),
+            encryptedCardExpiry:       try transcodeOptional(entry.encryptedCardExpiry,       field: "card_expiry"),
+            encryptedCardCVV:          try transcodeOptional(entry.encryptedCardCVV,          field: "card_cvv"),
+            encryptedTOTPSecret:       try transcodeOptional(entry.encryptedTOTPSecret,       field: "totp_secret"),
             entryType:                 entry.entryType,
             createdAt:                 entry.createdAt,
             updatedAt:                 entry.updatedAt
         )
 
-        try targetDB.insertEntry(transcoded)
+        try targetDB.upsertEntry(transcoded)
 
         // MARK: 6 — Transfer password history
         let history = (try? DatabaseManager.shared.fetchPasswordHistory(for: entryID)) ?? []

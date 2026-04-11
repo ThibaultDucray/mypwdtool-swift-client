@@ -7,6 +7,9 @@ struct VaultTransferView: View {
 
     let entryID: UUID
     let entryName: String
+    /// Called just before the sheet dismisses on a successful Move, with the moved entry's ID.
+    /// The caller should post any reload notifications in the sheet's `onDismiss` handler.
+    var onMoved: ((UUID) -> Void)? = nil
 
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +20,7 @@ struct VaultTransferView: View {
     @State private var isTransferring: Bool = false
     @State private var errorMessage: String? = nil
     @State private var didSucceed: Bool = false
+    @State private var succeededVaultName: String = ""
 
     private var otherVaults: [VaultRecord] {
         vaultRegistry.vaults.filter { $0.id != vaultRegistry.activeVaultID }
@@ -59,6 +63,7 @@ struct VaultTransferView: View {
                                         .foregroundStyle(Color.accentColor)
                                 }
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -111,13 +116,15 @@ struct VaultTransferView: View {
                 }
             }
             .alert("Success", isPresented: $didSucceed) {
-                Button("OK") { dismiss() }
-            } message: {
-                if let name = selectedVault?.name {
-                    Text(isMove
-                         ? "Entry moved to \"\(name)\"."
-                         : "Entry copied to \"\(name)\".")
+                Button("OK") {
+                    // Signal the parent BEFORE dismissing so it can react in onDismiss
+                    if isMove { onMoved?(entryID) }
+                    dismiss()
                 }
+            } message: {
+                Text(isMove
+                     ? "Entry moved to \"\(succeededVaultName)\"."
+                     : "Entry copied to \"\(succeededVaultName)\".")
             }
         }
     }
@@ -136,6 +143,7 @@ struct VaultTransferView: View {
                     to: vault,
                     targetPassword: targetPassword,
                     deleteFromSource: isMove)
+                succeededVaultName = vault.name
                 isTransferring = false
                 didSucceed = true
             } catch {

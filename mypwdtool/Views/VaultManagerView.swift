@@ -64,6 +64,9 @@ struct VaultManagerView: View {
                         } label: {
                             Image(systemName: "ellipsis.circle")
                                 .foregroundStyle(.secondary)
+                                .font(.system(size: 20))
+                                .frame(width: 36, height: 36)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }

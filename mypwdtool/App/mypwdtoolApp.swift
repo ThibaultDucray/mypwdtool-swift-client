@@ -1,9 +1,10 @@
 import SwiftUI
 
 extension Notification.Name {
-    static let newEntryRequested    = Notification.Name("newEntryRequested")
+    static let newEntryRequested     = Notification.Name("newEntryRequested")
     static let manageVaultsRequested = Notification.Name("manageVaultsRequested")
-    static let settingsRequested    = Notification.Name("settingsRequested")
+    static let settingsRequested     = Notification.Name("settingsRequested")
+    static let entryTransferCompleted = Notification.Name("entryTransferCompleted")
 }
 
 // MARK: - Commands
@@ -105,14 +106,6 @@ struct mypwdtoolApp: App {
         .windowToolbarStyle(.unified)
         #endif
 
-        #if os(macOS)
-        Settings {
-            SettingsView()
-                .frame(minWidth: 520, minHeight: 580)
-                .environment(\.locale, locale)
-        }
-        .windowResizability(.contentMinSize)
-        #endif
     }
 }
 

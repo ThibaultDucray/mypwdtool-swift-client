@@ -15,6 +15,7 @@ struct EntryDetailView: View {
     @State private var pendingQRScan = false   // true = confirm is for QR replace, false = clear
     @State private var copiedField: String? = nil
     @State private var showVaultTransfer = false
+    @State private var showDirtyTransferAlert = false
 
     init(mode: EntryDetailViewModel.Mode,
          onSaved: ((UUID) -> Void)? = nil,
@@ -50,7 +51,8 @@ struct EntryDetailView: View {
                     #endif
                     viewModel.save()
                 }
-                .disabled(viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty
+                          || (!viewModel.isNewEntry && !isDirty))
             }
             if viewModel.isNewEntry {
                 ToolbarItem(placement: .cancellationAction) {
@@ -62,7 +64,7 @@ struct EntryDetailView: View {
         .onChange(of: viewModel.name)             { _, _ in markDirty() }
         .onChange(of: viewModel.username)         { _, _ in markDirty() }
         .onChange(of: viewModel.websites)         { _, _ in markDirty() }
-        .onChange(of: viewModel.password)         { _, _ in markDirty() }
+        .onChange(of: viewModel.password)         { _, _ in markDirty(); viewModel.passwordFieldChanged() }
         .onChange(of: viewModel.previousPassword) { _, _ in markDirty() }
         .onChange(of: viewModel.note)             { _, _ in markDirty() }
         .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
@@ -96,6 +98,13 @@ struct EntryDetailView: View {
                                     showTOTPClearConfirm: $showTOTPClearConfirm,
                                     pendingQRScan: $pendingQRScan,
                                     showVaultTransfer: $showVaultTransfer))
+        .alert("Unsaved changes", isPresented: $showDirtyTransferAlert) {
+            Button("Save first") { viewModel.save() }
+            Button("Transfer anyway", role: .destructive) { showVaultTransfer = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You have unsaved changes. Save before transferring so the latest data is copied.")
+        }
     }
 
     // MARK: - Lifecycle
@@ -426,15 +435,15 @@ struct EntryDetailView: View {
                 Text("Breach check not run").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
-            if !viewModel.isCheckingBreach && !isFresh {
+            if !viewModel.isCheckingBreach {
                 Button {
                     viewModel.checkBreach()
                 } label: {
                     Text(breachCount == nil ? "Check" : "Refresh")
                         .font(.caption)
                         .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Color.accentColor.opacity(0.1), in: Capsule())
-                        .foregroundStyle(Color.accentColor)
+                        .background(Color.accentColor.opacity(isFresh ? 0.05 : 0.1), in: Capsule())
+                        .foregroundStyle(isFresh ? Color.accentColor.opacity(0.5) : Color.accentColor)
                 }
                 .buttonStyle(.plain)
             }
@@ -491,7 +500,11 @@ struct EntryDetailView: View {
             if VaultRegistry.shared.vaults.count > 1 {
                 Section {
                     Button {
-                        showVaultTransfer = true
+                        if isDirty {
+                            showDirtyTransferAlert = true
+                        } else {
+                            showVaultTransfer = true
+                        }
                     } label: {
                         Label("Copy / Move to another vault…", systemImage: "rectangle.portrait.and.arrow.right")
                     }
@@ -681,6 +694,8 @@ private struct EntryDetailSheets: ViewModifier {
     @Binding var showTOTPClearConfirm: Bool
     @Binding var pendingQRScan: Bool
     @Binding var showVaultTransfer: Bool
+    /// Set by VaultTransferView's onMoved callback; consumed in the sheet's onDismiss.
+    @State private var pendingMovedEntryID: UUID? = nil
 
     private var errorBinding: Binding<Bool> {
         Binding(
@@ -734,9 +749,18 @@ private struct EntryDetailSheets: ViewModifier {
                 }
             }
             #endif
-            .sheet(isPresented: $showVaultTransfer) {
+            .sheet(isPresented: $showVaultTransfer, onDismiss: {
+                // Post the reload notification AFTER the sheet is fully gone so
+                // the view hierarchy is stable before EntryListView reacts.
+                if let movedID = pendingMovedEntryID {
+                    NotificationCenter.default.post(name: .entryTransferCompleted,
+                                                    object: movedID as NSUUID)
+                    pendingMovedEntryID = nil
+                }
+            }) {
                 if let entryID = viewModel.entryID {
-                    VaultTransferView(entryID: entryID, entryName: viewModel.name)
+                    VaultTransferView(entryID: entryID, entryName: viewModel.name,
+                                      onMoved: { id in pendingMovedEntryID = id })
                         .environmentObject(VaultRegistry.shared)
                         #if os(macOS)
                         .frame(minWidth: 400, minHeight: 300)

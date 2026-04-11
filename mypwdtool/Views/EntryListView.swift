@@ -131,6 +131,14 @@ struct EntryListView: View {
         .onReceive(NotificationCenter.default.publisher(for: .settingsRequested)) { _ in
             showSettings = true
         }
+        .onReceive(NotificationCenter.default.publisher(for: .entryTransferCompleted)) { note in
+            viewModel.loadEntries()
+            if let moved = note.object as? NSUUID, selectedEntryID == UUID(uuidString: moved.uuidString) {
+                selectedEntryID = nil
+                listSelection = nil
+                detailIsDirty = false
+            }
+        }
         // When listSelection changes, check for unsaved changes before accepting
         .onChange(of: listSelection) { _, new in
             guard new != selectedEntryID else { return }

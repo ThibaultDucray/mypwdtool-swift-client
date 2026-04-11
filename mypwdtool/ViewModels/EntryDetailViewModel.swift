@@ -287,6 +287,14 @@ final class EntryDetailViewModel: ObservableObject {
 
     // MARK: - HIBP Breach Check
 
+    /// Called when the user edits the password field. Clears any stale HIBP result
+    /// so the "Check" button reappears and the old result isn't shown for a new password.
+    func passwordFieldChanged() {
+        guard auditRecord?.hibpCheckedAt != nil else { return }
+        auditRecord?.hibpBreachCount = nil
+        auditRecord?.hibpCheckedAt   = nil
+    }
+
     func checkBreach() {
         guard !password.isEmpty, !isCheckingBreach else { return }
         isCheckingBreach = true

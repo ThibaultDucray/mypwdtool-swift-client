@@ -136,7 +136,7 @@ final class DatabaseManager: ObservableObject {
 
     func close() {
         guard db != nil else { return }
-        copyVaultToAppGroup()
+        if !isSilent { copyVaultToAppGroup() }
         sqlite3_close(db)
         db = nil
         currentVaultURL = nil
@@ -331,6 +331,27 @@ final class DatabaseManager: ObservableObject {
 
         bindEntry(stmt, entry: entry)
 
+        guard sqlite3_step(stmt) == SQLITE_DONE else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
+    /// Inserts or replaces an entry. Safe to call when the entry may already exist.
+    func upsertEntry(_ entry: Entry) throws {
+        let sql = """
+        INSERT OR REPLACE INTO entries
+            (id, name, username, website, encrypted_password, encrypted_note,
+             encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
+             entry_type, created_at, updated_at, websites, encrypted_previous_password,
+             encrypted_totp_secret)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+        """
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        bindEntry(stmt, entry: entry)
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }

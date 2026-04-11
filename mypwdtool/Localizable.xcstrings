@@ -4378,6 +4378,9 @@
         }
       }
     },
+    "Save first" : {
+
+    },
     "Scan QR code" : {
       "localizations" : {
         "de" : {
@@ -5222,6 +5225,9 @@
     "Title, URL, Username, Password, Notes" : {
 
     },
+    "Transfer anyway" : {
+
+    },
     "Two-Factor Auth" : {
 
     },
@@ -5961,6 +5967,9 @@
           }
         }
       }
+    },
+    "You have unsaved changes. Save before transferring so the latest data is copied." : {
+
     },
     "Your vault is encrypted" : {
       "localizations" : {

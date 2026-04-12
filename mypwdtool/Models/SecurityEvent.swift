@@ -22,6 +22,8 @@ enum SecurityEventType: String, CaseIterable {
     case backupImported             = "backup_imported"
     case passwordHistoryRevealed    = "password_history_revealed"
     case breachedPasswordFound      = "breached_password_found"
+    case entryExportedToVault       = "entry_exported_vault"
+    case entryImportedFromVault     = "entry_imported_vault"
 
     var displayName: String {
         switch self {
@@ -44,6 +46,8 @@ enum SecurityEventType: String, CaseIterable {
         case .backupImported:             return String(localized: "Backup imported")
         case .passwordHistoryRevealed:    return String(localized: "Password history revealed")
         case .breachedPasswordFound:      return String(localized: "Breached password found")
+        case .entryExportedToVault:       return String(localized: "Entry exported to vault")
+        case .entryImportedFromVault:     return String(localized: "Entry imported from vault")
         }
     }
 
@@ -68,6 +72,8 @@ enum SecurityEventType: String, CaseIterable {
         case .passwordCopied:         return "doc.on.doc.fill"
         case .backupExported:         return "externaldrive.badge.checkmark"
         case .backupImported:         return "externaldrive.badge.plus"
+        case .entryExportedToVault:   return "arrow.up.doc.fill"
+        case .entryImportedFromVault: return "arrow.down.doc.fill"
         }
     }
 
@@ -85,6 +91,7 @@ enum SecurityEventType: String, CaseIterable {
         case .deviceRevoked, .selfRevoked:            return .red
         case .csvImported:                            return .accentColor
         case .backupExported, .backupImported:        return .indigo
+        case .entryExportedToVault, .entryImportedFromVault: return .accentColor
         }
     }
 }

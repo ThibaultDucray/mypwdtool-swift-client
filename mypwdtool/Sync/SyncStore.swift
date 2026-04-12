@@ -37,10 +37,13 @@ final class SyncStore {
     private var kInboxId:        String { key("sync_inbox_id") }
     private var kDeviceName:     String { key("sync_device_name") }
     private var kPeers:          String { key("sync_peers") }
-    private var kCursor:         String { key("sync_cursor") }
-    private var kSenderCounter:  String { key("sync_sender_counter") }
-    private var kAppliedEvents:  String { key("sync_applied_events") }
-    private var kLastSyncAt:     String { key("sync_last_sync_at") }
+    private var kCursor:                   String { key("sync_cursor") }
+    private var kSenderCounter:            String { key("sync_sender_counter") }
+    private var kAppliedEvents:            String { key("sync_applied_events") }
+    private var kLastSyncAt:               String { key("sync_last_sync_at") }
+    private var kPendingTransferEntryIDs:  String { key("sync_pending_transfer_ids") }
+    /// Exposed so callers with a specific vaultID can read the stored device name.
+    var deviceNameKey: String { kDeviceName }
 
     private var keychainSuffix: String {
         guard let id = vaultID else { return "" }
@@ -180,6 +183,24 @@ final class SyncStore {
     var sgk: Data? {
         get { keychainReadData(account: kcSGK) }
         set { newValue != nil ? keychainWriteData(newValue!, account: kcSGK) : keychainDelete(account: kcSGK) }
+    }
+
+    // MARK: - Pending transfer entry IDs (written by VaultTransferService for cross-vault sync)
+
+    /// Adds an entry ID to the pending-upsert list for this vault.
+    /// Called by VaultTransferService when writing to a target vault that has sync configured.
+    func addPendingTransferEntryID(_ id: UUID) {
+        var ids = defaults.stringArray(forKey: kPendingTransferEntryIDs) ?? []
+        let str = id.uuidString
+        if !ids.contains(str) { ids.append(str) }
+        defaults.set(ids, forKey: kPendingTransferEntryIDs)
+    }
+
+    /// Returns and clears all pending transfer entry IDs.
+    func drainPendingTransferEntryIDs() -> [UUID] {
+        guard let strs = defaults.stringArray(forKey: kPendingTransferEntryIDs), !strs.isEmpty else { return [] }
+        defaults.removeObject(forKey: kPendingTransferEntryIDs)
+        return strs.compactMap { UUID(uuidString: $0) }
     }
 
     // MARK: - Computed: isConfigured

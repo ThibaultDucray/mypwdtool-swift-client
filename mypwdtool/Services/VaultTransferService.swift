@@ -167,7 +167,33 @@ enum VaultTransferService {
             ))
         }
 
-        // MARK: 7 — Remove from source if move
+        // MARK: 7 — Log to target vault activity log
+        let targetEventID = UUID()
+        let sourceVaultName = VaultRegistry.shared.activeVault?.name ?? "?"
+        let targetEventDetail = "\(entry.name) ← \(sourceVaultName)"
+        let targetEventAad = CryptoManager.aad(vaultID: targetVaultID, entryID: targetEventID,
+                                               fieldName: "security_event")
+        let targetEncDetail = try? CryptoManager.encrypt(targetEventDetail, key: targetDEK,
+                                                         aad: targetEventAad)
+        let targetDeviceName: String? = {
+            let n = UserDefaults.standard.string(forKey: SyncStore(vaultID: targetVaultID).deviceNameKey) ?? ""
+            return n.isEmpty ? nil : n
+        }()
+        let targetEvent = SecurityEvent(id: targetEventID, type: .entryImportedFromVault,
+                                        occurredAt: Date(), deviceName: targetDeviceName,
+                                        detail: targetEncDetail == nil ? targetEventDetail : nil,
+                                        encryptedDetail: targetEncDetail)
+        try? targetDB.insertSecurityEvent(targetEvent)
+
+        // MARK: 8 — Enqueue target vault sync upsert (picked up when user switches to that vault)
+        let targetStore = SyncStore(vaultID: targetVaultID)
+        if targetStore.isConfigured {
+            targetStore.addPendingTransferEntryID(entryID)
+        }
+
+        // MARK: 9 — Log to source vault activity log and sync
+        let targetVaultName = VaultRegistry.shared.vaults.first(where: { $0.id == targetVaultID })?.name ?? "?"
+        SecurityEventLogger.shared.log(.entryExportedToVault, detail: "\(entry.name) → \(targetVaultName)")
         if deleteFromSource {
             try DatabaseManager.shared.deleteEntry(id: entryID)
             SyncManager.shared.enqueueDelete(entryId: entryID)

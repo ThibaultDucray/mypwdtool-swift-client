@@ -89,6 +89,17 @@ final class SyncManager: ObservableObject {
         guard SyncStore.shared.isConfigured else { return }
         isConfigured = true
         stopEngine()
+        // Enqueue any entries written by VaultTransferService while this vault was inactive
+        let pendingIDs = SyncStore.shared.drainPendingTransferEntryIDs()
+        if !pendingIDs.isEmpty, let entries = try? DatabaseManager.shared.fetchAllEntries() {
+            for id in pendingIDs {
+                if let entry = entries.first(where: { $0.id == id }) {
+                    SyncOutbox.shared.enqueue(SyncOutbox.Item(
+                        op: .upsert, entryId: entry.id,
+                        updatedAt: entry.updatedAt, entry: entry))
+                }
+            }
+        }
         pollTask  = Task { [weak self] in
             await self?.pollLoop()
             // Nil-out when the loop exits naturally so resumeIfNeeded() can detect it

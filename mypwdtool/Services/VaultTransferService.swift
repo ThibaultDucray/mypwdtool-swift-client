@@ -124,6 +124,7 @@ enum VaultTransferService {
             encryptedCardCVV:          try transcodeOptional(entry.encryptedCardCVV,          field: "card_cvv"),
             encryptedTOTPSecret:       try transcodeOptional(entry.encryptedTOTPSecret,       field: "totp_secret"),
             entryType:                 entry.entryType,
+            isFavorite:                entry.isFavorite,
             createdAt:                 entry.createdAt,
             updatedAt:                 entry.updatedAt
         )

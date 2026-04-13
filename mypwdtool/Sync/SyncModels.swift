@@ -99,6 +99,7 @@ struct SyncPayload: Codable {
     var cardCVV: String?
     var totpSecret: String?
     var entryType: String?
+    var isFavorite: Bool?
     var createdAt: String?
     // for device_hello:
     var inboxId: String?
@@ -119,6 +120,7 @@ struct SyncPayload: Codable {
         case cardCVV        = "card_cvv"
         case totpSecret     = "totp_secret"
         case entryType      = "entry_type"
+        case isFavorite     = "is_favorite"
         case createdAt      = "created_at"
         case inboxId        = "inbox_id"
         case deviceName     = "device_name"

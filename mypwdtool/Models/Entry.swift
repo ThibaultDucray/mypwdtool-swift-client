@@ -58,6 +58,7 @@ struct Entry: Identifiable, Equatable, Hashable {
     var encryptedCardCVV: String?           // AES-GCM encrypted, base64
     var encryptedTOTPSecret: String?        // AES-GCM encrypted base32 TOTP seed
     var entryType: EntryType
+    var isFavorite: Bool
     var createdAt: Date
     var updatedAt: Date
 
@@ -79,6 +80,7 @@ struct Entry: Identifiable, Equatable, Hashable {
         encryptedCardCVV: String? = nil,
         encryptedTOTPSecret: String? = nil,
         entryType: EntryType = .login,
+        isFavorite: Bool = false,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -94,6 +96,7 @@ struct Entry: Identifiable, Equatable, Hashable {
         self.encryptedCardCVV = encryptedCardCVV
         self.encryptedTOTPSecret = encryptedTOTPSecret
         self.entryType = entryType
+        self.isFavorite = isFavorite
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

@@ -24,6 +24,8 @@ enum SecurityEventType: String, CaseIterable {
     case breachedPasswordFound      = "breached_password_found"
     case entryExportedToVault       = "entry_exported_vault"
     case entryImportedFromVault     = "entry_imported_vault"
+    case entryFavorited             = "entry_favorited"
+    case cardNumberCopied           = "card_number_copied"
 
     var displayName: String {
         switch self {
@@ -48,6 +50,8 @@ enum SecurityEventType: String, CaseIterable {
         case .breachedPasswordFound:      return String(localized: "Breached password found")
         case .entryExportedToVault:       return String(localized: "Entry exported to vault")
         case .entryImportedFromVault:     return String(localized: "Entry imported from vault")
+        case .entryFavorited:             return String(localized: "Entry favorited")
+        case .cardNumberCopied:           return String(localized: "Card number copied")
         }
     }
 
@@ -74,6 +78,8 @@ enum SecurityEventType: String, CaseIterable {
         case .backupImported:         return "externaldrive.badge.plus"
         case .entryExportedToVault:   return "arrow.up.doc.fill"
         case .entryImportedFromVault: return "arrow.down.doc.fill"
+        case .entryFavorited:         return "star.fill"
+        case .cardNumberCopied:       return "doc.on.doc.fill"
         }
     }
 
@@ -92,6 +98,8 @@ enum SecurityEventType: String, CaseIterable {
         case .csvImported:                            return .accentColor
         case .backupExported, .backupImported:        return .indigo
         case .entryExportedToVault, .entryImportedFromVault: return .accentColor
+        case .entryFavorited:         return .yellow
+        case .cardNumberCopied:       return .purple
         }
     }
 }

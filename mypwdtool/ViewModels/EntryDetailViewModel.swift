@@ -45,6 +45,9 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isSaved: Bool = false
     @Published var savedEntryID: UUID?
+    @Published var isFavorite: Bool = false
+    @Published var isDeleted: Bool = false
+    var deletedEntryID: UUID?
 
     // Changelog
     @Published var createdAt: Date?
@@ -107,6 +110,7 @@ final class EntryDetailViewModel: ObservableObject {
 
         totpSecret = (try? entry.encryptedTOTPSecret.flatMap { try decryptField($0, entry: entry, field: "totp_secret", key: key) }) ?? ""
 
+        isFavorite = entry.isFavorite
         createdAt = entry.createdAt
         updatedAt = entry.updatedAt
 
@@ -161,7 +165,8 @@ final class EntryDetailViewModel: ObservableObject {
                     encryptedCardExpiry: encCardExpiry,
                     encryptedCardCVV: encCardCVV,
                     encryptedTOTPSecret: encTOTPSecret,
-                    entryType: entryType
+                    entryType: entryType,
+                    isFavorite: isFavorite
                 )
                 try db.insertEntry(entry)
                 SyncManager.shared.enqueueUpsert(entry)
@@ -191,6 +196,7 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.encryptedCardCVV            = encCardCVV
                 updated.encryptedTOTPSecret         = encTOTPSecret
                 updated.entryType                   = entryType
+                updated.isFavorite                  = isFavorite
                 updated.updatedAt                   = Date()
                 try db.updateEntry(updated)
                 SyncManager.shared.enqueueUpsert(updated)
@@ -250,11 +256,39 @@ final class EntryDetailViewModel: ObservableObject {
     func copyPassword()  { copyToClipboard(password);  SecurityEventLogger.shared.log(.passwordCopied, detail: name) }
     func copyUsername()  { copyToClipboard(username) }
     func copyWebsite()   { if let w = websites.first(where: { !$0.isEmpty }) { copyToClipboard(w) } }
-    func copyCardNumber(){ copyToClipboard(cardNumber) }
+    func copyCardNumber() {
+        copyToClipboard(cardNumber)
+        SecurityEventLogger.shared.log(.cardNumberCopied, detail: name)
+    }
 
     func revealCVV() {
         showCVV = true
         SecurityEventLogger.shared.log(.passwordRevealed, detail: "\(name) (CVV)")
+    }
+
+    // MARK: - Favorite
+
+    func toggleFavorite() {
+        guard let id = entryID else { return }
+        isFavorite.toggle()
+        try? db.setFavorite(isFavorite, forEntry: id)
+        if let updated = db.fetchEntry(id: id) {
+            SyncManager.shared.enqueueUpsert(updated)
+        }
+        SecurityEventLogger.shared.log(.entryFavorited,
+            detail: isFavorite ? name : "\(name) (removed)")
+    }
+
+    // MARK: - Delete
+
+    func deleteEntry() {
+        guard let id = entryID else { return }
+        try? db.deleteEntry(id: id)
+        SyncManager.shared.enqueueDelete(entryId: id)
+        SecurityEventLogger.shared.log(.entryDeleted, detail: name)
+        deletedEntryID = id
+        isDeleted = true
+        PasswordHealthViewModel.runInBackground()
     }
 
     // MARK: - TOTP

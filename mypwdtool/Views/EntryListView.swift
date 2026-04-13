@@ -3,25 +3,28 @@ import SwiftUI
 // MARK: - Filter
 
 enum EntryTypeFilter: String, CaseIterable, Identifiable {
-    case all      = "All"
-    case logins   = "Passwords"
-    case cards    = "Cards"
+    case all       = "All"
+    case favorites = "Favorites"
+    case logins    = "Passwords"
+    case cards     = "Cards"
 
     var id: String { rawValue }
 
     func matches(_ entry: Entry) -> Bool {
         switch self {
-        case .all:    return true
-        case .logins: return entry.entryType == .login
-        case .cards:  return entry.entryType == .card
+        case .all:       return true
+        case .favorites: return entry.isFavorite
+        case .logins:    return entry.entryType == .login
+        case .cards:     return entry.entryType == .card
         }
     }
 
     var systemImage: String {
         switch self {
-        case .all:    return "square.grid.2x2"
-        case .logins: return "key.fill"
-        case .cards:  return "creditcard.fill"
+        case .all:       return "square.grid.2x2"
+        case .favorites: return "star.fill"
+        case .logins:    return "key.fill"
+        case .cards:     return "creditcard.fill"
         }
     }
 }
@@ -110,6 +113,12 @@ struct EntryListView: View {
                     },
                     onDirtyChanged: { dirty in
                         detailIsDirty = dirty
+                    },
+                    onDeleted: { _ in
+                        viewModel.loadEntries()
+                        selectedEntryID = nil
+                        listSelection = nil
+                        detailIsDirty = false
                     }
                 )
                 // Force full recreation (incl. @StateObject) when the selected entry changes
@@ -320,9 +329,7 @@ struct EntryListView: View {
                     }
                 }
             } label: {
-                Image(systemName: typeFilter == .all
-                      ? "square.grid.2x2"
-                      : (typeFilter == .logins ? "key.fill" : "creditcard.fill"))
+                Image(systemName: typeFilter.systemImage)
                     .font(.system(size: 16))
                     .foregroundStyle(typeFilter == .all ? Color.secondary : Color.accentColor)
             }
@@ -541,6 +548,11 @@ struct EntryRowView: View {
                 }
             }
             Spacer()
+            if entry.isFavorite {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.yellow)
+            }
             if isBreached {
                 Image(systemName: "shield.slash.fill")
                     .font(.system(size: 13))

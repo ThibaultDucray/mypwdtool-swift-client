@@ -482,6 +482,7 @@ final class SyncManager: ObservableObject {
                     payload.website   = entry.website        // first URL, backward compat
                     payload.websites  = entry.websites.isEmpty ? nil : entry.websites
                     payload.entryType = entry.entryType.rawValue
+                    payload.isFavorite = entry.isFavorite
                     payload.createdAt = iso.string(from: entry.createdAt)
 
                     func dec(_ blob: String?, field: String) -> String? {
@@ -702,6 +703,7 @@ final class SyncManager: ObservableObject {
                     updated.encryptedCardCVV          = enc(payload.cardCVV,          field: "card_cvv")
                     updated.encryptedTOTPSecret       = enc(payload.totpSecret,       field: "totp_secret")
                     updated.entryType                 = entryType
+                    if let fav = payload.isFavorite { updated.isFavorite = fav }
                     updated.updatedAt                 = updatedAt
                     try db.updateEntry(updated)
                     SecurityEventLogger.shared.log(.entryUpdated,
@@ -721,6 +723,7 @@ final class SyncManager: ObservableObject {
                         encryptedCardCVV:          enc(payload.cardCVV,          field: "card_cvv"),
                         encryptedTOTPSecret:       enc(payload.totpSecret,       field: "totp_secret"),
                         entryType: entryType,
+                        isFavorite: payload.isFavorite ?? false,
                         createdAt: createdAt,
                         updatedAt: updatedAt
                     )

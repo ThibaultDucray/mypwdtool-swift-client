@@ -5,6 +5,7 @@ struct EntryDetailView: View {
     @StateObject private var viewModel: EntryDetailViewModel
     var onSaved: ((UUID) -> Void)?
     var onDirtyChanged: ((Bool) -> Void)?
+    var onDeleted: ((UUID) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var showPasswordGenerator = false
@@ -16,95 +17,104 @@ struct EntryDetailView: View {
     @State private var copiedField: String? = nil
     @State private var showVaultTransfer = false
     @State private var showDirtyTransferAlert = false
+    @State private var showDeleteConfirm = false
 
     init(mode: EntryDetailViewModel.Mode,
          onSaved: ((UUID) -> Void)? = nil,
-         onDirtyChanged: ((Bool) -> Void)? = nil) {
+         onDirtyChanged: ((Bool) -> Void)? = nil,
+         onDeleted: ((UUID) -> Void)? = nil) {
         _viewModel = StateObject(wrappedValue: EntryDetailViewModel(mode: mode))
         self.onSaved = onSaved
         self.onDirtyChanged = onDirtyChanged
+        self.onDeleted = onDeleted
+    }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private var entryToolbar: some ToolbarContent {
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Save") {
+                #if os(iOS)
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                to: nil, from: nil, for: nil)
+                #endif
+                viewModel.save()
+            }
+            .disabled(viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty
+                      || (!viewModel.isNewEntry && !isDirty))
+        }
+        if viewModel.isNewEntry {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+        }
+        if !viewModel.isNewEntry {
+            ToolbarItem(placement: .automatic) {
+                Button { viewModel.toggleFavorite() } label: {
+                    Image(systemName: viewModel.isFavorite ? "star.fill" : "star")
+                        .foregroundStyle(viewModel.isFavorite ? Color.yellow : Color.secondary)
+                }
+                .help(viewModel.isFavorite ? "Remove from favorites" : "Add to favorites")
+            }
+        }
+    }
+
+    // MARK: - Dirty-tracking modifier
+
+    private var dirtyTracking: some ViewModifier {
+        _DirtyTrackingModifier(viewModel: viewModel, markDirty: markDirty)
+    }
+
+    @ViewBuilder
+    private var formContent: some View {
+        Section {
+            Picker("Type", selection: $viewModel.entryType) {
+                Label("Login", systemImage: "key.fill").tag(EntryType.login)
+                Label("Credit Card", systemImage: "creditcard.fill").tag(EntryType.card)
+            }
+            .pickerStyle(.segmented)
+        }
+        Section("General") { generalSection }
+        if viewModel.entryType == .login { loginSections }
+        if viewModel.entryType == .card  { cardSection }
+        healthSection
+        metadataSection
     }
 
     var body: some View {
-        Form {
-            Section {
-                Picker("Type", selection: $viewModel.entryType) {
-                    Label("Login", systemImage: "key.fill").tag(EntryType.login)
-                    Label("Credit Card", systemImage: "creditcard.fill").tag(EntryType.card)
-                }
-                .pickerStyle(.segmented)
+        Form { formContent }
+            .formStyle(.grouped)
+            .navigationTitle(viewModel.isNewEntry ? "New" : viewModel.name)
+            .toolbar { entryToolbar }
+            .modifier(dirtyTracking)
+            .onAppear(perform: onAppear)
+            .onDisappear { viewModel.stopTOTPTimer() }
+            .modifier(saveDeleteHandlers)
+            .modifier(EntryDetailSheets(viewModel: viewModel,
+                                        showPasswordGenerator: $showPasswordGenerator,
+                                        showHistory: $showHistory,
+                                        showQRScanner: $showQRScanner,
+                                        showTOTPClearConfirm: $showTOTPClearConfirm,
+                                        pendingQRScan: $pendingQRScan,
+                                        showVaultTransfer: $showVaultTransfer))
+            .alert("Unsaved changes", isPresented: $showDirtyTransferAlert) {
+                Button("Save first") { viewModel.save() }
+                Button("Transfer anyway", role: .destructive) { showVaultTransfer = true }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("You have unsaved changes. Save before transferring so the latest data is copied.")
             }
-            Section("General") { generalSection }
-            if viewModel.entryType == .login { loginSections }
-            if viewModel.entryType == .card  { cardSection }
-            healthSection
-            metadataSection
-        }
-        .formStyle(.grouped)
-        .navigationTitle(viewModel.isNewEntry ? "New" : viewModel.name)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    #if os(iOS)
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                                    to: nil, from: nil, for: nil)
-                    #endif
-                    viewModel.save()
-                }
-                .disabled(viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty
-                          || (!viewModel.isNewEntry && !isDirty))
-            }
-            if viewModel.isNewEntry {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-        }
-        // Dirty tracking — only data fields, not UI toggles like showPassword
-        .onChange(of: viewModel.name)             { _, _ in markDirty() }
-        .onChange(of: viewModel.username)         { _, _ in markDirty() }
-        .onChange(of: viewModel.websites)         { _, _ in markDirty() }
-        .onChange(of: viewModel.password)         { _, _ in markDirty(); viewModel.passwordFieldChanged() }
-        .onChange(of: viewModel.previousPassword) { _, _ in markDirty() }
-        .onChange(of: viewModel.note)             { _, _ in markDirty() }
-        .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
-        .onChange(of: viewModel.cardExpiry)       { _, _ in markDirty() }
-        .onChange(of: viewModel.cardCVV)          { _, _ in markDirty() }
-        .onChange(of: viewModel.entryType)   { _, _ in markDirty() }
-        .onChange(of: viewModel.totpSecret) { _, secret in
-            markDirty()
-            if secret.trimmingCharacters(in: .whitespaces).isEmpty {
-                viewModel.stopTOTPTimer()
-            } else {
-                viewModel.startTOTPTimer()
-            }
-        }
-        .onAppear(perform: onAppear)
-        .onDisappear { viewModel.stopTOTPTimer() }
-        // Save completed
-        .onChange(of: viewModel.isSaved) { _, saved in
-            if saved, let id = viewModel.savedEntryID {
-                isDirty = false
-                onDirtyChanged?(false)
-                onSaved?(id)
-                viewModel.isSaved = false   // reset so a subsequent save works
-                if viewModel.isNewEntry { dismiss() }
-            }
-        }
-        .modifier(EntryDetailSheets(viewModel: viewModel,
-                                    showPasswordGenerator: $showPasswordGenerator,
-                                    showHistory: $showHistory,
-                                    showQRScanner: $showQRScanner,
-                                    showTOTPClearConfirm: $showTOTPClearConfirm,
-                                    pendingQRScan: $pendingQRScan,
-                                    showVaultTransfer: $showVaultTransfer))
-        .alert("Unsaved changes", isPresented: $showDirtyTransferAlert) {
-            Button("Save first") { viewModel.save() }
-            Button("Transfer anyway", role: .destructive) { showVaultTransfer = true }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You have unsaved changes. Save before transferring so the latest data is copied.")
-        }
+    }
+
+    private var saveDeleteHandlers: some ViewModifier {
+        _SaveDeleteModifier(viewModel: viewModel,
+                            isDirty: $isDirty,
+                            showDeleteConfirm: $showDeleteConfirm,
+                            onDirtyChanged: onDirtyChanged,
+                            onSaved: onSaved,
+                            onDeleted: onDeleted,
+                            dismiss: dismiss)
     }
 
     // MARK: - Lifecycle
@@ -248,11 +258,40 @@ struct EntryDetailView: View {
 
     // MARK: - Card section
 
+    /// Binding that displays card digits in groups of 4 (e.g. "4242 4242 4242 4242")
+    /// while storing only the raw digits in the view model.
+    private var formattedCardNumber: Binding<String> {
+        Binding(
+            get: {
+                let digits = viewModel.cardNumber.filter(\.isNumber)
+                return stride(from: 0, to: digits.count, by: 4).map { i -> String in
+                    let start = digits.index(digits.startIndex, offsetBy: i)
+                    let end   = digits.index(start, offsetBy: min(4, digits.count - i))
+                    return String(digits[start..<end])
+                }.joined(separator: " ")
+            },
+            set: { newValue in
+                viewModel.cardNumber = String(newValue.filter(\.isNumber).prefix(19))
+            }
+        )
+    }
+
     @ViewBuilder
     private var cardSection: some View {
         Section("Credit Card") {
-            copyableField(label: "Number", text: $viewModel.cardNumber, placeholder: "", copyId: "cardNumber") {
-                viewModel.copyCardNumber()
+            HStack {
+                Text("Number").fieldLabel()
+                Spacer()
+                TextField("", text: formattedCardNumber)
+                    .multilineTextAlignment(.trailing)
+                    .font(.system(.body, design: .monospaced))
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    #endif
+                Button { triggerCopy(id: "cardNumber") { viewModel.copyCardNumber() } } label: {
+                    copyButtonIcon(id: "cardNumber")
+                }
+                .buttonStyle(.plain)
             }
             LabeledContent {
                 TextField("", text: $viewModel.cardExpiry).multilineTextAlignment(.trailing)
@@ -512,6 +551,15 @@ struct EntryDetailView: View {
                     }
                 }
             }
+            Section {
+                Button(role: .destructive) {
+                    showDeleteConfirm = true
+                } label: {
+                    Label("Delete Entry", systemImage: "trash")
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+            }
         }
     }
 
@@ -683,6 +731,70 @@ struct PasswordHistoryView: View {
                 SecurityEventLogger.shared.log(.passwordHistoryRevealed, detail: entryName)
             }
         }
+    }
+}
+
+// MARK: - DirtyTrackingModifier
+
+private struct _DirtyTrackingModifier: ViewModifier {
+    let viewModel: EntryDetailViewModel
+    let markDirty: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: viewModel.name)             { _, _ in markDirty() }
+            .onChange(of: viewModel.username)         { _, _ in markDirty() }
+            .onChange(of: viewModel.websites)         { _, _ in markDirty() }
+            .onChange(of: viewModel.password)         { _, _ in markDirty(); viewModel.passwordFieldChanged() }
+            .onChange(of: viewModel.previousPassword) { _, _ in markDirty() }
+            .onChange(of: viewModel.note)             { _, _ in markDirty() }
+            .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
+            .onChange(of: viewModel.cardExpiry)       { _, _ in markDirty() }
+            .onChange(of: viewModel.cardCVV)          { _, _ in markDirty() }
+            .onChange(of: viewModel.entryType)        { _, _ in markDirty() }
+            .onChange(of: viewModel.totpSecret) { _, secret in
+                markDirty()
+                if secret.trimmingCharacters(in: .whitespaces).isEmpty {
+                    viewModel.stopTOTPTimer()
+                } else {
+                    viewModel.startTOTPTimer()
+                }
+            }
+    }
+}
+
+// MARK: - SaveDeleteModifier
+
+private struct _SaveDeleteModifier: ViewModifier {
+    let viewModel: EntryDetailViewModel
+    @Binding var isDirty: Bool
+    @Binding var showDeleteConfirm: Bool
+    let onDirtyChanged: ((Bool) -> Void)?
+    let onSaved: ((UUID) -> Void)?
+    let onDeleted: ((UUID) -> Void)?
+    let dismiss: DismissAction
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: viewModel.isSaved) { _, saved in
+                if saved, let id = viewModel.savedEntryID {
+                    isDirty = false
+                    onDirtyChanged?(false)
+                    onSaved?(id)
+                    viewModel.isSaved = false
+                    if viewModel.isNewEntry { dismiss() }
+                }
+            }
+            .onChange(of: viewModel.isDeleted) { _, deleted in
+                if deleted, let id = viewModel.deletedEntryID {
+                    onDeleted?(id)
+                    dismiss()
+                }
+            }
+            .confirmationDialog("Delete this entry?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { viewModel.deleteEntry() }
+                Button("Cancel", role: .cancel) {}
+            }
     }
 }
 

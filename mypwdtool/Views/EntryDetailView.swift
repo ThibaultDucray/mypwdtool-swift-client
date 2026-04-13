@@ -269,7 +269,9 @@ struct EntryDetailView: View {
                     SecureField("", text: $viewModel.cardCVV)
                         .multilineTextAlignment(.trailing).frame(width: 60)
                 }
-                Button { viewModel.showCVV.toggle() } label: {
+                Button {
+                    if viewModel.showCVV { viewModel.showCVV = false } else { viewModel.revealCVV() }
+                } label: {
                     Image(systemName: viewModel.showCVV ? "eye.slash" : "eye").foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)

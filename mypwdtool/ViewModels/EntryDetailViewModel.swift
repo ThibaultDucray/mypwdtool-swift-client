@@ -252,6 +252,11 @@ final class EntryDetailViewModel: ObservableObject {
     func copyWebsite()   { if let w = websites.first(where: { !$0.isEmpty }) { copyToClipboard(w) } }
     func copyCardNumber(){ copyToClipboard(cardNumber) }
 
+    func revealCVV() {
+        showCVV = true
+        SecurityEventLogger.shared.log(.passwordRevealed, detail: "\(name) (CVV)")
+    }
+
     // MARK: - TOTP
 
     func startTOTPTimer() {

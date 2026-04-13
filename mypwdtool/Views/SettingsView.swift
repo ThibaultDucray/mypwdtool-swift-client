@@ -76,7 +76,7 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink(destination: BackupView()) {
-                        Label("backup.section.title", systemImage: "externaldrive")
+                        Label("Backup & Export", systemImage: "externaldrive")
                     }
                 }
 

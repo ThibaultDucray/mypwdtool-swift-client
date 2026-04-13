@@ -818,6 +818,34 @@
         }
       }
     },
+    "Backup & Export" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicherung & Export"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup & Export"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad y exportación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde et Export"
+          }
+        }
+      }
+    },
     "Backup exported" : {
       "localizations" : {
         "de" : {
@@ -902,7 +930,7 @@
         }
       }
     },
-    "backup.export.password" : {
+    "Backup password" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -926,34 +954,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mot de passe d'exportation"
-          }
-        }
-      }
-    },
-    "backup.section.title" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sicherung & Export"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backup & Export"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia de seguridad y exportación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sauvegarde et Export"
           }
         }
       }

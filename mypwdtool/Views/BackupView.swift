@@ -52,7 +52,7 @@ struct BackupView: View {
             formatSection
         }
         .formStyle(.grouped)
-        .navigationTitle("backup.section.title")
+        .navigationTitle("Backup & Export")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -314,7 +314,7 @@ private struct ImportPasswordSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("backup.export.password", text: $password)
+                    SecureField("Backup password", text: $password)
                 } footer: {
                     Text("Enter the password used when the backup was created.")
                         .font(.caption)

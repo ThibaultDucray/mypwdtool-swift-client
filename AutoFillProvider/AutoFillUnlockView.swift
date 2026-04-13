@@ -93,7 +93,7 @@ struct AutoFillUnlockView: View {
                 Button("Cancel", action: onCancel)
                     .keyboardShortcut(.escape, modifiers: [])
                 Spacer()
-                Button("action.autofill.unlock", action: unlock)
+                Button("Unlock", action: unlock)
                     .buttonStyle(.borderedProminent)
                     .disabled(password.isEmpty)
                     .keyboardShortcut(.return, modifiers: [])
@@ -168,10 +168,10 @@ struct AutoFillUnlockView: View {
 
                 Group {
                     if showBiometric {
-                        Button("action.autofill.unlock", action: unlock)
+                        Button("Unlock", action: unlock)
                             .buttonStyle(.bordered)
                     } else {
-                        Button("action.autofill.unlock", action: unlock)
+                        Button("Unlock", action: unlock)
                             .buttonStyle(.borderedProminent)
                     }
                 }

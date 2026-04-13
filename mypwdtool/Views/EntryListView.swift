@@ -275,7 +275,7 @@ struct EntryListView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .font(.system(size: 14, weight: .medium))
-                TextField("action.search", text: $viewModel.searchText)
+                TextField("Search…", text: $viewModel.searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                 if !viewModel.searchText.isEmpty {

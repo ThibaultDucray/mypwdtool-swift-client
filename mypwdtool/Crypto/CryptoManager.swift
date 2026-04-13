@@ -14,12 +14,12 @@ enum CryptoError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .keyDerivationFailed: return String(localized: "Échec de la dérivation de clé")
-        case .encryptionFailed:    return String(localized: "Échec du chiffrement")
-        case .decryptionFailed:    return String(localized: "Échec du déchiffrement — mot de passe maître incorrect ?")
-        case .invalidBase64:       return String(localized: "Données base64 invalides")
-        case .invalidData:         return String(localized: "Données invalides")
-        case .tamperedData:        return String(localized: "Données corrompues ou falsifiées")
+        case .keyDerivationFailed: return String(localized: "Key derivation failed")
+        case .encryptionFailed:    return String(localized: "Encryption failed")
+        case .decryptionFailed:    return String(localized: "Decryption failed — incorrect master password?")
+        case .invalidBase64:       return String(localized: "Invalid Base64 data")
+        case .invalidData:         return String(localized: "Invalid data")
+        case .tamperedData:        return String(localized: "Corrupted or tampered data")
         }
     }
 }

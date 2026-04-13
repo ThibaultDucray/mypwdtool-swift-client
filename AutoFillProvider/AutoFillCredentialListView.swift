@@ -70,7 +70,7 @@ struct AutoFillCredentialListView: View {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.secondary)
-                TextField("action.search", text: $searchText)
+                TextField("Search…", text: $searchText)
                     .textFieldStyle(.plain)
                 if !searchText.isEmpty {
                     Button { searchText = "" } label: {
@@ -153,7 +153,7 @@ struct AutoFillCredentialListView: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "action.search")
+            .searchable(text: $searchText, prompt: "Search…")
             .navigationTitle(host.isEmpty ? String(localized: "Passwords") : host)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

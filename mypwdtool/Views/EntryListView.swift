@@ -120,6 +120,7 @@ struct EntryListView: View {
         }
         #if os(macOS)
         .toolbar(removing: .sidebarToggle)
+        .navigationTitle("My Pwd Tool — \(vaultRegistry.activeVault?.name ?? "Vault")")
         #endif
         .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
         .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in

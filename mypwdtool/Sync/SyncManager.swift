@@ -10,8 +10,8 @@ enum SyncError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidServerURL:   return "URL serveur invalide"
-        case .invalidPairingCode: return "Code de couplage invalide"
+        case .invalidServerURL:   return String(localized: "Invalid server URL")
+        case .invalidPairingCode: return String(localized: "Invalid pairing code")
         }
     }
 }
@@ -86,8 +86,14 @@ final class SyncManager: ObservableObject {
     // MARK: - Engine lifecycle
 
     func startEngine() {
-        guard SyncStore.shared.isConfigured else { return }
+        let store = SyncStore.shared
+        guard store.isConfigured else {
+            isConfigured = false
+            peers = []
+            return
+        }
         isConfigured = true
+        peers = store.peers
         stopEngine()
         // Enqueue any entries written by VaultTransferService while this vault was inactive
         let pendingIDs = SyncStore.shared.drainPendingTransferEntryIDs()
@@ -329,6 +335,7 @@ final class SyncManager: ObservableObject {
     private func pollLoop() async {
         let store = SyncStore.shared
         guard let recvToken = store.recvToken, !store.inboxId.isEmpty else { return }
+        let expectedVaultID = store.ownerVaultID   // guard against vault-switch races
         let client = makeClient(serverURL: store.serverURL)
 
         #if os(iOS)
@@ -349,7 +356,7 @@ final class SyncManager: ObservableObject {
                 )
 
                 if !response.messages.isEmpty {
-                    let allApplied = await processMessages(response.messages, store: store, client: client)
+                    let allApplied = await processMessages(response.messages, store: store, client: client, expectedVaultID: expectedVaultID)
                     // Only advance the cursor once all messages in the batch are durably
                     // applied and ACKed. If any were deferred (DB closed), keep the old
                     // cursor so the relay returns them again on the next poll.
@@ -372,10 +379,11 @@ final class SyncManager: ObservableObject {
 
             } catch is CancellationError {
                 break
-            } catch RelayError.tokenExpired {
-                print("[Sync] token expired — re-registration required")
+            } catch RelayError.tokenExpired, RelayError.unauthorized {
+                print("[Sync] poll stopped: token expired or unauthorized — engine will restart on next unlock")
                 break
             } catch {
+                guard !Task.isCancelled else { break }
                 print("[Sync] poll error: \(error) — retrying in 30s")
                 try? await Task.sleep(for: .seconds(30))
             }
@@ -428,6 +436,7 @@ final class SyncManager: ObservableObject {
         guard let sendToken = store.sendToken,
               let sgk       = store.sgk,
               !recipientInboxIds.isEmpty,
+              VaultRegistry.shared.activeVaultID == store.ownerVaultID,
               let entries   = try? DatabaseManager.shared.fetchAllEntries(),
               !entries.isEmpty else { return }
 
@@ -532,11 +541,19 @@ final class SyncManager: ObservableObject {
     /// Returns false if any message was deferred (DB unavailable) — callers must NOT
     /// advance the cursor in that case, so the relay returns the batch again next poll.
     private func processMessages(_ messages: [InboundRelayMessage],
-                                  store: SyncStore, client: RelayAPIClient) async -> Bool {
+                                  store: SyncStore, client: RelayAPIClient,
+                                  expectedVaultID: UUID?) async -> Bool {
         var toAck:      [String] = []
         var allApplied: Bool     = true   // flips to false on first deferral
 
         for msg in messages {
+            // Guard against vault-switch race: if the active vault changed while we were
+            // mid-flight, discard these messages — the new vault's poll loop will handle its own.
+            guard VaultRegistry.shared.activeVaultID == expectedVaultID else {
+                print("[Sync] vault switched mid-poll, discarding \(messages.count) messages")
+                return false
+            }
+
             if store.hasApplied(eventId: msg.messageId) {
                 toAck.append(msg.messageId)
                 continue

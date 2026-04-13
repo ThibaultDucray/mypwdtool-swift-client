@@ -23,6 +23,10 @@ final class SyncStore {
         self.vaultID = vaultID
     }
 
+    /// The registry vault ID this store is scoped to.
+    /// Use to guard against vault-switch races: compare against VaultRegistry.shared.activeVaultID.
+    var ownerVaultID: UUID? { vaultID }
+
     // MARK: - UserDefaults keys (vault-scoped)
 
     private func key(_ base: String) -> String {

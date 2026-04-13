@@ -1967,6 +1967,12 @@
         }
       }
     },
+    "Entry exported to vault" : {
+
+    },
+    "Entry imported from vault" : {
+
+    },
     "Entry moved to \"%@\"." : {
 
     },
@@ -2444,6 +2450,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invalid or unrecognised backup file"
+          }
+        }
+      }
+    },
+    "Invalid pairing code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid pairing code"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code de couplage invalide"
+          }
+        }
+      }
+    },
+    "Invalid server URL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid server URL"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL du serveur invalide"
           }
         }
       }
@@ -3069,6 +3109,9 @@
           }
         }
       }
+    },
+    "My Pwd Tool — %@" : {
+
     },
     "Name" : {
       "localizations" : {

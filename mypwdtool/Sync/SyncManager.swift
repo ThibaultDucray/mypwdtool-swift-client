@@ -499,7 +499,10 @@ final class SyncManager: ObservableObject {
                     payload.cardNumber       = dec(entry.encryptedCardNumber,        field: "card_number")
                     payload.cardExpiry       = dec(entry.encryptedCardExpiry,        field: "card_expiry")
                     payload.cardCVV          = dec(entry.encryptedCardCVV,           field: "card_cvv")
-                    payload.totpSecret       = dec(entry.encryptedTOTPSecret,        field: "totp_secret")
+                    payload.totpSecret            = dec(entry.encryptedTOTPSecret,             field: "totp_secret")
+                    payload.passkeyRelyingPartyId = entry.passkeyRelyingPartyId
+                    payload.passkeyCredentialId   = dec(entry.encryptedPasskeyCredentialId, field: "passkey_credential_id")
+                    payload.passkeyUserHandle     = dec(entry.encryptedPasskeyUserHandle,   field: "passkey_user_handle")
                 }
 
                 let payloadData = try JSONEncoder().encode(payload)
@@ -701,8 +704,11 @@ final class SyncManager: ObservableObject {
                     updated.encryptedCardNumber       = enc(payload.cardNumber,       field: "card_number")
                     updated.encryptedCardExpiry       = enc(payload.cardExpiry,       field: "card_expiry")
                     updated.encryptedCardCVV          = enc(payload.cardCVV,          field: "card_cvv")
-                    updated.encryptedTOTPSecret       = enc(payload.totpSecret,       field: "totp_secret")
-                    updated.entryType                 = entryType
+                    updated.encryptedTOTPSecret         = enc(payload.totpSecret,             field: "totp_secret")
+                    updated.passkeyRelyingPartyId       = payload.passkeyRelyingPartyId
+                    updated.encryptedPasskeyCredentialId = enc(payload.passkeyCredentialId,  field: "passkey_credential_id")
+                    updated.encryptedPasskeyUserHandle   = enc(payload.passkeyUserHandle,    field: "passkey_user_handle")
+                    updated.entryType                   = entryType
                     if let fav = payload.isFavorite { updated.isFavorite = fav }
                     updated.updatedAt                 = updatedAt
                     try db.updateEntry(updated)
@@ -721,7 +727,10 @@ final class SyncManager: ObservableObject {
                         encryptedCardNumber:       enc(payload.cardNumber,       field: "card_number"),
                         encryptedCardExpiry:       enc(payload.cardExpiry,       field: "card_expiry"),
                         encryptedCardCVV:          enc(payload.cardCVV,          field: "card_cvv"),
-                        encryptedTOTPSecret:       enc(payload.totpSecret,       field: "totp_secret"),
+                        encryptedTOTPSecret:          enc(payload.totpSecret,            field: "totp_secret"),
+                        passkeyRelyingPartyId:        payload.passkeyRelyingPartyId,
+                        encryptedPasskeyCredentialId: enc(payload.passkeyCredentialId, field: "passkey_credential_id"),
+                        encryptedPasskeyUserHandle:   enc(payload.passkeyUserHandle,   field: "passkey_user_handle"),
                         entryType: entryType,
                         isFavorite: payload.isFavorite ?? false,
                         createdAt: createdAt,

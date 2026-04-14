@@ -57,6 +57,9 @@ struct Entry: Identifiable, Equatable, Hashable {
     var encryptedCardExpiry: String?        // AES-GCM encrypted, base64
     var encryptedCardCVV: String?           // AES-GCM encrypted, base64
     var encryptedTOTPSecret: String?        // AES-GCM encrypted base32 TOTP seed
+    var passkeyRelyingPartyId: String?      // unencrypted RP ID, e.g. "github.com"
+    var encryptedPasskeyCredentialId: String? // AES-GCM encrypted base64url credential ID
+    var encryptedPasskeyUserHandle: String?   // AES-GCM encrypted base64url user handle
     var entryType: EntryType
     var isFavorite: Bool
     var createdAt: Date
@@ -79,6 +82,9 @@ struct Entry: Identifiable, Equatable, Hashable {
         encryptedCardExpiry: String? = nil,
         encryptedCardCVV: String? = nil,
         encryptedTOTPSecret: String? = nil,
+        passkeyRelyingPartyId: String? = nil,
+        encryptedPasskeyCredentialId: String? = nil,
+        encryptedPasskeyUserHandle: String? = nil,
         entryType: EntryType = .login,
         isFavorite: Bool = false,
         createdAt: Date = Date(),
@@ -95,6 +101,9 @@ struct Entry: Identifiable, Equatable, Hashable {
         self.encryptedCardExpiry = encryptedCardExpiry
         self.encryptedCardCVV = encryptedCardCVV
         self.encryptedTOTPSecret = encryptedTOTPSecret
+        self.passkeyRelyingPartyId = passkeyRelyingPartyId
+        self.encryptedPasskeyCredentialId = encryptedPasskeyCredentialId
+        self.encryptedPasskeyUserHandle = encryptedPasskeyUserHandle
         self.entryType = entryType
         self.isFavorite = isFavorite
         self.createdAt = createdAt

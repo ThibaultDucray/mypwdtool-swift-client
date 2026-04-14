@@ -263,9 +263,12 @@ final class DatabaseManager: ObservableObject {
             ("entries",        "websites",                     "ALTER TABLE entries ADD COLUMN websites TEXT;"),
             ("entries",        "encrypted_previous_password",  "ALTER TABLE entries ADD COLUMN encrypted_previous_password TEXT;"),
             ("entries",        "encrypted_totp_secret",        "ALTER TABLE entries ADD COLUMN encrypted_totp_secret TEXT;"),
-            ("entries",        "is_favorite",                  "ALTER TABLE entries ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;"),
-            ("password_audit", "hibp_breach_count",            "ALTER TABLE password_audit ADD COLUMN hibp_breach_count INTEGER;"),
-            ("password_audit", "hibp_checked_at",              "ALTER TABLE password_audit ADD COLUMN hibp_checked_at TEXT;"),
+            ("entries",        "is_favorite",                      "ALTER TABLE entries ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;"),
+            ("entries",        "passkey_rp_id",                    "ALTER TABLE entries ADD COLUMN passkey_rp_id TEXT;"),
+            ("entries",        "encrypted_passkey_credential_id",  "ALTER TABLE entries ADD COLUMN encrypted_passkey_credential_id TEXT;"),
+            ("entries",        "encrypted_passkey_user_handle",    "ALTER TABLE entries ADD COLUMN encrypted_passkey_user_handle TEXT;"),
+            ("password_audit", "hibp_breach_count",                "ALTER TABLE password_audit ADD COLUMN hibp_breach_count INTEGER;"),
+            ("password_audit", "hibp_checked_at",                  "ALTER TABLE password_audit ADD COLUMN hibp_checked_at TEXT;"),
         ]
         for m in migrations where !columnExists(m.column, in: m.table) {
             sqlite3_exec(db, m.ddl, nil, nil, nil)
@@ -320,8 +323,9 @@ final class DatabaseManager: ObservableObject {
             (id, name, username, website, encrypted_password, encrypted_note,
              encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
              entry_type, created_at, updated_at, websites, encrypted_previous_password,
-             encrypted_totp_secret, is_favorite)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+             encrypted_totp_secret, is_favorite,
+             passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -344,8 +348,9 @@ final class DatabaseManager: ObservableObject {
             (id, name, username, website, encrypted_password, encrypted_note,
              encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
              entry_type, created_at, updated_at, websites, encrypted_previous_password,
-             encrypted_totp_secret)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+             encrypted_totp_secret, is_favorite,
+             passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -366,7 +371,9 @@ final class DatabaseManager: ObservableObject {
             encrypted_card_number = ?, encrypted_card_expiry = ?, encrypted_card_cvv = ?,
             entry_type = ?, created_at = ?, updated_at = ?,
             websites = ?, encrypted_previous_password = ?,
-            encrypted_totp_secret = ?, is_favorite = ?
+            encrypted_totp_secret = ?, is_favorite = ?,
+            passkey_rp_id = ?, encrypted_passkey_credential_id = ?,
+            encrypted_passkey_user_handle = ?
         WHERE id = ?;
         """
         var stmt: OpaquePointer?
@@ -391,7 +398,10 @@ final class DatabaseManager: ObservableObject {
         bindOptional(stmt, index: 13, value: entry.encryptedPreviousPassword)
         bindOptional(stmt, index: 14, value: entry.encryptedTOTPSecret)
         sqlite3_bind_int(stmt, 15, entry.isFavorite ? 1 : 0)
-        sqlite3_bind_text(stmt, 16, entry.id.uuidString, -1, SQLITE_TRANSIENT)
+        bindOptional(stmt, index: 16, value: entry.passkeyRelyingPartyId)
+        bindOptional(stmt, index: 17, value: entry.encryptedPasskeyCredentialId)
+        bindOptional(stmt, index: 18, value: entry.encryptedPasskeyUserHandle)
+        sqlite3_bind_text(stmt, 19, entry.id.uuidString, -1, SQLITE_TRANSIENT)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
@@ -954,6 +964,9 @@ final class DatabaseManager: ObservableObject {
         bindOptional(stmt, index: 14, value: entry.encryptedPreviousPassword)
         bindOptional(stmt, index: 15, value: entry.encryptedTOTPSecret)
         sqlite3_bind_int(stmt, 16, entry.isFavorite ? 1 : 0)
+        bindOptional(stmt, index: 17, value: entry.passkeyRelyingPartyId)
+        bindOptional(stmt, index: 18, value: entry.encryptedPasskeyCredentialId)
+        bindOptional(stmt, index: 19, value: entry.encryptedPasskeyUserHandle)
     }
 
     private func bindOptional(_ stmt: OpaquePointer?, index: Int32, value: String?) {
@@ -1003,6 +1016,9 @@ final class DatabaseManager: ObservableObject {
             encryptedCardExpiry: col(stmt, 7),
             encryptedCardCVV: col(stmt, 8),
             encryptedTOTPSecret: col(stmt, 14),
+            passkeyRelyingPartyId: col(stmt, 16),
+            encryptedPasskeyCredentialId: col(stmt, 17),
+            encryptedPasskeyUserHandle: col(stmt, 18),
             entryType: type,
             isFavorite: sqlite3_column_int(stmt, 15) != 0,
             createdAt: created,

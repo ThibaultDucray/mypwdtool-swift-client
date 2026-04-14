@@ -14,10 +14,13 @@ struct EntryDetailView: View {
     @State private var showQRScanner = false
     @State private var showTOTPClearConfirm = false
     @State private var pendingQRScan = false   // true = confirm is for QR replace, false = clear
+    @State private var showPasskeyClearConfirm = false
     @State private var copiedField: String? = nil
     @State private var showVaultTransfer = false
     @State private var showDirtyTransferAlert = false
     @State private var showDeleteConfirm = false
+    @State private var showTOTPSection: Bool = false
+    @State private var showPasskeySection: Bool = false
 
     init(mode: EntryDetailViewModel.Mode,
          onSaved: ((UUID) -> Void)? = nil,
@@ -63,7 +66,7 @@ struct EntryDetailView: View {
     // MARK: - Dirty-tracking modifier
 
     private var dirtyTracking: some ViewModifier {
-        _DirtyTrackingModifier(viewModel: viewModel, markDirty: markDirty)
+        _DirtyTrackingModifier(viewModel: viewModel, markDirty: markDirty, showTOTPSection: $showTOTPSection)
     }
 
     @ViewBuilder
@@ -97,6 +100,8 @@ struct EntryDetailView: View {
                                         showQRScanner: $showQRScanner,
                                         showTOTPClearConfirm: $showTOTPClearConfirm,
                                         pendingQRScan: $pendingQRScan,
+                                        showPasskeyClearConfirm: $showPasskeyClearConfirm,
+                                        showPasskeySection: $showPasskeySection,
                                         showVaultTransfer: $showVaultTransfer))
             .alert("Unsaved changes", isPresented: $showDirtyTransferAlert) {
                 Button("Save first") { viewModel.save() }
@@ -120,7 +125,15 @@ struct EntryDetailView: View {
     // MARK: - Lifecycle
 
     private func onAppear() {
-        if !viewModel.totpSecret.isEmpty { viewModel.startTOTPTimer() }
+        if !viewModel.totpSecret.isEmpty {
+            showTOTPSection = true
+            viewModel.startTOTPTimer()
+        }
+        if !viewModel.passkeyRelyingPartyId.isEmpty
+            || !viewModel.passkeyCredentialId.isEmpty
+            || !viewModel.passkeyUserHandle.isEmpty {
+            showPasskeySection = true
+        }
     }
 
     // MARK: - Copy feedback
@@ -162,6 +175,24 @@ struct EntryDetailView: View {
         Section {
             passwordRow
             if !viewModel.previousPassword.isEmpty { previousPasswordRow }
+            HStack(spacing: 12) {
+                if !showTOTPSection {
+                    Button { showTOTPSection = true } label: {
+                        Label("Add 2FA", systemImage: "lock.shield")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if !showPasskeySection {
+                    Button { showPasskeySection = true } label: {
+                        Label("Add Passkey", systemImage: "person.badge.key.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         } header: {
             HStack {
                 Text("Password")
@@ -176,7 +207,8 @@ struct EntryDetailView: View {
                 }
             }
         }
-        totpSection
+        if showTOTPSection { totpSection }
+        if showPasskeySection { passkeySection }
         if !viewModel.passwordHistory.isEmpty {
             Section {
                 Button { showHistory.toggle() } label: {
@@ -407,6 +439,75 @@ struct EntryDetailView: View {
         let code = viewModel.totpCode
         guard code.count == 6 else { return code }
         return String(code.prefix(3)) + " " + String(code.suffix(3))
+    }
+
+    // MARK: - Passkey section
+
+    @ViewBuilder
+    private var passkeySection: some View {
+        Section {
+            LabeledContent {
+                TextField("e.g. github.com", text: $viewModel.passkeyRelyingPartyId)
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .autocapitalization(.none)
+                    .keyboardType(.URL)
+                    #endif
+            } label: {
+                Text("Relying party").fieldLabel()
+            }
+            HStack {
+                Text("Credential ID").fieldLabel()
+                Spacer()
+                SecureField("Base64url", text: $viewModel.passkeyCredentialId)
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .autocapitalization(.none)
+                    #endif
+                if !viewModel.passkeyCredentialId.isEmpty {
+                    Button { triggerCopy(id: "passkeyCredId") {
+                        viewModel.copyToClipboard(viewModel.passkeyCredentialId)
+                    }} label: { copyButtonIcon(id: "passkeyCredId") }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack {
+                Text("User handle").fieldLabel()
+                Spacer()
+                SecureField("Base64url", text: $viewModel.passkeyUserHandle)
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .autocapitalization(.none)
+                    #endif
+                if !viewModel.passkeyUserHandle.isEmpty {
+                    Button { triggerCopy(id: "passkeyUserHandle") {
+                        viewModel.copyToClipboard(viewModel.passkeyUserHandle)
+                    }} label: { copyButtonIcon(id: "passkeyUserHandle") }
+                    .buttonStyle(.plain)
+                }
+            }
+        } header: {
+            HStack {
+                Label("Passkey", systemImage: "person.badge.key.fill")
+                Spacer()
+                Button {
+                    let hasData = !viewModel.passkeyRelyingPartyId.isEmpty
+                        || !viewModel.passkeyCredentialId.isEmpty
+                        || !viewModel.passkeyUserHandle.isEmpty
+                    if hasData {
+                        showPasskeyClearConfirm = true
+                    } else {
+                        showPasskeySection = false
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     // MARK: - Health section
@@ -739,6 +840,7 @@ struct PasswordHistoryView: View {
 private struct _DirtyTrackingModifier: ViewModifier {
     let viewModel: EntryDetailViewModel
     let markDirty: () -> Void
+    @Binding var showTOTPSection: Bool
 
     func body(content: Content) -> some View {
         content
@@ -751,12 +853,16 @@ private struct _DirtyTrackingModifier: ViewModifier {
             .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
             .onChange(of: viewModel.cardExpiry)       { _, _ in markDirty() }
             .onChange(of: viewModel.cardCVV)          { _, _ in markDirty() }
-            .onChange(of: viewModel.entryType)        { _, _ in markDirty() }
+            .onChange(of: viewModel.entryType)               { _, _ in markDirty() }
+            .onChange(of: viewModel.passkeyRelyingPartyId)   { _, _ in markDirty() }
+            .onChange(of: viewModel.passkeyCredentialId)     { _, _ in markDirty() }
+            .onChange(of: viewModel.passkeyUserHandle)       { _, _ in markDirty() }
             .onChange(of: viewModel.totpSecret) { _, secret in
                 markDirty()
                 if secret.trimmingCharacters(in: .whitespaces).isEmpty {
                     viewModel.stopTOTPTimer()
                 } else {
+                    showTOTPSection = true
                     viewModel.startTOTPTimer()
                 }
             }
@@ -807,6 +913,8 @@ private struct EntryDetailSheets: ViewModifier {
     @Binding var showQRScanner: Bool
     @Binding var showTOTPClearConfirm: Bool
     @Binding var pendingQRScan: Bool
+    @Binding var showPasskeyClearConfirm: Bool
+    @Binding var showPasskeySection: Bool
     @Binding var showVaultTransfer: Bool
     /// Set by VaultTransferView's onMoved callback; consumed in the sheet's onDismiss.
     @State private var pendingMovedEntryID: UUID? = nil
@@ -848,6 +956,19 @@ private struct EntryDetailSheets: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("The current 2FA secret will be permanently removed.")
+            }
+            .confirmationDialog("Remove passkey data?",
+                                isPresented: $showPasskeyClearConfirm,
+                                titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    viewModel.passkeyRelyingPartyId = ""
+                    viewModel.passkeyCredentialId = ""
+                    viewModel.passkeyUserHandle = ""
+                    showPasskeySection = false
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The passkey metadata will be permanently removed.")
             }
             #if os(iOS)
             .sheet(isPresented: $showQRScanner) {

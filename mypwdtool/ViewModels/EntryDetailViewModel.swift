@@ -31,6 +31,11 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var cardExpiry: String = ""
     @Published var cardCVV: String = ""
 
+    // Passkey fields
+    @Published var passkeyRelyingPartyId: String = ""   // e.g. "github.com"
+    @Published var passkeyCredentialId: String = ""     // base64url, plaintext in memory only
+    @Published var passkeyUserHandle: String = ""       // base64url, plaintext in memory only
+
     // TOTP fields
     @Published var totpSecret: String = ""          // base32, plaintext in memory only
     @Published var totpCode: String = ""            // current 6-digit code
@@ -110,6 +115,10 @@ final class EntryDetailViewModel: ObservableObject {
 
         totpSecret = (try? entry.encryptedTOTPSecret.flatMap { try decryptField($0, entry: entry, field: "totp_secret", key: key) }) ?? ""
 
+        passkeyRelyingPartyId = entry.passkeyRelyingPartyId ?? ""
+        passkeyCredentialId   = (try? entry.encryptedPasskeyCredentialId.flatMap { try decryptField($0, entry: entry, field: "passkey_credential_id", key: key) }) ?? ""
+        passkeyUserHandle     = (try? entry.encryptedPasskeyUserHandle.flatMap   { try decryptField($0, entry: entry, field: "passkey_user_handle",   key: key) }) ?? ""
+
         isFavorite = entry.isFavorite
         createdAt = entry.createdAt
         updatedAt = entry.updatedAt
@@ -147,6 +156,11 @@ final class EntryDetailViewModel: ObservableObject {
             let encCardCVV          = try encryptFieldIfNotEmpty(cardCVV,          entryID: targetID, vaultID: vaultID, field: "card_cvv",           key: key)
             let encTOTPSecret       = try encryptFieldIfNotEmpty(totpSecret.trimmingCharacters(in: .whitespaces),
                                                                  entryID: targetID, vaultID: vaultID, field: "totp_secret", key: key)
+            let encPasskeyCredId    = try encryptFieldIfNotEmpty(passkeyCredentialId.trimmingCharacters(in: .whitespaces),
+                                                                 entryID: targetID, vaultID: vaultID, field: "passkey_credential_id", key: key)
+            let encPasskeyUserHandle = try encryptFieldIfNotEmpty(passkeyUserHandle.trimmingCharacters(in: .whitespaces),
+                                                                  entryID: targetID, vaultID: vaultID, field: "passkey_user_handle", key: key)
+            let cleanPasskeyRpId    = nullIfEmpty(passkeyRelyingPartyId)
 
             let cleanWebsites = websites.map { $0.trimmingCharacters(in: .whitespaces) }
                                         .filter { !$0.isEmpty }
@@ -164,7 +178,10 @@ final class EntryDetailViewModel: ObservableObject {
                     encryptedCardNumber: encCardNumber,
                     encryptedCardExpiry: encCardExpiry,
                     encryptedCardCVV: encCardCVV,
-                    encryptedTOTPSecret: encTOTPSecret,
+                    encryptedTOTPSecret:          encTOTPSecret,
+                    passkeyRelyingPartyId:        cleanPasskeyRpId,
+                    encryptedPasskeyCredentialId: encPasskeyCredId,
+                    encryptedPasskeyUserHandle:   encPasskeyUserHandle,
                     entryType: entryType,
                     isFavorite: isFavorite
                 )
@@ -195,6 +212,9 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.encryptedCardExpiry         = encCardExpiry
                 updated.encryptedCardCVV            = encCardCVV
                 updated.encryptedTOTPSecret         = encTOTPSecret
+                updated.passkeyRelyingPartyId       = cleanPasskeyRpId
+                updated.encryptedPasskeyCredentialId = encPasskeyCredId
+                updated.encryptedPasskeyUserHandle  = encPasskeyUserHandle
                 updated.entryType                   = entryType
                 updated.isFavorite                  = isFavorite
                 updated.updatedAt                   = Date()

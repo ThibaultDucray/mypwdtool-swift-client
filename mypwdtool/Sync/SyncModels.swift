@@ -100,6 +100,9 @@ struct SyncPayload: Codable {
     var totpSecret: String?
     var entryType: String?
     var isFavorite: Bool?
+    var passkeyRelyingPartyId: String?
+    var passkeyCredentialId: String?   // plaintext in transit (like password)
+    var passkeyUserHandle: String?     // plaintext in transit
     var createdAt: String?
     // for device_hello:
     var inboxId: String?
@@ -121,6 +124,9 @@ struct SyncPayload: Codable {
         case totpSecret     = "totp_secret"
         case entryType      = "entry_type"
         case isFavorite     = "is_favorite"
+        case passkeyRelyingPartyId = "passkey_rp_id"
+        case passkeyCredentialId   = "passkey_credential_id"
+        case passkeyUserHandle     = "passkey_user_handle"
         case createdAt      = "created_at"
         case inboxId        = "inbox_id"
         case deviceName     = "device_name"

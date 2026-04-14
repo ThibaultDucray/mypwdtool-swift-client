@@ -426,14 +426,15 @@ final class DatabaseManager: ObservableObject {
     }
 
     func setFavorite(_ favorite: Bool, forEntry id: UUID) throws {
-        let sql = "UPDATE entries SET is_favorite = ? WHERE id = ?;"
+        let sql = "UPDATE entries SET is_favorite = ?, updated_at = ? WHERE id = ?;"
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
         sqlite3_bind_int(stmt, 1, favorite ? 1 : 0)
-        sqlite3_bind_text(stmt, 2, id.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, iso8601(Date()), -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 3, id.uuidString, -1, SQLITE_TRANSIENT)
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }

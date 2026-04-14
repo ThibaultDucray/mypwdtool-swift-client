@@ -277,6 +277,9 @@ final class EntryDetailViewModel: ObservableObject {
         }
         SecurityEventLogger.shared.log(.entryFavorited,
             detail: isFavorite ? name : "\(name) (removed)")
+        // Notify the list so it reloads the stale cached entry
+        savedEntryID = id
+        isSaved = true
     }
 
     // MARK: - Delete

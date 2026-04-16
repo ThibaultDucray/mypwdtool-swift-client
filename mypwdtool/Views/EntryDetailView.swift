@@ -178,7 +178,7 @@ struct EntryDetailView: View {
             HStack(spacing: 12) {
                 if !showTOTPSection {
                     Button { showTOTPSection = true } label: {
-                        Label("Add 2FA", systemImage: "lock.shield")
+                        Label("Add TOTP 2FA authenticator", systemImage: "lock.shield")
                             .font(.subheadline)
                             .foregroundStyle(Color.accentColor)
                     }
@@ -186,7 +186,7 @@ struct EntryDetailView: View {
                 }
                 if !showPasskeySection {
                     Button { showPasskeySection = true } label: {
-                        Label("Add Passkey", systemImage: "person.badge.key.fill")
+                        Label("Add Passkey info", systemImage: "person.badge.key.fill")
                             .font(.subheadline)
                             .foregroundStyle(Color.accentColor)
                     }

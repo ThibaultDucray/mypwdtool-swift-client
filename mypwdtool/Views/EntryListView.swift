@@ -3,28 +3,33 @@ import SwiftUI
 // MARK: - Filter
 
 enum EntryTypeFilter: String, CaseIterable, Identifiable {
-    case all       = "All"
-    case favorites = "Favorites"
-    case logins    = "Passwords"
-    case cards     = "Cards"
+    case all        = "All"
+    case favorites  = "Favorites"
+    case logins     = "Passwords"
+    case cards      = "Cards"
+    case duplicates = "Duplicates"
 
     var id: String { rawValue }
 
-    func matches(_ entry: Entry) -> Bool {
+    /// Returns whether this entry matches the filter.
+    /// `duplicateIDs` is only consulted for the `.duplicates` case.
+    func matches(_ entry: Entry, duplicateIDs: Set<UUID> = []) -> Bool {
         switch self {
-        case .all:       return true
-        case .favorites: return entry.isFavorite
-        case .logins:    return entry.entryType == .login
-        case .cards:     return entry.entryType == .card
+        case .all:        return true
+        case .favorites:  return entry.isFavorite
+        case .logins:     return entry.entryType == .login
+        case .cards:      return entry.entryType == .card
+        case .duplicates: return duplicateIDs.contains(entry.id)
         }
     }
 
     var systemImage: String {
         switch self {
-        case .all:       return "square.grid.2x2"
-        case .favorites: return "star.fill"
-        case .logins:    return "key.fill"
-        case .cards:     return "creditcard.fill"
+        case .all:        return "square.grid.2x2"
+        case .favorites:  return "star.fill"
+        case .logins:     return "key.fill"
+        case .cards:      return "creditcard.fill"
+        case .duplicates: return "doc.on.doc"
         }
     }
 }
@@ -81,7 +86,8 @@ struct EntryListView: View {
 
     // Filtered + sorted display list
     private var displayedEntries: [Entry] {
-        let base = viewModel.sortedEntries.filter { typeFilter.matches($0) }
+        let dupIDs = viewModel.duplicateEntryIDs
+        let base = viewModel.sortedEntries.filter { typeFilter.matches($0, duplicateIDs: dupIDs) }
         let q = viewModel.searchText.lowercased()
         guard !q.isEmpty else { return base }
         return base.filter { entry in
@@ -110,6 +116,9 @@ struct EntryListView: View {
                     onSaved: { savedID in
                         viewModel.loadEntries()
                         selectedEntryID = savedID
+                        if let saved = viewModel.entries.first(where: { $0.id == savedID }) {
+                            viewModel.refreshDuplicates(for: saved)
+                        }
                     },
                     onDirtyChanged: { dirty in
                         detailIsDirty = dirty
@@ -119,6 +128,10 @@ struct EntryListView: View {
                         selectedEntryID = nil
                         listSelection = nil
                         detailIsDirty = false
+                    },
+                    onSelectSimilarEntry: { id in
+                        selectedEntryID = id
+                        listSelection = id
                     }
                 )
                 // Force full recreation (incl. @StateObject) when the selected entry changes
@@ -188,6 +201,9 @@ struct EntryListView: View {
                         viewModel.loadEntries()
                         selectedEntryID = savedID
                         showCreateSheet = false
+                        if let saved = viewModel.entries.first(where: { $0.id == savedID }) {
+                            viewModel.refreshDuplicates(for: saved)
+                        }
                     }
                 )
             }
@@ -318,14 +334,23 @@ struct EntryListView: View {
 
             // Type filter menu
             Menu {
+                let entries = viewModel.entries
+                let dupIDs  = viewModel.duplicateEntryIDs
                 ForEach(EntryTypeFilter.allCases) { filter in
+                    let count: Int = {
+                        switch filter {
+                        case .all:        return entries.count
+                        case .favorites:  return entries.filter(\.isFavorite).count
+                        case .logins:     return entries.filter { $0.entryType == .login }.count
+                        case .cards:      return entries.filter { $0.entryType == .card }.count
+                        case .duplicates: return dupIDs.count
+                        }
+                    }()
                     Button {
                         typeFilter = filter
                     } label: {
-                        HStack {
-                            Label(LocalizedStringKey(filter.rawValue), systemImage: filter.systemImage)
-                            if typeFilter == filter { Image(systemName: "checkmark") }
-                        }
+                        Label(count > 0 ? "\(filter.rawValue)  (\(count))" : filter.rawValue,
+                              systemImage: filter.systemImage)
                     }
                 }
             } label: {

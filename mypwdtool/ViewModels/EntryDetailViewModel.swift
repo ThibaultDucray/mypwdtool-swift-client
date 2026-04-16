@@ -61,6 +61,9 @@ final class EntryDetailViewModel: ObservableObject {
     // History (decrypted for display)
     @Published var passwordHistory: [(date: Date, password: String)] = []
 
+    // Duplicates
+    @Published var similarEntries: [Entry] = []
+
     // Audit
     @Published var auditRecord: AuditRecord? = nil
 
@@ -125,6 +128,7 @@ final class EntryDetailViewModel: ObservableObject {
 
         loadPasswordHistory(entryId: entry.id)
         loadAuditRecord(entryId: entry.id)
+        loadSimilarEntries(for: entry)
         if !totpSecret.isEmpty { startTOTPTimer() }
     }
 
@@ -339,6 +343,13 @@ final class EntryDetailViewModel: ObservableObject {
     func copyTOTPCode() {
         guard !totpCode.isEmpty else { return }
         copyToClipboard(totpCode)
+    }
+
+    // MARK: - Similar entries
+
+    private func loadSimilarEntries(for entry: Entry) {
+        let all = (try? db.fetchAllEntries()) ?? []
+        similarEntries = DuplicateDetector.similarEntries(to: entry, in: all)
     }
 
     // MARK: - Audit

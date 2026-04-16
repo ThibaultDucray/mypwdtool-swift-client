@@ -6,6 +6,7 @@ struct EntryDetailView: View {
     var onSaved: ((UUID) -> Void)?
     var onDirtyChanged: ((Bool) -> Void)?
     var onDeleted: ((UUID) -> Void)?
+    var onSelectSimilarEntry: ((UUID) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var showPasswordGenerator = false
@@ -25,11 +26,13 @@ struct EntryDetailView: View {
     init(mode: EntryDetailViewModel.Mode,
          onSaved: ((UUID) -> Void)? = nil,
          onDirtyChanged: ((Bool) -> Void)? = nil,
-         onDeleted: ((UUID) -> Void)? = nil) {
+         onDeleted: ((UUID) -> Void)? = nil,
+         onSelectSimilarEntry: ((UUID) -> Void)? = nil) {
         _viewModel = StateObject(wrappedValue: EntryDetailViewModel(mode: mode))
         self.onSaved = onSaved
         self.onDirtyChanged = onDirtyChanged
         self.onDeleted = onDeleted
+        self.onSelectSimilarEntry = onSelectSimilarEntry
     }
 
     // MARK: - Toolbar
@@ -82,6 +85,7 @@ struct EntryDetailView: View {
         if viewModel.entryType == .login { loginSections }
         if viewModel.entryType == .card  { cardSection }
         healthSection
+        similarEntriesSection
         metadataSection
     }
 
@@ -536,6 +540,45 @@ struct EntryDetailView: View {
                 breachRow
             } header: {
                 Label("Password health", systemImage: "checkmark.shield")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var similarEntriesSection: some View {
+        if !viewModel.isNewEntry, !viewModel.similarEntries.isEmpty {
+            Section {
+                ForEach(viewModel.similarEntries) { entry in
+                    Button {
+                        onSelectSimilarEntry?(entry.id)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.name)
+                                    .foregroundStyle(.primary)
+                                if let username = entry.username, !username.isEmpty {
+                                    Text(username)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else if let url = entry.websites.first, !url.isEmpty {
+                                    Text(url)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Label("Similar entries", systemImage: "doc.on.doc")
+            } footer: {
+                Text("These entries may be duplicates.")
+                    .font(.caption)
             }
         }
     }

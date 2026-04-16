@@ -171,7 +171,7 @@ struct BackupView: View {
                     Image(systemName: "tablecells")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("CSV — required header columns:")
+                    Text("CSV — auto-detects Chrome, Firefox, Safari, 1Password, Bitwarden exports, or use:")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -273,14 +273,17 @@ struct BackupView: View {
             return
         }
         do {
-            let imported = try CSVImporter.importEntries(from: data, key: key, vaultID: vaultID)
-            for entry in imported {
+            let result = try CSVImporter.importEntries(from: data, key: key, vaultID: vaultID)
+            for entry in result.entries {
                 try DatabaseManager.shared.insertEntry(entry)
             }
-            SecurityEventLogger.shared.log(.csvImported, detail: "\(imported.count)")
+            SecurityEventLogger.shared.log(.csvImported, detail: "\(result.imported)")
             NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
             PasswordHealthViewModel.runInBackground()
-            successMessage = String(localized: "\(imported.count) entries imported from CSV.")
+            var msg = "\(result.imported) entries imported."
+            if result.totpImported > 0 { msg += " \(result.totpImported) with 2FA." }
+            if result.skipped > 0      { msg += " \(result.skipped) rows skipped (empty)." }
+            successMessage = msg
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -405,11 +408,26 @@ print(json.dumps(entries, indent=2))
                     .padding(.vertical, 4)
             }
 
-            Section("Compatibility") {
+            Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    infoRow("KeePass (.kdbx)", detail: "Import from CSV or use a converter")
-                    infoRow("Bitwarden JSON", detail: "Import via plain JSON export from Bitwarden, then import here")
-                    infoRow("1Password", detail: "Export to CSV from 1Password, then use the CSV importer")
+                    infoRow("Google Chrome / Edge", badge: "Auto", detail: "Settings → Passwords → Export. Columns: name, url, username, password.")
+                    infoRow("Firefox", badge: "Auto", detail: "Lockwise → Export Logins. Columns: url, username, password.")
+                    infoRow("Safari", badge: "Auto", detail: "Settings → Passwords → Export. Columns: Title, URL, Username, Password.")
+                    infoRow("1Password", badge: "Auto", detail: "Export to 1PIF or CSV. Columns: Title, Website, Username, Password, Notes.")
+                    infoRow("Bitwarden", badge: "Auto", detail: "Export → .csv. Columns: name, login_uri, login_username, login_password.")
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("CSV auto-detected formats")
+            } footer: {
+                Text("All formats are detected automatically from the CSV header row. No configuration needed.")
+                    .font(.caption)
+            }
+
+            Section("Other formats") {
+                VStack(alignment: .leading, spacing: 6) {
+                    infoRow("KeePass (.kdbx)", detail: "Export to CSV from KeePass first, then import here.")
+                    infoRow("Generic CSV", detail: "Any CSV with a header row containing: Title (or Name), URL, Username, Password, Notes.")
                 }
                 .padding(.vertical, 4)
             }
@@ -434,9 +452,18 @@ print(json.dumps(entries, indent=2))
     }
 
     @ViewBuilder
-    private func infoRow(_ title: String, detail: String) -> some View {
+    private func infoRow(_ title: String, badge: String? = nil, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.callout).bold()
+            HStack(spacing: 6) {
+                Text(title).font(.callout).bold()
+                if let badge {
+                    Text(badge)
+                        .font(.caption2).bold()
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.15), in: Capsule())
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
             Text(detail).font(.caption).foregroundStyle(.secondary)
         }
     }

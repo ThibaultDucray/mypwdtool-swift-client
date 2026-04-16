@@ -252,6 +252,13 @@ final class DatabaseManager: ObservableObject {
             reused_entry_names   TEXT,
             audited_at           TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS duplicate_pairs (
+            entry_id_a TEXT NOT NULL,
+            entry_id_b TEXT NOT NULL,
+            reason     TEXT NOT NULL,
+            PRIMARY KEY (entry_id_a, entry_id_b)
+        );
         """
 
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
@@ -430,6 +437,69 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
+        guard sqlite3_step(stmt) == SQLITE_DONE else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
+    // MARK: - Duplicate pairs
+
+    /// All stored pairs as (idA, idB, reasonString).
+    func fetchDuplicatePairs() throws -> [(UUID, UUID, String)] {
+        let sql = "SELECT entry_id_a, entry_id_b, reason FROM duplicate_pairs;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        var result: [(UUID, UUID, String)] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard
+                let a = sqlite3_column_text(stmt, 0).map({ UUID(uuidString: String(cString: $0)) }) ?? nil,
+                let b = sqlite3_column_text(stmt, 1).map({ UUID(uuidString: String(cString: $0)) }) ?? nil
+            else { continue }
+            let reason = sqlite3_column_text(stmt, 2).map { String(cString: $0) } ?? ""
+            result.append((a, b, reason))
+        }
+        return result
+    }
+
+    /// Replaces all pairs involving `entryId` with the new set.
+    func upsertDuplicatePairs(for entryId: UUID, pairs: [(UUID, UUID, String)]) throws {
+        let delSQL = "DELETE FROM duplicate_pairs WHERE entry_id_a = ? OR entry_id_b = ?;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, delSQL, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        sqlite3_bind_text(stmt, 1, entryId.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, entryId.uuidString, -1, SQLITE_TRANSIENT)
+        guard sqlite3_step(stmt) == SQLITE_DONE else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+
+        let insSQL = "INSERT OR REPLACE INTO duplicate_pairs (entry_id_a, entry_id_b, reason) VALUES (?, ?, ?);"
+        for (a, b, reason) in pairs {
+            var ins: OpaquePointer?
+            defer { sqlite3_finalize(ins) }
+            guard sqlite3_prepare_v2(db, insSQL, -1, &ins, nil) == SQLITE_OK else { continue }
+            sqlite3_bind_text(ins, 1, a.uuidString, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(ins, 2, b.uuidString, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(ins, 3, reason, -1, SQLITE_TRANSIENT)
+            sqlite3_step(ins)
+        }
+    }
+
+    /// Removes all pairs that involve `entryId`.
+    func removeDuplicatePairs(for entryId: UUID) throws {
+        let sql = "DELETE FROM duplicate_pairs WHERE entry_id_a = ? OR entry_id_b = ?;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        sqlite3_bind_text(stmt, 1, entryId.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, entryId.uuidString, -1, SQLITE_TRANSIENT)
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }

@@ -5,11 +5,17 @@ import Combine
 final class EntryListViewModel: ObservableObject {
 
     @Published var entries: [Entry] = []
+    @Published var duplicateGroups: [DuplicateGroup] = []
     @Published var searchText: String = ""
     @Published var sortOption: SortOption = .nameAsc
     @Published var errorMessage: String?
     @Published var isLoading: Bool = false
     @Published var loadVersion: Int = 0
+
+    /// IDs of entries that appear in at least one duplicate group.
+    var duplicateEntryIDs: Set<UUID> {
+        Set(duplicateGroups.flatMap { $0.entries.map(\.id) })
+    }
 
     private let db = DatabaseManager.shared
     private var cancellables = Set<AnyCancellable>()
@@ -21,6 +27,7 @@ final class EntryListViewModel: ObservableObject {
         // sur un db nil (ce qui renvoie "out of memory" via sqlite3_errmsg(nil)).
         if db.isOpen {
             loadEntries()
+            seedDuplicatesIfNeeded()
         }
 
         // Rechargement à chaque (ré)ouverture du DB — notamment après fallback
@@ -28,7 +35,11 @@ final class EntryListViewModel: ObservableObject {
         NotificationCenter.default
             .publisher(for: .databaseDidOpen)
             .sink { [weak self] _ in
-                Task { @MainActor [weak self] in self?.loadEntries() }
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.loadEntries()
+                    self.seedDuplicatesIfNeeded()
+                }
             }
             .store(in: &cancellables)
     }
@@ -58,6 +69,8 @@ final class EntryListViewModel: ObservableObject {
         isLoading = true
         do {
             entries = try db.fetchAllEntries()
+            let pairs = try db.fetchDuplicatePairs()
+            duplicateGroups = DuplicateDetector.groupsFromPairs(pairs, entries: entries)
             loadVersion += 1
         } catch {
             errorMessage = error.localizedDescription
@@ -65,11 +78,53 @@ final class EntryListViewModel: ObservableObject {
         isLoading = false
     }
 
+    /// Triggers a full scan if the pairs table is empty (first launch or vault restore).
+    private func seedDuplicatesIfNeeded() {
+        guard duplicateGroups.isEmpty, entries.count > 1 else { return }
+        refreshAllDuplicates()
+    }
+
+    /// Runs incremental duplicate detection for one entry off the main actor,
+    /// then writes results to DB and reloads on main actor.
+    func refreshDuplicates(for entry: Entry) {
+        let snapshot = entries
+        Task.detached(priority: .utility) { [weak self] in
+            // Pure CPU work — off main actor
+            let pairs = DuplicateDetector.detectPairs(for: entry, in: snapshot)
+            // DB write + reload — back on main actor
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                try? self.db.upsertDuplicatePairs(for: entry.id, pairs: pairs)
+                self.loadEntries()
+            }
+        }
+    }
+
+    /// Full re-scan of all entries off the main actor (first launch / vault restore).
+    func refreshAllDuplicates() {
+        let snapshot = entries
+        Task.detached(priority: .utility) { [weak self] in
+            // Compute all pairs off main actor
+            let allPairs = snapshot.map { entry in
+                (id: entry.id, pairs: DuplicateDetector.detectPairs(for: entry, in: snapshot))
+            }
+            // Write + reload on main actor
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                for item in allPairs {
+                    try? self.db.upsertDuplicatePairs(for: item.id, pairs: item.pairs)
+                }
+                self.loadEntries()
+            }
+        }
+    }
+
     // MARK: - Delete
 
     func deleteEntry(_ entry: Entry) {
         do {
             try db.deleteEntry(id: entry.id)
+            try? db.removeDuplicatePairs(for: entry.id)
             entries.removeAll { $0.id == entry.id }
             SyncManager.shared.enqueueDelete(entryId: entry.id)
             SecurityEventLogger.shared.log(.entryDeleted, detail: entry.name)
@@ -104,13 +159,14 @@ final class EntryListViewModel: ObservableObject {
             return
         }
         do {
-            let imported = try CSVImporter.importEntries(from: data, key: key, vaultID: vaultID)
-            print("[Import] \(imported.count) entrée(s) à insérer")
-            for entry in imported {
+            let result = try CSVImporter.importEntries(from: data, key: key, vaultID: vaultID)
+            print("[Import] \(result.imported) entrée(s) à insérer")
+            for entry in result.entries {
                 try db.insertEntry(entry)
             }
-            SecurityEventLogger.shared.log(.csvImported, detail: "\(imported.count)")
+            SecurityEventLogger.shared.log(.csvImported, detail: "\(result.imported)")
             loadEntries()
+            for entry in result.entries { refreshDuplicates(for: entry) }
         } catch {
             print("[Import] erreur: \(error)")
             errorMessage = error.localizedDescription

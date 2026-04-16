@@ -104,29 +104,6 @@
         }
       }
     },
-    "%lld entries imported from CSV." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Einträge aus CSV importiert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld entradas importadas desde CSV."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld entrées importées depuis CSV."
-          }
-        }
-      }
-    },
     "%lld entries imported, %lld skipped." : {
       "localizations" : {
         "de" : {
@@ -802,7 +779,26 @@
       }
     },
     "All formats are detected automatically from the CSV header row. No configuration needed." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Formate werden automatisch anhand der CSV‑Kopfzeile erkannt. Keine Konfiguration erforderlich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los formatos se detectan automáticamente a partir de la fila de encabezado del CSV. No se necesita configuración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les formats sont détectés automatiquement à partir de la ligne d’en‑tête du CSV. Aucune configuration requise."
+          }
+        }
+      }
     },
     "All good" : {
       "localizations" : {
@@ -1666,35 +1662,6 @@
         }
       }
     },
-    "Compatibility" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kompatibilität"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compatibility"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compatibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compatibilité"
-          }
-        }
-      }
-    },
     "Confirm" : {
       "localizations" : {
         "de" : {
@@ -2142,33 +2109,48 @@
       }
     },
     "CSV — auto-detects Chrome, Firefox, Safari, 1Password, Bitwarden exports, or use:" : {
-
-    },
-    "CSV — required header columns:" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CSV — erforderliche Kopfzeilenspalten:"
+            "value" : "CSV — erkennt automatisch Exporte aus Chrome, Firefox, Safari, 1Password, Bitwarden oder verwenden Sie:"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CSV — columnas de encabezado requeridas:"
+            "value" : "CSV — detecta automáticamente exportaciones de Chrome, Firefox, Safari, 1Password, Bitwarden, o use:"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CSV — colonnes d'en-tête requises :"
+            "value" : "CSV — détecte automatiquement les exports Chrome, Firefox, Safari, 1Password, Bitwarden, ou utilisez :"
           }
         }
       }
     },
     "CSV auto-detected formats" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch erkannte CSV‑Formate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatos CSV detectados automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formats CSV détectés automatiquement"
+          }
+        }
+      }
     },
     "CSV import" : {
       "localizations" : {
@@ -5753,7 +5735,26 @@
       }
     },
     "Other formats" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Formate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros formatos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres formats"
+          }
+        }
+      }
     },
     "Paired devices" : {
       "localizations" : {
@@ -7270,10 +7271,48 @@
       }
     },
     "Similar entries" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ähnliche Einträge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entradas similares"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrées similaires"
+          }
+        }
+      }
     },
     "Similar names" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ähnliche Namen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres similares"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms similaires"
+          }
+        }
+      }
     },
     "Sort" : {
       "localizations" : {
@@ -8017,7 +8056,26 @@
       }
     },
     "These entries may be duplicates." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einträge könnten Duplikate sein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas entradas pueden ser duplicados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces entrées peuvent être des doublons."
+          }
+        }
+      }
     },
     "This device" : {
       "localizations" : {

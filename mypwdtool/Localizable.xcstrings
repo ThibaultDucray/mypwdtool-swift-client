@@ -2030,6 +2030,9 @@
         }
       }
     },
+    "Creating a group requires a sync subscription. Joining an existing group is free." : {
+
+    },
     "Credential ID" : {
       "localizations" : {
         "de" : {
@@ -4331,6 +4334,9 @@
         }
       }
     },
+    "Keep your passwords in sync across all your devices — automatically, end‑to‑end encrypted." : {
+
+    },
     "Key derivation" : {
       "localizations" : {
         "de" : {
@@ -4921,6 +4927,9 @@
     "mypwdtool – %@" : {
 
     },
+    "mypwdtool Sync" : {
+
+    },
     "Name" : {
       "localizations" : {
         "de" : {
@@ -5382,6 +5391,9 @@
           }
         }
       }
+    },
+    "Not now" : {
+
     },
     "Not rotated in %lldy %lldm" : {
       "localizations" : {
@@ -6737,6 +6749,9 @@
         }
       }
     },
+    "Restore purchase" : {
+
+    },
     "Resume %@" : {
       "localizations" : {
         "de" : {
@@ -7527,6 +7542,9 @@
           }
         }
       }
+    },
+    "Subscription auto-renews annually. Cancel any time in your App Store settings. Payment is charged to your Apple ID account at confirmation of purchase." : {
+
     },
     "Success" : {
       "localizations" : {

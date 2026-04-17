@@ -26,10 +26,12 @@ private extension View {
 
 struct SyncSettingsView: View {
     @StateObject private var manager = SyncManager.shared
+    @StateObject private var store   = StoreManager.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var showCreate = false
     @State private var showJoin   = false
+    @State private var showPaywall    = false
     @State private var showAddDevice = false
     @State private var showDisableConfirm = false
     @State private var peerToRevoke: SyncPeer? = nil
@@ -54,6 +56,12 @@ struct SyncSettingsView: View {
         }
         .sheet(isPresented: $showJoin) {
             SyncJoinGroupView()
+        }
+        .sheet(isPresented: $showPaywall) {
+            SyncPaywallView(onPurchased: {
+                showPaywall = false
+                showCreate  = true
+            })
         }
         .sheet(isPresented: $showAddDevice) {
             SyncShowPairingCodeView()
@@ -95,9 +103,21 @@ struct SyncSettingsView: View {
     private var unconfiguredSection: some View {
         Section {
             Button {
-                showCreate = true
+                if store.isSyncPurchased {
+                    showCreate = true
+                } else {
+                    showPaywall = true
+                }
             } label: {
-                Label("Create a sync group", systemImage: "plus.circle")
+                HStack {
+                    Label("Create a sync group", systemImage: "plus.circle")
+                    Spacer()
+                    if !store.isSyncPurchased {
+                        Image(systemName: "lock.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
 
             Button {
@@ -108,7 +128,9 @@ struct SyncSettingsView: View {
         } header: {
             Text("Device sync")
         } footer: {
-            Text("Sync encrypts all data end-to-end. The server can never read your passwords.")
+            Text(store.isSyncPurchased
+                 ? "Sync encrypts all data end-to-end. The server can never read your passwords."
+                 : "Creating a group requires a sync subscription. Joining an existing group is free.")
         }
     }
 

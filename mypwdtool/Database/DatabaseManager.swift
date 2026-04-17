@@ -259,6 +259,12 @@ final class DatabaseManager: ObservableObject {
             reason     TEXT NOT NULL,
             PRIMARY KEY (entry_id_a, entry_id_b)
         );
+
+        CREATE TABLE IF NOT EXISTS favicons (
+            domain     TEXT PRIMARY KEY,
+            data       BLOB NOT NULL,
+            fetched_at TEXT NOT NULL
+        );
         """
 
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
@@ -500,6 +506,37 @@ final class DatabaseManager: ObservableObject {
         }
         sqlite3_bind_text(stmt, 1, entryId.uuidString, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 2, entryId.uuidString, -1, SQLITE_TRANSIENT)
+        guard sqlite3_step(stmt) == SQLITE_DONE else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
+    // MARK: - Favicons
+
+    func fetchFavicon(domain: String) -> Data? {
+        let sql = "SELECT data FROM favicons WHERE domain = ?;"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        sqlite3_bind_text(stmt, 1, domain, -1, SQLITE_TRANSIENT)
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+        guard let ptr = sqlite3_column_blob(stmt, 0) else { return nil }
+        let len = Int(sqlite3_column_bytes(stmt, 0))
+        return Data(bytes: ptr, count: len)
+    }
+
+    func storeFavicon(domain: String, data: Data) throws {
+        let sql = "INSERT OR REPLACE INTO favicons (domain, data, fetched_at) VALUES (?, ?, ?);"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        sqlite3_bind_text(stmt, 1, domain, -1, SQLITE_TRANSIENT)
+        data.withUnsafeBytes { ptr in
+            sqlite3_bind_blob(stmt, 2, ptr.baseAddress, Int32(data.count), SQLITE_TRANSIENT)
+        }
+        sqlite3_bind_text(stmt, 3, iso8601(Date()), -1, SQLITE_TRANSIENT)
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }

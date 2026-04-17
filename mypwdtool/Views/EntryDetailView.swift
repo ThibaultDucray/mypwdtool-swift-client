@@ -74,13 +74,7 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var formContent: some View {
-        Section {
-            Picker("Type", selection: $viewModel.entryType) {
-                Label("Login", systemImage: "key.fill").tag(EntryType.login)
-                Label("Credit Card", systemImage: "creditcard.fill").tag(EntryType.card)
-            }
-            .pickerStyle(.segmented)
-        }
+        heroHeaderSection
         Section("General") { generalSection }
         if viewModel.entryType == .login { loginSections }
         if viewModel.entryType == .card  { cardSection }
@@ -705,16 +699,58 @@ struct EntryDetailView: View {
         }
     }
 
+    // MARK: - Hero header section
+
+    private var firstDomain: String? {
+        viewModel.websites.lazy.compactMap { DuplicateDetector.extractDomain($0) }.first
+    }
+
+    private var entryTypeColors: (Color, Color) {
+        viewModel.entryType == .login
+            ? (Color(red: 0.33, green: 0.34, blue: 0.98), Color(red: 0.18, green: 0.55, blue: 0.98))
+            : (Color(red: 0.98, green: 0.55, blue: 0.18), Color(red: 0.98, green: 0.80, blue: 0.10))
+    }
+
+    @ViewBuilder
+    private var heroHeaderSection: some View {
+        Section {
+            VStack(spacing: 12) {
+                // Entry type picker as segmented control
+                Picker("Type", selection: $viewModel.entryType) {
+                    Label("Login", systemImage: "key.fill").tag(EntryType.login)
+                    Label("Credit Card", systemImage: "creditcard.fill").tag(EntryType.card)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                // Favicon / icon + name field
+                HStack(spacing: 14) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(LinearGradient(
+                                colors: [entryTypeColors.0, entryTypeColors.1],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ))
+                            .frame(width: 52, height: 52)
+                        FaviconView(
+                            domain: firstDomain,
+                            fallbackSystemImage: viewModel.entryType == .login ? "key.fill" : "creditcard.fill",
+                            size: 52
+                        )
+                    }
+                    TextField("Entry name", text: $viewModel.name)
+                        .font(.title3.weight(.semibold))
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
     // MARK: - General section
 
     @ViewBuilder
     private var generalSection: some View {
-        LabeledContent {
-            TextField("", text: $viewModel.name)
-                .multilineTextAlignment(.trailing)
-        } label: {
-            Text("Entry name").fieldLabel()
-        }
         if viewModel.entryType == .login {
             copyableField(label: "Username", text: $viewModel.username, placeholder: "", copyId: "username") {
                 viewModel.copyUsername()

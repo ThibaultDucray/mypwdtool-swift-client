@@ -544,6 +544,10 @@ struct EntryRowView: View {
         return record.isBreached
     }
 
+    private var firstDomain: String? {
+        entry.websites.lazy.compactMap { DuplicateDetector.extractDomain($0) }.first
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
@@ -556,9 +560,11 @@ struct EntryRowView: View {
                         )
                     )
                     .frame(width: 32, height: 32)
-                Image(systemName: entry.entryType == .login ? "key.fill" : "creditcard.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
+                FaviconView(
+                    domain: firstDomain,
+                    fallbackSystemImage: entry.entryType == .login ? "key.fill" : "creditcard.fill",
+                    size: 32
+                )
             }
 
             VStack(alignment: .leading, spacing: 1) {

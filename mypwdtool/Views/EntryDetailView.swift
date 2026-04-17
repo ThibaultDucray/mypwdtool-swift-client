@@ -86,7 +86,10 @@ struct EntryDetailView: View {
     var body: some View {
         Form { formContent }
             .formStyle(.grouped)
+            #if os(iOS)
             .navigationTitle(viewModel.isNewEntry ? "New" : viewModel.name)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar { entryToolbar }
             .modifier(dirtyTracking)
             .onAppear(perform: onAppear)
@@ -724,23 +727,16 @@ struct EntryDetailView: View {
                 .labelsHidden()
 
                 // Favicon / icon + name field
-                HStack(spacing: 14) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14)
-                            .fill(LinearGradient(
-                                colors: [entryTypeColors.0, entryTypeColors.1],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ))
-                            .frame(width: 52, height: 52)
-                        FaviconView(
-                            domain: firstDomain,
-                            fallbackSystemImage: viewModel.entryType == .login ? "key.fill" : "creditcard.fill",
-                            size: 52
-                        )
-                    }
-                    TextField("Entry name", text: $viewModel.name)
+                HStack(spacing: 12) {
+                    FaviconView(
+                        domain: firstDomain,
+                        fallbackSystemImage: viewModel.entryType == .login ? "key.fill" : "creditcard.fill",
+                        gradientColors: entryTypeColors,
+                        size: 32
+                    )
+                    TextField("", text: $viewModel.name)
                         .font(.title3.weight(.semibold))
+                        .multilineTextAlignment(.leading)
                 }
                 .padding(.vertical, 4)
             }

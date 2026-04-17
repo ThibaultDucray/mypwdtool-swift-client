@@ -54,30 +54,59 @@ actor FaviconService {
     }
 }
 
+// MARK: - Named colors
+
+extension Color {
+    /// Neutral background used behind favicons — matches the system button fill (#E4E4E4).
+    static let faviconBackground = Color(red: 0.894, green: 0.894, blue: 0.894)
+}
+
 // MARK: - FaviconView
 
+/// Renders a favicon when available, or a gradient tile with a system icon as fallback.
+/// The background switches automatically: gradient when no favicon, `faviconBackground` when loaded.
 struct FaviconView: View {
     let domain: String?
+    /// System image name used when no favicon is available.
     var fallbackSystemImage: String = "key.fill"
+    /// Gradient colours for the fallback tile (start, end).
+    var gradientColors: (Color, Color) = (
+        Color(red: 0.33, green: 0.34, blue: 0.98),
+        Color(red: 0.18, green: 0.55, blue: 0.98)
+    )
     var size: CGFloat = 32
 
     @State private var imageData: Data?
 
+    private var cornerRadius: CGFloat { size * 0.25 }
+
     var body: some View {
-        Group {
+        ZStack {
+            // Background: grey when favicon loaded, gradient otherwise
+            if imageData != nil {
+                Color.faviconBackground
+            } else {
+                LinearGradient(
+                    colors: [gradientColors.0, gradientColors.1],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+
+            // Content: favicon image or system icon
             if let data = imageData, let img = makeImage(data) {
                 img
                     .resizable()
                     .scaledToFit()
-                    .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.22))
+                    .padding(size * 0.1)   // slight inset so favicons don't bleed to edges
             } else {
                 Image(systemName: fallbackSystemImage)
                     .font(.system(size: size * 0.5, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: size, height: size)
             }
         }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .task(id: domain) {
             guard let domain else { imageData = nil; return }
             imageData = await FaviconService.shared.faviconData(for: domain)

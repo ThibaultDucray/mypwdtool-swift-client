@@ -272,7 +272,11 @@ struct EntryListView: View {
             }
             entryList
         }
+        #if os(macOS)
+        .navigationTitle(vaultRegistry.activeVault.map { "mypwdtool – \($0.name)" } ?? "mypwdtool")
+        #else
         .navigationTitle(vaultRegistry.activeVault?.name ?? "Vault")
+        #endif
         .toolbar { sidebarToolbar }
         .sheet(isPresented: $showVaultManager) {
             VaultManagerView()
@@ -550,22 +554,12 @@ struct EntryRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(
-                        LinearGradient(
-                            colors: [iconColors.0, iconColors.1],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 32, height: 32)
-                FaviconView(
-                    domain: firstDomain,
-                    fallbackSystemImage: entry.entryType == .login ? "key.fill" : "creditcard.fill",
-                    size: 32
-                )
-            }
+            FaviconView(
+                domain: firstDomain,
+                fallbackSystemImage: entry.entryType == .login ? "key.fill" : "creditcard.fill",
+                gradientColors: iconColors,
+                size: 32
+            )
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.name)

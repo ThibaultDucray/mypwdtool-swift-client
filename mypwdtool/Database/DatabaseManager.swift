@@ -533,7 +533,7 @@ final class DatabaseManager: ObservableObject {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
         sqlite3_bind_text(stmt, 1, domain, -1, SQLITE_TRANSIENT)
-        data.withUnsafeBytes { ptr in
+        _ = data.withUnsafeBytes { ptr in
             sqlite3_bind_blob(stmt, 2, ptr.baseAddress, Int32(data.count), SQLITE_TRANSIENT)
         }
         sqlite3_bind_text(stmt, 3, iso8601(Date()), -1, SQLITE_TRANSIENT)

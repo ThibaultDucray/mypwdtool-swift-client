@@ -682,8 +682,8 @@ struct EntryDetailView: View {
                 Text("Created at: \(viewModel.createdAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
                 Text("Updated at: \(viewModel.updatedAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
             }
-            if VaultRegistry.shared.vaults.count > 1 {
-                Section {
+            Section {
+                if VaultRegistry.shared.vaults.count > 1 {
                     Button {
                         if isDirty {
                             showDirtyTransferAlert = true
@@ -694,8 +694,6 @@ struct EntryDetailView: View {
                         Label("Copy / Move to another vault…", systemImage: "rectangle.portrait.and.arrow.right")
                     }
                 }
-            }
-            Section {
                 Button(role: .destructive) {
                     showDeleteConfirm = true
                 } label: {

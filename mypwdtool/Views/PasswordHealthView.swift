@@ -270,7 +270,10 @@ struct PasswordHealthView: View {
                 Text(LocalizedStringKey(label))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
             }
+            .fixedSize()
             .padding(.horizontal, 6).padding(.vertical, 4)
             .background(
                 activeFilter == filter ? color.opacity(0.12) : Color.clear,

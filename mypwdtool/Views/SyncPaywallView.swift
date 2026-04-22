@@ -70,7 +70,7 @@ struct SyncPaywallView: View {
             }
 
             VStack(spacing: 6) {
-                Text("mypwdtool Sync")
+                Text("MyPwdTool Sync")
                     .font(.title2.bold())
                 Text("Keep your passwords in sync across all your devices — automatically, end‑to‑end encrypted.")
                     .font(.callout)
@@ -102,7 +102,7 @@ struct SyncPaywallView: View {
     }
 
     @ViewBuilder
-    private func featureRow(icon: String, color: Color, title: String, detail: String) -> some View {
+    private func featureRow(icon: String, color: Color, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 18))
@@ -141,9 +141,9 @@ struct SyncPaywallView: View {
 
     private var priceLabel: String {
         if let product = store.syncProduct {
-            return "Subscribe — \(product.displayPrice) / year"
+            return String(format: String(localized: "Subscribe — %@ / year"), product.displayPrice)
         }
-        return "Subscribe"
+        return String(localized: "Subscribe")
     }
 
     // MARK: - Restore

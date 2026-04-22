@@ -16,9 +16,9 @@ import CryptoKit
 ///   but is wiped when the device is restored or the vault's master password changes.
 enum BiometricKeyStore {
 
-    private static let service     = "com.thibaultducray.mypwdtool.vault"
+    private static let service     = "fr.tducray.mypwdtool.vault"
     /// Shared between the main app and all extensions via the App Group.
-    private static let accessGroup = AppGroup.suiteName   // "group.com.thibaultducray.mypwdtool"
+    private static let accessGroup = AppGroup.suiteName   // "group.fr.tducray.mypwdtool"
 
     /// Returns the keychain account string for a given vault ID.
     /// Falls back to "master_key" for the legacy single-vault case.

@@ -14,7 +14,7 @@ final class SyncStore {
     }
 
     private let defaults = UserDefaults.standard
-    private let keychainService = "com.thibaultducray.mypwdtool.sync"
+    private let keychainService = "fr.tducray.mypwdtool.sync"
 
     /// nil = default vault (legacy unprefixed keys); non-nil = additional vault
     private let vaultID: UUID?

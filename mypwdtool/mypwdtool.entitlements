@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.thibaultducray.mypwdtool</string>
+		<string>group.fr.tducray.mypwdtool</string>
 	</array>
 </dict>
 </plist>

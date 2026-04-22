@@ -828,6 +828,34 @@
         }
       }
     },
+    "All vault features, health audit, backups — always free." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Tresor-Funktionen, Sicherheitsüberprüfung, Backups — immer kostenlos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All vault features, health audit, backups — always free."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las funciones del cofre, auditoría de seguridad, copias de seguridad — siempre gratis."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les fonctions du coffre, l'audit de sécurité, les sauvegardes — toujours gratuits."
+          }
+        }
+      }
+    },
     "Analysing passwords…" : {
       "localizations" : {
         "de" : {
@@ -2031,7 +2059,26 @@
       }
     },
     "Creating a group requires a sync subscription. Joining an existing group is free." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um eine Gruppe zu erstellen, ist ein Synchronisierungsabonnement erforderlich. Der Beitritt zu einer bestehenden Gruppe ist kostenlos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para crear un grupo es necesario tener una suscripción de sincronización. Unirse a un grupo ya existente es gratuito."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour créer un groupe, il faut souscrire à un abonnement de synchronisation. Rejoindre un groupe existant est gratuit."
+          }
+        }
+      }
     },
     "Credential ID" : {
       "localizations" : {
@@ -2919,6 +2966,34 @@
         }
       }
     },
+    "End-to-end encrypted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ende-zu-Ende-verschlüsselt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End-to-end encrypted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrado de extremo a extremo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffrement de bout en bout"
+          }
+        }
+      }
+    },
     "Enter new password" : {
       "localizations" : {
         "de" : {
@@ -3185,35 +3260,6 @@
         }
       }
     },
-    "Entry name" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eintragsname"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entry name"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre de la entrada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom de l'entrée"
-          }
-        }
-      }
-    },
     "Entry not found in source vault" : {
       "localizations" : {
         "de" : {
@@ -3288,6 +3334,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erreur"
+          }
+        }
+      }
+    },
+    "Everything else stays free" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles andere bleibt kostenlos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything else stays free"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo demás sigue siendo gratuito"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout le reste reste gratuit"
           }
         }
       }
@@ -4110,6 +4184,34 @@
         }
       }
     },
+    "iPhone, iPad & Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone, iPad & Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone, iPad & Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone, iPad & Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone, iPad & Mac"
+          }
+        }
+      }
+    },
     "It cannot reconstruct or read any entry, even with full database access (that it will never have)." : {
       "localizations" : {
         "de" : {
@@ -4335,7 +4437,26 @@
       }
     },
     "Keep your passwords in sync across all your devices — automatically, end‑to‑end encrypted." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halten Sie Ihre Passwörter auf allen Ihren Geräten synchron – automatisch und durchgehend verschlüsselt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén tus contraseñas sincronizadas en todos tus dispositivos, de forma automática y con cifrado de extremo a extremo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisez vos mots de passe sur tous vos appareils — automatiquement et avec un chiffrement de bout en bout."
+          }
+        }
+      }
     },
     "Key derivation" : {
       "localizations" : {
@@ -4922,13 +5043,70 @@
       }
     },
     "mypwdtool" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mypwdtool"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mypwdtool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mypwdtool"
+          }
+        }
+      }
     },
     "mypwdtool – %@" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mypwdtool - %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mypwdtool - %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mypwdtool - %@"
+          }
+        }
+      }
     },
-    "mypwdtool Sync" : {
-
+    "MyPwdTool Sync" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool Sync"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool Sync"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool Sync"
+          }
+        }
+      }
     },
     "Name" : {
       "localizations" : {
@@ -5370,6 +5548,34 @@
         }
       }
     },
+    "No self-hosting needed. The relay is operated by the developer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein eigenes Hosting erforderlich. Das Relay wird vom Entwickler betrieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No self-hosting needed. The relay is operated by the developer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se necesita alojamiento propio. El relé es operado por el desarrollador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun hébergement requis. Le relais est opéré par le développeur."
+          }
+        }
+      }
+    },
     "Not found in known breaches" : {
       "localizations" : {
         "de" : {
@@ -5393,7 +5599,26 @@
       }
     },
     "Not now" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más tarde"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        }
+      }
     },
     "Not rotated in %lldy %lldm" : {
       "localizations" : {
@@ -5665,6 +5890,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sur vos appareils"
+          }
+        }
+      }
+    },
+    "One subscription covers all your Apple devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Abonnement deckt alle Ihre Apple-Geräte ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One subscription covers all your Apple devices."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una suscripción cubre todos tus dispositivos Apple."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un abonnement couvre tous vos appareils Apple."
           }
         }
       }
@@ -6517,6 +6770,34 @@
         }
       }
     },
+    "Relay included" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay inklusive"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay included"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relé incluido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relais inclus"
+          }
+        }
+      }
+    },
     "Relay server URL" : {
       "localizations" : {
         "de" : {
@@ -6750,7 +7031,26 @@
       }
     },
     "Restore purchase" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kauf wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperar compra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer un achat"
+          }
+        }
+      }
     },
     "Resume %@" : {
       "localizations" : {
@@ -7543,8 +7843,83 @@
         }
       }
     },
+    "Subscribe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suscribirse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S'abonner"
+          }
+        }
+      }
+    },
+    "Subscribe — %@ / year" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnieren — %@ / Jahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe — %@ / year"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suscribirse — %@ / año"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S'abonner — %@ / an"
+          }
+        }
+      }
+    },
     "Subscription auto-renews annually. Cancel any time in your App Store settings. Payment is charged to your Apple ID account at confirmation of purchase." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Abonnement verlängert sich automatisch jährlich. Du kannst es jederzeit in deinen App Store-Einstellungen kündigen. Der Betrag wird deinem Apple-ID-Konto bei Bestätigung des Kaufs belastet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La suscripción se renueva automáticamente cada año. Puedes cancelarla en cualquier momento en los ajustes de la App Store. El importe se cargará en tu cuenta de Apple ID al confirmar la compra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'abonnement est renouvelé automatiquement chaque année. Vous pouvez le résilier à tout moment dans les réglages de l'App Store. Le paiement est débité de votre compte Apple ID dès la confirmation de l'achat."
+          }
+        }
+      }
     },
     "Success" : {
       "localizations" : {
@@ -7998,6 +8373,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le serveur relais est un logiciel open source entièrement indépendant et agnostique au cloud. Il n'est lié à aucune solution propriétaire."
+          }
+        }
+      }
+    },
+    "The relay server never sees your passwords. Only your devices hold the key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Relay-Server sieht Ihre Passwörter nie. Nur Ihre Geräte besitzen den Schlüssel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The relay server never sees your passwords. Only your devices hold the key."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor de retransmisión nunca ve tus contraseñas. Solo tus dispositivos tienen la clave."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur relais ne voit jamais vos mots de passe. Seuls vos appareils détiennent la clé."
           }
         }
       }

@@ -9,7 +9,7 @@ final class StoreManager: ObservableObject {
     static let shared = StoreManager()
 
     /// The App Store Connect product ID for the annual sync subscription.
-    static let syncYearlyID = "com.mypwdtool.sync.yearly"
+    static let syncYearlyID = "fr.tducray.mypwdtool.subscription.yearly"
 
     @Published var syncProduct: Product?
     @Published var isSyncPurchased = false

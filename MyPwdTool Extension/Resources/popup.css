@@ -1,0 +1,78 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  width: 260px;
+  min-height: 60px;
+  color: #1c1c1e;
+  background: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  body { background: #1c1c1e; color: #f2f2f7; }
+  input { background: #2c2c2e; color: #f2f2f7; border-color: #3a3a3c; }
+  .entry-btn:hover { background: #2c2c2e; }
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid #e5e5ea;
+}
+
+.logo { width: 18px; height: 18px; }
+.title { font-weight: 600; font-size: 13px; }
+
+.view { padding: 10px 12px; }
+.hidden { display: none !important; }
+
+.muted { color: #8e8e93; font-size: 12px; text-align: center; padding: 8px 0; }
+
+form { display: flex; flex-direction: column; gap: 8px; }
+
+input[type="password"] {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #d1d1d6;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+}
+input[type="password"]:focus { border-color: #007aff; }
+
+button {
+  padding: 7px;
+  background: #007aff;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+button:active { opacity: 0.85; }
+
+.error { color: #ff3b30; font-size: 12px; text-align: center; margin-top: 4px; }
+
+ul { list-style: none; }
+
+.entry-btn {
+  width: 100%;
+  padding: 9px 10px;
+  background: transparent;
+  color: inherit;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.entry-btn:hover { background: #f2f2f7; }
+
+.entry-name { font-weight: 500; }
+.entry-user { color: #8e8e93; font-size: 11px; }

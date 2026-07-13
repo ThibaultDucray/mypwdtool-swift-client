@@ -348,6 +348,26 @@ struct EntryDetailView: View {
                 }
                 .buttonStyle(.plain)
             }
+            HStack {
+                Text("PIN").fieldLabel()
+                Spacer()
+                if viewModel.showCardPin {
+                    TextField("", text: $viewModel.cardPin)
+                        .multilineTextAlignment(.trailing).frame(width: 60)
+                } else {
+                    SecureField("", text: $viewModel.cardPin)
+                        .multilineTextAlignment(.trailing).frame(width: 60)
+                }
+                Button {
+                    if viewModel.showCardPin { viewModel.showCardPin = false } else { viewModel.revealCardPin() }
+                } label: {
+                    Image(systemName: viewModel.showCardPin ? "eye.slash" : "eye").foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        Section("Note") {
+            TextEditor(text: $viewModel.note).frame(minHeight: 80)
         }
     }
 
@@ -926,6 +946,7 @@ private struct _DirtyTrackingModifier: ViewModifier {
             .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
             .onChange(of: viewModel.cardExpiry)       { _, _ in markDirty() }
             .onChange(of: viewModel.cardCVV)          { _, _ in markDirty() }
+            .onChange(of: viewModel.cardPin)          { _, _ in markDirty() }
             .onChange(of: viewModel.entryType)               { _, _ in markDirty() }
             .onChange(of: viewModel.passkeyRelyingPartyId)   { _, _ in markDirty() }
             .onChange(of: viewModel.passkeyCredentialId)     { _, _ in markDirty() }

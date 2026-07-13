@@ -8,5 +8,9 @@
 	<array>
 		<string>group.fr.tducray.mypwdtool</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)group.fr.tducray.mypwdtool</string>
+	</array>
 </dict>
 </plist>

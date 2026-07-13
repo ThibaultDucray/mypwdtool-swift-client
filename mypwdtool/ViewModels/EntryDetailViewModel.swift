@@ -30,6 +30,7 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var cardNumber: String = ""
     @Published var cardExpiry: String = ""
     @Published var cardCVV: String = ""
+    @Published var cardPin: String = ""
 
     // Passkey fields
     @Published var passkeyRelyingPartyId: String = ""   // e.g. "github.com"
@@ -46,6 +47,7 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var showPassword: Bool = false
     @Published var showPreviousPassword: Bool = false
     @Published var showCVV: Bool = false
+    @Published var showCardPin: Bool = false
     @Published var generatedPassword: String = ""
     @Published var errorMessage: String?
     @Published var isSaved: Bool = false
@@ -115,6 +117,7 @@ final class EntryDetailViewModel: ObservableObject {
         cardNumber       = (try? entry.encryptedCardNumber.flatMap       { try decryptField($0, entry: entry, field: "card_number",       key: key) }) ?? ""
         cardExpiry       = (try? entry.encryptedCardExpiry.flatMap       { try decryptField($0, entry: entry, field: "card_expiry",       key: key) }) ?? ""
         cardCVV          = (try? entry.encryptedCardCVV.flatMap          { try decryptField($0, entry: entry, field: "card_cvv",          key: key) }) ?? ""
+        cardPin          = (try? entry.encryptedCardPin.flatMap          { try decryptField($0, entry: entry, field: "card_pin",          key: key) }) ?? ""
 
         totpSecret = (try? entry.encryptedTOTPSecret.flatMap { try decryptField($0, entry: entry, field: "totp_secret", key: key) }) ?? ""
 
@@ -158,6 +161,7 @@ final class EntryDetailViewModel: ObservableObject {
             let encCardNumber       = try encryptFieldIfNotEmpty(cardNumber,       entryID: targetID, vaultID: vaultID, field: "card_number",        key: key)
             let encCardExpiry       = try encryptFieldIfNotEmpty(cardExpiry,       entryID: targetID, vaultID: vaultID, field: "card_expiry",        key: key)
             let encCardCVV          = try encryptFieldIfNotEmpty(cardCVV,          entryID: targetID, vaultID: vaultID, field: "card_cvv",           key: key)
+            let encCardPin          = try encryptFieldIfNotEmpty(cardPin,          entryID: targetID, vaultID: vaultID, field: "card_pin",           key: key)
             let encTOTPSecret       = try encryptFieldIfNotEmpty(totpSecret.trimmingCharacters(in: .whitespaces),
                                                                  entryID: targetID, vaultID: vaultID, field: "totp_secret", key: key)
             let encPasskeyCredId    = try encryptFieldIfNotEmpty(passkeyCredentialId.trimmingCharacters(in: .whitespaces),
@@ -182,6 +186,7 @@ final class EntryDetailViewModel: ObservableObject {
                     encryptedCardNumber: encCardNumber,
                     encryptedCardExpiry: encCardExpiry,
                     encryptedCardCVV: encCardCVV,
+                    encryptedCardPin: encCardPin,
                     encryptedTOTPSecret:          encTOTPSecret,
                     passkeyRelyingPartyId:        cleanPasskeyRpId,
                     encryptedPasskeyCredentialId: encPasskeyCredId,
@@ -215,6 +220,7 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.encryptedCardNumber         = encCardNumber
                 updated.encryptedCardExpiry         = encCardExpiry
                 updated.encryptedCardCVV            = encCardCVV
+                updated.encryptedCardPin            = encCardPin
                 updated.encryptedTOTPSecret         = encTOTPSecret
                 updated.passkeyRelyingPartyId       = cleanPasskeyRpId
                 updated.encryptedPasskeyCredentialId = encPasskeyCredId
@@ -288,6 +294,11 @@ final class EntryDetailViewModel: ObservableObject {
     func revealCVV() {
         showCVV = true
         SecurityEventLogger.shared.log(.passwordRevealed, detail: "\(name) (CVV)")
+    }
+
+    func revealCardPin() {
+        showCardPin = true
+        SecurityEventLogger.shared.log(.passwordRevealed, detail: "\(name) (PIN)")
     }
 
     // MARK: - Favorite

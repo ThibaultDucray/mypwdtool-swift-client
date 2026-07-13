@@ -56,6 +56,7 @@ struct Entry: Identifiable, Equatable, Hashable {
     var encryptedCardNumber: String?        // AES-GCM encrypted, base64
     var encryptedCardExpiry: String?        // AES-GCM encrypted, base64
     var encryptedCardCVV: String?           // AES-GCM encrypted, base64
+    var encryptedCardPin: String?           // AES-GCM encrypted, base64
     var encryptedTOTPSecret: String?        // AES-GCM encrypted base32 TOTP seed
     var passkeyRelyingPartyId: String?      // unencrypted RP ID, e.g. "github.com"
     var encryptedPasskeyCredentialId: String? // AES-GCM encrypted base64url credential ID
@@ -81,6 +82,7 @@ struct Entry: Identifiable, Equatable, Hashable {
         encryptedCardNumber: String? = nil,
         encryptedCardExpiry: String? = nil,
         encryptedCardCVV: String? = nil,
+        encryptedCardPin: String? = nil,
         encryptedTOTPSecret: String? = nil,
         passkeyRelyingPartyId: String? = nil,
         encryptedPasskeyCredentialId: String? = nil,
@@ -100,6 +102,7 @@ struct Entry: Identifiable, Equatable, Hashable {
         self.encryptedCardNumber = encryptedCardNumber
         self.encryptedCardExpiry = encryptedCardExpiry
         self.encryptedCardCVV = encryptedCardCVV
+        self.encryptedCardPin = encryptedCardPin
         self.encryptedTOTPSecret = encryptedTOTPSecret
         self.passkeyRelyingPartyId = passkeyRelyingPartyId
         self.encryptedPasskeyCredentialId = encryptedPasskeyCredentialId

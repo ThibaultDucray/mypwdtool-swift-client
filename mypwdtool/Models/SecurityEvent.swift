@@ -16,6 +16,7 @@ enum SecurityEventType: String, CaseIterable {
     case syncGroupJoined        = "sync_group_joined"
     case deviceRevoked          = "device_revoked"
     case selfRevoked            = "self_revoked"
+    case syncKeyRotated         = "sync_key_rotated"
     case csvImported            = "csv_imported"
     case passwordCopied         = "password_copied"
     case backupExported             = "backup_exported"
@@ -42,6 +43,7 @@ enum SecurityEventType: String, CaseIterable {
         case .syncGroupJoined:        return String(localized: "Sync group joined")
         case .deviceRevoked:          return String(localized: "Device revoked")
         case .selfRevoked:            return String(localized: "Device revoked (self-wipe)")
+        case .syncKeyRotated:         return String(localized: "Sync key rotated")
         case .csvImported:            return String(localized: "CSV import")
         case .passwordCopied:         return String(localized: "Password copied")
         case .backupExported:             return String(localized: "Backup exported")
@@ -72,6 +74,7 @@ enum SecurityEventType: String, CaseIterable {
         case .syncGroupJoined:        return "iphone.and.arrow.forward"
         case .deviceRevoked:          return "xmark.shield.fill"
         case .selfRevoked:            return "exclamationmark.shield.fill"
+        case .syncKeyRotated:         return "arrow.triangle.2.circlepath.circle.fill"
         case .csvImported:            return "square.and.arrow.down.fill"
         case .passwordCopied:         return "doc.on.doc.fill"
         case .backupExported:         return "externaldrive.badge.checkmark"
@@ -95,6 +98,7 @@ enum SecurityEventType: String, CaseIterable {
         case .breachedPasswordFound:                  return .red
         case .syncGroupCreated, .syncGroupJoined:     return .teal
         case .deviceRevoked, .selfRevoked:            return .red
+        case .syncKeyRotated:                          return .teal
         case .csvImported:                            return .accentColor
         case .backupExported, .backupImported:        return .indigo
         case .entryExportedToVault, .entryImportedFromVault: return .accentColor

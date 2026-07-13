@@ -14,28 +14,28 @@
 ├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
 │ P7  │ Multiple Vaults                     │ Shipped ✓                                │
 ├─────┼─────────────────────────────────────┼──────────────────────────────────────────┤
-│ P8  │ Minimal Secure Sharing (Opt-in)     │ Not Todo                                 │
-└─────┴─────────────────────────────────────┴──────────────────────────────────────────┘
 
-    Also shipped outside the P1–P8 list:
-    - E2EE visualization (DataProtectionView)
-    - Device revocation relay message
-    - AutoFill extension (pre-existing)
 
-Done:
-JSon import / export
- Format decision — JSON (.mptbak / .json), not binary. Rationale:
-  - Decryptable with ~10 lines of Python using only cryptography pip package
-  - No proprietary parser needed
-  - Not adopting KeePass KDBX4 (very complex: Argon2, inner stream ciphers, XML inner layer) — can add KDBX import later as a separate feature
- 
- What would actually differentiate the app more:
-
-  - P7 Multiple Vaults — genuinely useful for power users (work vs personal, family vault), no external dependency, pure local value
-  - Passkey / WebAuthn storage — storing passkey metadata alongside entries, increasingly relevant
+Also shipped outside the P1–P8 list:
+- E2EE visualization (DataProtectionView)
+- Device revocation relay message
+- AutoFill extension (pre-existing)
+- JSon import / export
+    - Format decision — JSON (.mptbak / .json), not binary. Rationale: Decryptable with ~10 lines of Python using only cryptography pip package, No proprietary parser needed, Not adopting KeePass KDBX4 (very complex: Argon2, inner stream ciphers, XML inner layer) — can add KDBX import later as a separate feature
   - Apple Watch companion — TOTP codes and password copy from wrist, niche but viral
+  - Passkey / WebAuthn storage — storing passkey metadata alongside entries, increasingly relevant
+
+In progress : Safari extension
+
+TODO :
+
   - CSV/browser extension import polish — Chrome/Firefox/Safari export parsers, reduces onboarding friction significantly
   - Emergency access — time-locked vault access for a trusted contact (local, no server needed if using iCloud Drive as the transport)
- 
-   My recommendation: drop P8, implement P7 (Multiple Vaults) — it's the next logical step after sync, adds real value for anyone with work/personal separation, and the infrastructure is
-  already 80% there (one vault per DB file, sync is already stream-based).
+  - Reprompt-timer bug: split the single "Re-prompt password after" setting into two independent timers — master password required every X days (hard requirement), biometric convenience unlock expiring every Y hours on its own, and stop unconditionally caching the biometric key on every unlock (see MyPwdTool-doc.md §4.1, §9.1)
+  - Sync relay hardening before open-sourcing it: bind senderCounter into the sync AAD with a per-sender high-watermark check to close a pre-ACK replay gap (SGK rotation on device_revoke is now done — see below) (see MyPwdTool-doc.md §5.4, §9.5)
+
+In progress: keychain-access-groups entitlement added to main app + both AutoFill targets (2026-07-12) to fix repeated macOS Keychain popups — root cause was a missing entitlement, not lack of code signing as previously assumed. NOT YET VERIFIED on a real signed device build — needs testing outside the simulator; Xcode may prompt to re-enable "Keychain Sharing" capability after the manual entitlements edit.
+
+Done (2026-07-12): SGK rotation on device revoke. revokeDevice(peer:) in Sync/SyncManager.swift now generates a fresh SGK and broadcasts it (as a new key_rotate SyncOp, encrypted under the OLD SGK) to the remaining peers right after the device_revoke message, then switches its own SyncStore.sgk. Receiving peers apply it the same way in applyPayload(.keyRotate). A revoked device is excluded from the key_rotate recipient list, so its copy of the old SGK becomes useless for anything sent after rotation. Not yet tested end-to-end on real devices — needs a two-device (or more) sync group test: revoke one device, confirm the remaining devices keep syncing with each other and the revoked device can no longer decrypt/apply new messages.
+
+Done (2026-07-13): Credit card PIN + comment fields. Added encryptedCardPin to Entry (Models/Entry.swift), a new encrypted_card_pin column via the additive-migration pattern in DatabaseManager.swift (insertEntry/upsertEntry/updateEntry/bindEntry/rowToEntry all updated — new column lands at positional SELECT index 19), EntryDetailViewModel (cardPin field, decrypt-on-load, encrypt-on-save with AAD field name "card_pin", showCardPin/revealCardPin() mirroring the CVV reveal+security-log pattern), and the card UI in EntryDetailView.swift (PIN row with SecureField/reveal toggle, same as CVV). For the "comment" field: reused the existing generic encryptedNote field instead of adding a new column — it already existed on Entry/DB but was only rendered in the UI for .login entries; the fix just adds a "Note" section to cardSection so it's visible/editable for cards too. Also wired PIN into sync: Sync/SyncModels.swift SyncPayload got a new cardPin field ("card_pin" JSON key), and Sync/SyncManager.swift encrypts/decrypts it on both the outgoing (entry→payload) and incoming (payload→entry, both update-existing and new-entry-from-remote branches) paths. Verified with `xcodebuild build` for both the mypwdtool and AutoFillProviderMac schemes — both succeed. Not yet tested by hand in the running app UI.

@@ -6620,6 +6620,9 @@
         }
       }
     },
+    "PIN" : {
+
+    },
     "Plain export (.json)" : {
       "localizations" : {
         "de" : {
@@ -8120,6 +8123,9 @@
           }
         }
       }
+    },
+    "Sync key rotated" : {
+
     },
     "Sync now" : {
       "localizations" : {

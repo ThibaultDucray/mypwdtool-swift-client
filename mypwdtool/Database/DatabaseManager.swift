@@ -282,6 +282,7 @@ final class DatabaseManager: ObservableObject {
             ("entries",        "encrypted_passkey_user_handle",    "ALTER TABLE entries ADD COLUMN encrypted_passkey_user_handle TEXT;"),
             ("password_audit", "hibp_breach_count",                "ALTER TABLE password_audit ADD COLUMN hibp_breach_count INTEGER;"),
             ("password_audit", "hibp_checked_at",                  "ALTER TABLE password_audit ADD COLUMN hibp_checked_at TEXT;"),
+            ("entries",        "encrypted_card_pin",               "ALTER TABLE entries ADD COLUMN encrypted_card_pin TEXT;"),
         ]
         for m in migrations where !columnExists(m.column, in: m.table) {
             sqlite3_exec(db, m.ddl, nil, nil, nil)
@@ -337,8 +338,9 @@ final class DatabaseManager: ObservableObject {
              encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
              entry_type, created_at, updated_at, websites, encrypted_previous_password,
              encrypted_totp_secret, is_favorite,
-             passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+             passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle,
+             encrypted_card_pin)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -362,8 +364,9 @@ final class DatabaseManager: ObservableObject {
              encrypted_card_number, encrypted_card_expiry, encrypted_card_cvv,
              entry_type, created_at, updated_at, websites, encrypted_previous_password,
              encrypted_totp_secret, is_favorite,
-             passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+             passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle,
+             encrypted_card_pin)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -386,7 +389,8 @@ final class DatabaseManager: ObservableObject {
             websites = ?, encrypted_previous_password = ?,
             encrypted_totp_secret = ?, is_favorite = ?,
             passkey_rp_id = ?, encrypted_passkey_credential_id = ?,
-            encrypted_passkey_user_handle = ?
+            encrypted_passkey_user_handle = ?,
+            encrypted_card_pin = ?
         WHERE id = ?;
         """
         var stmt: OpaquePointer?
@@ -414,7 +418,8 @@ final class DatabaseManager: ObservableObject {
         bindOptional(stmt, index: 16, value: entry.passkeyRelyingPartyId)
         bindOptional(stmt, index: 17, value: entry.encryptedPasskeyCredentialId)
         bindOptional(stmt, index: 18, value: entry.encryptedPasskeyUserHandle)
-        sqlite3_bind_text(stmt, 19, entry.id.uuidString, -1, SQLITE_TRANSIENT)
+        bindOptional(stmt, index: 19, value: entry.encryptedCardPin)
+        sqlite3_bind_text(stmt, 20, entry.id.uuidString, -1, SQLITE_TRANSIENT)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
@@ -1074,6 +1079,7 @@ final class DatabaseManager: ObservableObject {
         bindOptional(stmt, index: 17, value: entry.passkeyRelyingPartyId)
         bindOptional(stmt, index: 18, value: entry.encryptedPasskeyCredentialId)
         bindOptional(stmt, index: 19, value: entry.encryptedPasskeyUserHandle)
+        bindOptional(stmt, index: 20, value: entry.encryptedCardPin)
     }
 
     private func bindOptional(_ stmt: OpaquePointer?, index: Int32, value: String?) {
@@ -1122,6 +1128,7 @@ final class DatabaseManager: ObservableObject {
             encryptedCardNumber: col(stmt, 6),
             encryptedCardExpiry: col(stmt, 7),
             encryptedCardCVV: col(stmt, 8),
+            encryptedCardPin: col(stmt, 19),
             encryptedTOTPSecret: col(stmt, 14),
             passkeyRelyingPartyId: col(stmt, 16),
             encryptedPasskeyCredentialId: col(stmt, 17),

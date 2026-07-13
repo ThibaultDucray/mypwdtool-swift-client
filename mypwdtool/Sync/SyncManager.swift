@@ -259,8 +259,9 @@ final class SyncManager: ObservableObject {
     // MARK: - Revoke a peer device
 
     /// Sends a signed `deviceRevoke` message to all peers (including the target so it
-    /// can self-wipe), then removes the peer from the local list.
-    /// The message uses a 30-day TTL so an offline target will still receive it eventually.
+    /// can self-wipe), rotates the Sync Group Key so the revoked device's copy of it
+    /// becomes useless for any future traffic, then removes the peer from the local list.
+    /// The revoke message uses a 30-day TTL so an offline target will still receive it eventually.
     func revokeDevice(peer: SyncPeer) async throws {
         isBusy = true
         defer { isBusy = false }
@@ -304,6 +305,60 @@ final class SyncManager: ObservableObject {
         // Remove locally — done only after a successful send so the caller can retry on error
         store.peers = store.peers.filter { $0.inboxId != peer.inboxId }
         SecurityEventLogger.shared.log(.deviceRevoked, detail: peer.deviceName)
+
+        // Rotate the SGK so the revoked device's copy of the old key can never decrypt
+        // future traffic. Announced to the remaining peers only, still encrypted under
+        // the OLD key (they haven't switched yet) — done last so a failure here doesn't
+        // block the revoke itself; the group simply keeps the old key until retried.
+        let remaining = store.peers.map { $0.inboxId }
+        if !remaining.isEmpty {
+            do {
+                try await sendKeyRotation(oldSGK: sgk, recipients: remaining,
+                                          client: client, store: store, sendToken: sendToken)
+            } catch {
+                print("[Sync] key rotation after revoke failed: \(error) — group keeps the old SGK until next revoke")
+            }
+        }
+    }
+
+    // MARK: - Key rotation (invalidates a revoked device's copy of the SGK)
+
+    /// Generates a fresh SGK, announces it to `recipients` while still encrypted under
+    /// `oldSGK`, then — only once the send succeeds — switches this device over locally.
+    private func sendKeyRotation(oldSGK: Data, recipients: [String],
+                                  client: RelayAPIClient, store: SyncStore,
+                                  sendToken: String) async throws {
+        let newSGK = SyncCrypto.generateSGK()
+
+        let payload = SyncPayload(
+            eventId: UUID().uuidString,
+            senderDeviceId: store.deviceId,
+            senderCounter: store.nextCounter(),
+            op: .keyRotate,
+            newSgk: base64urlEncode(newSGK)
+        )
+        let payloadData = try JSONEncoder().encode(payload)
+        let messageId   = UUID().uuidString
+
+        let ciphertext = try SyncCrypto.encrypt(
+            payload: payloadData, sgk: oldSGK, messageId: messageId,
+            streamId: store.streamId, senderDeviceId: store.deviceId,
+            recipientInboxIds: recipients, senderCounter: payload.senderCounter
+        )
+        let msg = OutboundRelayMessage(
+            messageId: messageId, streamId: store.streamId,
+            senderDeviceId: store.deviceId, recipientInboxIds: recipients,
+            ciphertext: ciphertext, encryptedIdentifier: nil,
+            ttlSeconds: 30 * 24 * 3600,   // 30 days: offline peers must still learn the new key
+            cipherVersion: 1
+        )
+        _ = try await client.sendMessage(msg, sendToken: sendToken)
+
+        // Only switch our own key once the announcement is durably queued on the relay —
+        // otherwise a crash between generating and sending would strand the group split
+        // between the old and new key with no one holding both.
+        store.sgk = newSGK
+        SecurityEventLogger.shared.log(.syncKeyRotated)
     }
 
     // MARK: - Disable sync
@@ -499,6 +554,7 @@ final class SyncManager: ObservableObject {
                     payload.cardNumber       = dec(entry.encryptedCardNumber,        field: "card_number")
                     payload.cardExpiry       = dec(entry.encryptedCardExpiry,        field: "card_expiry")
                     payload.cardCVV          = dec(entry.encryptedCardCVV,           field: "card_cvv")
+                    payload.cardPin          = dec(entry.encryptedCardPin,           field: "card_pin")
                     payload.totpSecret            = dec(entry.encryptedTOTPSecret,             field: "totp_secret")
                     payload.passkeyRelyingPartyId = entry.passkeyRelyingPartyId
                     payload.passkeyCredentialId   = dec(entry.encryptedPasskeyCredentialId, field: "passkey_credential_id")
@@ -647,6 +703,18 @@ final class SyncManager: ObservableObject {
             store.peers = store.peers.filter { $0.inboxId != targetInboxId }
             return true
 
+        case .keyRotate:
+            // Sent by the device that performed a revocation, still encrypted under the
+            // OLD SGK (which is how we're able to decrypt this message at all). Switching
+            // our stored SGK to the new one means any subsequent message encrypted under
+            // the old key (e.g. from a revoked device that never got the memo) will fail
+            // AEAD verification and be dropped, exactly as intended.
+            guard let newSgkB64 = payload.newSgk, let newSgk = base64urlDecode(newSgkB64),
+                  newSgk.count == 32 else { return false }
+            store.sgk = newSgk
+            SecurityEventLogger.shared.log(.syncKeyRotated, fromDevice: payload.senderDeviceName)
+            return true
+
         case .deviceHello:
             guard let newInboxId    = payload.inboxId,
                   let newDeviceName = payload.deviceName else { return false }
@@ -704,6 +772,7 @@ final class SyncManager: ObservableObject {
                     updated.encryptedCardNumber       = enc(payload.cardNumber,       field: "card_number")
                     updated.encryptedCardExpiry       = enc(payload.cardExpiry,       field: "card_expiry")
                     updated.encryptedCardCVV          = enc(payload.cardCVV,          field: "card_cvv")
+                    updated.encryptedCardPin          = enc(payload.cardPin,          field: "card_pin")
                     updated.encryptedTOTPSecret         = enc(payload.totpSecret,             field: "totp_secret")
                     updated.passkeyRelyingPartyId       = payload.passkeyRelyingPartyId
                     updated.encryptedPasskeyCredentialId = enc(payload.passkeyCredentialId,  field: "passkey_credential_id")
@@ -727,6 +796,7 @@ final class SyncManager: ObservableObject {
                         encryptedCardNumber:       enc(payload.cardNumber,       field: "card_number"),
                         encryptedCardExpiry:       enc(payload.cardExpiry,       field: "card_expiry"),
                         encryptedCardCVV:          enc(payload.cardCVV,          field: "card_cvv"),
+                        encryptedCardPin:          enc(payload.cardPin,          field: "card_pin"),
                         encryptedTOTPSecret:          enc(payload.totpSecret,            field: "totp_secret"),
                         passkeyRelyingPartyId:        payload.passkeyRelyingPartyId,
                         encryptedPasskeyCredentialId: enc(payload.passkeyCredentialId, field: "passkey_credential_id"),

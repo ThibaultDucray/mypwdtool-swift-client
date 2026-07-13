@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Pwd Tool</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="images/icon-32.png" alt="" class="logo" />
+    <span class="title">My Pwd Tool</span>
+  </header>
+
+  <div id="view-loading" class="view">
+    <p class="muted">Loading…</p>
+  </div>
+
+  <div id="view-locked" class="view hidden">
+    <p class="muted">Vault is locked.</p>
+    <form id="unlock-form">
+      <input id="password-input" type="password" placeholder="Master password" autocomplete="current-password" />
+      <button type="submit">Unlock</button>
+    </form>
+    <p id="unlock-error" class="error hidden">Wrong password.</p>
+  </div>
+
+  <div id="view-matches" class="view hidden">
+    <p id="no-matches" class="muted hidden">No entries for this site.</p>
+    <ul id="match-list"></ul>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

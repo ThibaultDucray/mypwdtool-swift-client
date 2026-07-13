@@ -71,6 +71,7 @@ enum SyncOp: String, Codable {
     case deviceHello  = "device_hello"
     case deviceLeave  = "device_leave"
     case deviceRevoke = "device_revoke"
+    case keyRotate    = "key_rotate"
 }
 
 // MARK: - SyncPayload
@@ -97,6 +98,7 @@ struct SyncPayload: Codable {
     var cardNumber: String?
     var cardExpiry: String?
     var cardCVV: String?
+    var cardPin: String?
     var totpSecret: String?
     var entryType: String?
     var isFavorite: Bool?
@@ -107,6 +109,10 @@ struct SyncPayload: Codable {
     // for device_hello:
     var inboxId: String?
     var deviceName: String?
+    // for key_rotate: the new SGK, base64url-encoded. This whole SyncPayload (including
+    // this field) is protected only by the envelope-level AES-GCM, which for a key_rotate
+    // message is deliberately sealed under the OLD SGK — see SyncManager.sendKeyRotation.
+    var newSgk: String?
 
     enum CodingKeys: String, CodingKey {
         case schema, op
@@ -121,6 +127,7 @@ struct SyncPayload: Codable {
         case cardNumber     = "card_number"
         case cardExpiry     = "card_expiry"
         case cardCVV        = "card_cvv"
+        case cardPin        = "card_pin"
         case totpSecret     = "totp_secret"
         case entryType      = "entry_type"
         case isFavorite     = "is_favorite"
@@ -130,6 +137,7 @@ struct SyncPayload: Codable {
         case createdAt      = "created_at"
         case inboxId        = "inbox_id"
         case deviceName     = "device_name"
+        case newSgk         = "new_sgk"
     }
 }
 

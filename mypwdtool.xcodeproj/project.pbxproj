@@ -11,6 +11,7 @@
 		103F92332F77DD1200B39135 /* AutoFillProvider.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 103F92252F77DD1100B39135 /* AutoFillProvider.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		103F92442F77DD8D00B39135 /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 103F92272F77DD1100B39135 /* AuthenticationServices.framework */; };
 		103F924F2F77DD8D00B39135 /* AutoFillProviderMac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		10B1ED4B2FA0843400642877 /* MyPwdTool Extension.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,6 +29,13 @@
 			remoteGlobalIDString = 103F92422F77DD8D00B39135;
 			remoteInfo = AutoFillProviderMac;
 		};
+		10B1ED492FA0843400642877 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1054FF792F76F11900F83A9C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10B1ED432FA0843400642877;
+			remoteInfo = "MyPwdTool Extension";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -43,6 +51,17 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10B1ED4C2FA0843400642877 /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				10B1ED4B2FA0843400642877 /* MyPwdTool Extension.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -50,6 +69,7 @@
 		103F92272F77DD1100B39135 /* AuthenticationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AuthenticationServices.framework; path = System/Library/Frameworks/AuthenticationServices.framework; sourceTree = SDKROOT; };
 		103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFillProviderMac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1054FF812F76F11900F83A9C /* My Pwd Tool.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "My Pwd Tool.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = "MyPwdTool Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -122,6 +142,30 @@
 			);
 			target = 1054FF802F76F11900F83A9C /* mypwdtool */;
 		};
+		10B1ED502FA0843400642877 /* Exceptions for "MyPwdTool Extension" folder in "MyPwdTool Extension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 10B1ED432FA0843400642877 /* MyPwdTool Extension */;
+		};
+		10B1ED642FA088E000642877 /* Exceptions for "mypwdtool" folder in "MyPwdTool Extension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Crypto/CryptoManager.swift,
+				Database/DatabaseManager.swift,
+				Models/AuditRecord.swift,
+				Models/Entry.swift,
+				Models/SecurityEvent.swift,
+				Models/VaultRegistry.swift,
+				Services/BiometricKeyStore.swift,
+				Services/MasterPasswordManager.swift,
+				Services/PasswordStrength.swift,
+				Services/SecurityEventLogger.swift,
+				Shared/AppGroup.swift,
+			);
+			target = 10B1ED432FA0843400642877 /* MyPwdTool Extension */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -148,8 +192,17 @@
 				109A4B432F7716A000692029 /* Exceptions for "mypwdtool" folder in "mypwdtool" target */,
 				103F925A2F77DE4100B39135 /* Exceptions for "mypwdtool" folder in "AutoFillProvider" target */,
 				103F925B2F77DE4100B39135 /* Exceptions for "mypwdtool" folder in "AutoFillProviderMac" target */,
+				10B1ED642FA088E000642877 /* Exceptions for "mypwdtool" folder in "MyPwdTool Extension" target */,
 			);
 			path = mypwdtool;
+			sourceTree = "<group>";
+		};
+		10B1ED452FA0843400642877 /* MyPwdTool Extension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				10B1ED502FA0843400642877 /* Exceptions for "MyPwdTool Extension" folder in "MyPwdTool Extension" target */,
+			);
+			path = "MyPwdTool Extension";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -178,6 +231,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10B1ED412FA0843400642877 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -192,9 +252,11 @@
 		1054FF782F76F11900F83A9C = {
 			isa = PBXGroup;
 			children = (
+				10B1ED622FA0860400642877 /* images */,
 				1054FF832F76F11900F83A9C /* mypwdtool */,
 				103F92292F77DD1100B39135 /* AutoFillProvider */,
 				103F92452F77DD8D00B39135 /* AutoFillProviderMac */,
+				10B1ED452FA0843400642877 /* MyPwdTool Extension */,
 				103F92262F77DD1100B39135 /* Frameworks */,
 				1054FF822F76F11900F83A9C /* Products */,
 			);
@@ -206,8 +268,17 @@
 				1054FF812F76F11900F83A9C /* My Pwd Tool.app */,
 				103F92252F77DD1100B39135 /* AutoFillProvider.appex */,
 				103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */,
+				10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		10B1ED622FA0860400642877 /* images */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = images;
+			path = "MyPwdTool Extension/Resources/images";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -265,12 +336,14 @@
 				1054FF7E2F76F11900F83A9C /* Frameworks */,
 				1054FF7F2F76F11900F83A9C /* Resources */,
 				103F92382F77DD1200B39135 /* Embed Foundation Extensions */,
+				10B1ED4C2FA0843400642877 /* Embed ExtensionKit Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				103F92322F77DD1200B39135 /* PBXTargetDependency */,
 				103F924E2F77DD8D00B39135 /* PBXTargetDependency */,
+				10B1ED4A2FA0843400642877 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				1054FF832F76F11900F83A9C /* mypwdtool */,
@@ -281,6 +354,28 @@
 			productName = mypwdtool;
 			productReference = 1054FF812F76F11900F83A9C /* My Pwd Tool.app */;
 			productType = "com.apple.product-type.application";
+		};
+		10B1ED432FA0843400642877 /* MyPwdTool Extension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10B1ED4F2FA0843400642877 /* Build configuration list for PBXNativeTarget "MyPwdTool Extension" */;
+			buildPhases = (
+				10B1ED402FA0843400642877 /* Sources */,
+				10B1ED412FA0843400642877 /* Frameworks */,
+				10B1ED422FA0843400642877 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				10B1ED452FA0843400642877 /* MyPwdTool Extension */,
+			);
+			name = "MyPwdTool Extension";
+			packageProductDependencies = (
+			);
+			productName = "MyPwdTool Extension";
+			productReference = 10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -300,6 +395,9 @@
 					};
 					1054FF802F76F11900F83A9C = {
 						CreatedOnToolsVersion = 26.4;
+					};
+					10B1ED432FA0843400642877 = {
+						CreatedOnToolsVersion = 26.4.1;
 					};
 				};
 			};
@@ -323,6 +421,7 @@
 				1054FF802F76F11900F83A9C /* mypwdtool */,
 				103F92242F77DD1100B39135 /* AutoFillProvider */,
 				103F92422F77DD8D00B39135 /* AutoFillProviderMac */,
+				10B1ED432FA0843400642877 /* MyPwdTool Extension */,
 			);
 		};
 /* End PBXProject section */
@@ -343,6 +442,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		1054FF7F2F76F11900F83A9C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10B1ED422FA0843400642877 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -373,6 +479,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10B1ED402FA0843400642877 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -389,6 +502,11 @@
 			);
 			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;
 			targetProxy = 103F924D2F77DD8D00B39135 /* PBXContainerItemProxy */;
+		};
+		10B1ED4A2FA0843400642877 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10B1ED432FA0843400642877 /* MyPwdTool Extension */;
+			targetProxy = 10B1ED492FA0843400642877 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -759,6 +877,72 @@
 			};
 			name = Release;
 		};
+		10B1ED4D2FA0843400642877 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "MyPwdTool Extension/MyPwdTool Extension.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UNL3JQNL44;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MyPwdTool Extension/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "MyPwdTool Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.SafariExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		10B1ED4E2FA0843400642877 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "MyPwdTool Extension/MyPwdTool Extension.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UNL3JQNL44;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MyPwdTool Extension/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "MyPwdTool Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.SafariExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -794,6 +978,15 @@
 			buildConfigurations = (
 				1054FF8D2F76F11B00F83A9C /* Debug */,
 				1054FF8E2F76F11B00F83A9C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10B1ED4F2FA0843400642877 /* Build configuration list for PBXNativeTarget "MyPwdTool Extension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10B1ED4D2FA0843400642877 /* Debug */,
+				10B1ED4E2FA0843400642877 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

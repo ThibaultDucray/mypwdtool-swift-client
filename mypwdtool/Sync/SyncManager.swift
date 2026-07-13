@@ -637,7 +637,7 @@ final class SyncManager: ObservableObject {
                     continue
                 }
 
-                let applied = applyPayload(payload, store: store,
+                let applied = await applyPayload(payload, store: store,
                                            senderInboxHint: msg.senderDeviceId,
                                            client: client)
                 guard applied else {
@@ -685,7 +685,7 @@ final class SyncManager: ObservableObject {
 
     @discardableResult
     private func applyPayload(_ payload: SyncPayload, store: SyncStore,
-                               senderInboxHint: String, client: RelayAPIClient) -> Bool {
+                               senderInboxHint: String, client: RelayAPIClient) async -> Bool {
         switch payload.op {
 
         case .deviceLeave:
@@ -695,9 +695,13 @@ final class SyncManager: ObservableObject {
 
         case .deviceRevoke:
             guard let targetInboxId = payload.inboxId else { return false }
-            // If WE are the target: wipe and self-deregister
+            // If WE are the target: wipe and self-deregister. Awaited (not a detached Task)
+            // so the message isn't ACKed to the relay — and no later message in the same
+            // batch (e.g. a key_rotate) is processed — until the local wipe has actually
+            // completed. Otherwise a kill/background right after the ACK could leave a
+            // revoked device with a stale, still-decryptable local vault copy.
             if targetInboxId == store.inboxId {
-                Task { await self.performSelfRevocation() }
+                await performSelfRevocation()
             }
             // All devices (including the target itself) remove it from their peers list
             store.peers = store.peers.filter { $0.inboxId != targetInboxId }

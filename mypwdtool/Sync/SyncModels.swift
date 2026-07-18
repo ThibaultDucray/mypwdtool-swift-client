@@ -72,6 +72,7 @@ enum SyncOp: String, Codable {
     case deviceLeave  = "device_leave"
     case deviceRevoke = "device_revoke"
     case keyRotate    = "key_rotate"
+    case heartbeat    = "heartbeat"
 }
 
 // MARK: - SyncPayload

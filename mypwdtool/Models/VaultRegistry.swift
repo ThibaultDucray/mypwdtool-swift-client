@@ -97,6 +97,9 @@ final class VaultRegistry: ObservableObject {
 
     /// Deletes a vault file and removes its registry entry.
     /// The default vault cannot be deleted if it is the only vault.
+    /// Callers should deregister that vault's sync device (SyncManager.deregisterSyncDevice)
+    /// before calling this — not done here, since this file is also compiled into the
+    /// AutoFill/Safari-extension targets, which don't link Sync/SyncManager.swift.
     func deleteVault(_ vault: VaultRecord) throws {
         guard vaults.count > 1 else {
             throw VaultRegistryError.cannotDeleteLastVault

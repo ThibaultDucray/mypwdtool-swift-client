@@ -142,12 +142,23 @@ struct SyncSettingsView: View {
             Section("This device") {
                 LabeledContent("Name", value: store.deviceName)
                 LabeledContent("Server", value: store.serverURL)
-                Button {
-                    manager.forceSyncNow()
-                } label: {
-                    Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                if let progress = manager.syncProgress {
+                    HStack {
+                        Label("Syncing \(progress.sent)/\(progress.total) entries…",
+                              systemImage: "arrow.triangle.2.circlepath")
+                        Spacer()
+                        ProgressView(value: Double(progress.sent), total: Double(max(progress.total, 1)))
+                            .frame(width: 80)
+                    }
+                    .foregroundColor(.secondary)
+                } else {
+                    Button {
+                        manager.forceSyncNow()
+                    } label: {
+                        Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(manager.isBusy)
                 }
-                .disabled(manager.isBusy)
             }
 
             Section("Paired devices") {
@@ -502,6 +513,17 @@ struct SyncJoinGroupView: View {
             Text("This device will automatically sync your encrypted data.")
                 .multilineTextAlignment(.center)
                 .foregroundColor(.secondary)
+
+            if let progress = manager.syncProgress {
+                VStack(spacing: 8) {
+                    ProgressView(value: Double(progress.sent), total: Double(max(progress.total, 1)))
+                        .frame(maxWidth: 240)
+                    Text("Syncing \(progress.sent)/\(progress.total) entries…")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                .padding(.top, 4)
+            }
         }
         .padding()
         .navigationTitle("Pairing successful")

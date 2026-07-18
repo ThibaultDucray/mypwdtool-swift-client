@@ -76,6 +76,9 @@
         }
       }
     },
+    "%lld days" : {
+
+    },
     "%lld devices in your sync group" : {
       "localizations" : {
         "de" : {
@@ -231,6 +234,9 @@
           }
         }
       }
+    },
+    "1 day" : {
+
     },
     "1 device in your sync group" : {
       "localizations" : {
@@ -3478,6 +3484,9 @@
         }
       }
     },
+    "Face ID/Touch ID can unlock the app between master-password prompts, but never later than the master password requirement above — once that period elapses, you must type the password again." : {
+
+    },
     "Failed to re-encrypt entry data" : {
       "localizations" : {
         "de" : {
@@ -4559,7 +4568,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vu pour lea dernière fois %@"
+            "value" : "Vu pour la dernière fois %@"
           }
         }
       }
@@ -6696,6 +6705,7 @@
       }
     },
     "Re-prompt password after" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6982,6 +6992,12 @@
           }
         }
       }
+    },
+    "Require %@ every" : {
+
+    },
+    "Require master password every" : {
+
     },
     "Required to re-encrypt the entry for the destination vault." : {
       "localizations" : {
@@ -8173,6 +8189,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La synchronisation est utilisée pour rendre vos données disponibles sur plusieurs appareils, mais elle ne les stocke pas dans le cloud."
+          }
+        }
+      }
+    },
+    "Syncing %lld/%lld entries…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Syncing %1$lld/%2$lld entries…"
           }
         }
       }

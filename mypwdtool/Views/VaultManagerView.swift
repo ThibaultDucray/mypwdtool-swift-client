@@ -105,10 +105,13 @@ struct VaultManagerView: View {
             ) {
                 Button("Delete", role: .destructive) {
                     if let v = vaultToDelete {
-                        do {
-                            try vaultRegistry.deleteVault(v)
-                        } catch {
-                            errorMessage = error.localizedDescription
+                        Task {
+                            await SyncManager.shared.deregisterSyncDevice(forVaultID: v.id)
+                            do {
+                                try vaultRegistry.deleteVault(v)
+                            } catch {
+                                errorMessage = error.localizedDescription
+                            }
                         }
                         vaultToDelete = nil
                     }

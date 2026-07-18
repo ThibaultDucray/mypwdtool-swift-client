@@ -6,7 +6,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appLanguage") private var appLanguage: String = ""
 
-    @State private var expiryHours: Int = MasterPasswordManager.shared.expiryHours
+    @State private var biometricExpiryHours: Int = MasterPasswordManager.shared.biometricExpiryHours
+    @State private var passwordExpiryDays: Int = MasterPasswordManager.shared.passwordExpiryDays
     @State private var showChangePassword = false
     @State private var errorMessage: String?
     @State private var successMessage: String?
@@ -19,23 +20,39 @@ struct SettingsView: View {
     ]
 
     private let expiryOptions = [1, 2, 4, 8, 12, 24, 48]
+    private let passwordExpiryDayOptions = [1, 3, 7, 14, 30, 60, 90]
 
     private func expiryLabel(_ h: Int) -> LocalizedStringKey {
         h == 1 ? "1 hour" : "\(h) hours"
+    }
+
+    private func passwordExpiryDayLabel(_ d: Int) -> LocalizedStringKey {
+        d == 1 ? "1 day" : "\(d) days"
     }
 
     var body: some View {
         NavigationStack {
             Form {
 
-                Section("Security") {
-                    Picker("Re-prompt password after", selection: $expiryHours) {
-                        ForEach(expiryOptions, id: \.self) { h in
-                            Text(expiryLabel(h)).tag(h)
+                Section {
+                    Picker("Require master password every", selection: $passwordExpiryDays) {
+                        ForEach(passwordExpiryDayOptions, id: \.self) { d in
+                            Text(passwordExpiryDayLabel(d)).tag(d)
                         }
                     }
-                    .onChange(of: expiryHours) { _, newValue in
-                        mpManager.setExpiryHours(newValue)
+                    .onChange(of: passwordExpiryDays) { _, newValue in
+                        mpManager.setPasswordExpiryDays(newValue)
+                    }
+
+                    if BiometricKeyStore.isAvailable {
+                        Picker("Require \(mpManager.biometryType.localizedName) every", selection: $biometricExpiryHours) {
+                            ForEach(expiryOptions, id: \.self) { h in
+                                Text(expiryLabel(h)).tag(h)
+                            }
+                        }
+                        .onChange(of: biometricExpiryHours) { _, newValue in
+                            mpManager.setBiometricExpiryHours(newValue)
+                        }
                     }
 
                     Button("Change master password") {
@@ -47,6 +64,12 @@ struct SettingsView: View {
                         dismiss()
                     } label: {
                         Label("Lock vault", systemImage: "lock")
+                    }
+                } header: {
+                    Text("Security")
+                } footer: {
+                    if BiometricKeyStore.isAvailable {
+                        Text("Face ID/Touch ID can unlock the app between master-password prompts, but never later than the master password requirement above — once that period elapses, you must type the password again.")
                     }
                 }
 

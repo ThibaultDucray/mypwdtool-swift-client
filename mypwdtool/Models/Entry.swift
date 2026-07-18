@@ -22,7 +22,11 @@ struct PasswordHistoryEntry {
 // MARK: - AppSettings
 
 enum AppSettings {
-    static let defaultExpiryHours: Int = 8
+    /// How often the app session locks and requires re-authentication (password or biometric).
+    static let defaultExpiryHours: Int = 1
+    /// Hard requirement: master password must be typed at least this often, independent of
+    /// how often biometric unlock is used in between — biometric can never satisfy this.
+    static let defaultPasswordExpiryDays: Int = 1
 }
 
 // MARK: - SortOption

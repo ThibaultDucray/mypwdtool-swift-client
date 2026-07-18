@@ -26,6 +26,10 @@ final class SyncManager: ObservableObject {
     @Published private(set) var isConfigured: Bool = false
     @Published private(set) var isBusy: Bool = false
     @Published private(set) var peers: [SyncPeer] = []
+    /// Non-nil only while an initial bulk resync (after pairing a new device) is in flight.
+    /// Set to nil the moment it completes or fails — a view can show a progress bar only
+    /// while this is non-nil, e.g. `ProgressView(value: Double(p.sent), total: Double(p.total))`.
+    @Published private(set) var syncProgress: SyncProgress?
 
     private var pollTask: Task<Void, Never>?
     private var drainTask: Task<Void, Never>?
@@ -54,6 +58,11 @@ final class SyncManager: ObservableObject {
 
     // ≈ 16 messages/second — comfortably under the 20 req/s relay limit
     private let sendDelay: Duration = .milliseconds(60)
+
+    // Minimum gap between heartbeat broadcasts — keeps a mostly-quiet, mostly-receiving
+    // device from looking permanently stale to its peers without flooding the relay.
+    private let heartbeatInterval: Duration = .seconds(30 * 60)
+    private var lastHeartbeatSentAt: Date?
 
     private init() {
         isConfigured = SyncStore.shared.isConfigured
@@ -321,6 +330,30 @@ final class SyncManager: ObservableObject {
         }
     }
 
+    // MARK: - Deregister a vault's sync device (used when deleting the vault itself)
+
+    /// Best-effort deregisters this device's own sync registration for the given vault
+    /// and clears its local sync state (streamId, SGK, tokens, peers, cursor). Used by
+    /// `VaultRegistry.deleteVault` so a deleted vault doesn't leave a device registration
+    /// (and its send/recv tokens) live on the relay indefinitely — previously nothing
+    /// called this, so the registration only went away via the relay's own idle-token
+    /// expiry (6 months, see the API spec) rather than immediately on deletion.
+    ///
+    /// Does not send anything to peers (unlike `revokeDevice`) — from the group's point of
+    /// view this device just goes silent, same as an uninstall; the vault no longer exists
+    /// locally so there is nothing left to keep a sync group cohesive for.
+    func deregisterSyncDevice(forVaultID vaultID: UUID) async {
+        let store = SyncStore(vaultID: vaultID)
+        if let sendToken = store.sendToken, !store.serverURL.isEmpty {
+            do {
+                try await makeClient(serverURL: store.serverURL).deregisterDevice(sendToken: sendToken)
+            } catch {
+                print("[Sync] deregister on vault delete failed: \(error) — clearing local state anyway")
+            }
+        }
+        store.clearAll()
+    }
+
     // MARK: - Key rotation (invalidates a revoked device's copy of the SGK)
 
     /// Generates a fresh SGK, announces it to `recipients` while still encrypted under
@@ -429,6 +462,11 @@ final class SyncManager: ObservableObject {
                     fastPollDeadline = nil
                 }
 
+                if lastHeartbeatSentAt.map({ Date().timeIntervalSince($0) >= Double(heartbeatInterval.components.seconds) }) ?? true {
+                    lastHeartbeatSentAt = Date()
+                    try? await sendHeartbeat(client: client, store: store)
+                }
+
                 let interval = isInFastPollMode ? fastPollInterval : pollInterval
                 try await Task.sleep(for: interval)
 
@@ -484,7 +522,9 @@ final class SyncManager: ObservableObject {
 
     /// Fetches every entry in the local vault and sends upsert events to
     /// `recipientInboxIds` only. Used after pairing so both sides converge
-    /// without flooding unrelated peers.
+    /// without flooding unrelated peers. Publishes `syncProgress` for the duration so a
+    /// pairing view can show "sending 12/340…" instead of appearing to hang — a first
+    /// bulk resync of a large vault can take a while at the rate-limited send pace.
     private func bulkSyncAllEntries(recipientInboxIds: [String],
                                      client: RelayAPIClient,
                                      store: SyncStore) async {
@@ -498,9 +538,15 @@ final class SyncManager: ObservableObject {
         let items = entries.map {
             SyncOutbox.Item(op: .upsert, entryId: $0.id, updatedAt: $0.updatedAt, entry: $0)
         }
+        syncProgress = SyncProgress(sent: 0, total: items.count, isReceiving: false)
+        defer { syncProgress = nil }
         await sendItems(items, toInboxIds: recipientInboxIds,
                         client: client, store: store,
-                        sendToken: sendToken, sgk: sgk)
+                        sendToken: sendToken, sgk: sgk,
+                        onItemSent: { [weak self] sentCount in
+            guard let self, let progress = self.syncProgress else { return }
+            self.syncProgress = SyncProgress(sent: sentCount, total: progress.total, isReceiving: false)
+        })
     }
 
     // MARK: - Shared send primitive
@@ -508,16 +554,25 @@ final class SyncManager: ObservableObject {
     /// Builds, encrypts, and sends each outbox item to the given inboxes.
     /// Inserts a `sendDelay` between messages to stay under the rate limit.
     /// Items that fail to send are re-enqueued in the shared outbox.
+    /// `onItemSent`, if provided, is called with the running count of items processed so far
+    /// (sent or failed) — used only by `bulkSyncAllEntries` to drive `syncProgress`; routine
+    /// outbox drains (typically 1-2 items) pass nil and show no progress UI.
     private func sendItems(_ items: [SyncOutbox.Item],
                             toInboxIds recipients: [String],
                             client: RelayAPIClient,
                             store: SyncStore,
                             sendToken: String,
-                            sgk: Data) async {
+                            sgk: Data,
+                            onItemSent: ((Int) -> Void)? = nil) async {
         let iso = ISO8601DateFormatter()
+        var processedCount = 0
 
         for item in items {
             guard !Task.isCancelled else { break }
+            defer {
+                processedCount += 1
+                onItemSent?(processedCount)
+            }
             do {
                 var payload = SyncPayload(
                     eventId: UUID().uuidString,
@@ -606,7 +661,23 @@ final class SyncManager: ObservableObject {
         var toAck:      [String] = []
         var allApplied: Bool     = true   // flips to false on first deferral
 
+        // Only surface a progress bar for batches worth showing one for (e.g. the
+        // flood of entries a freshly-paired device receives) — a routine 1-message
+        // poll tick would just flash the UI.
+        let showProgress = messages.count > 1
+        var processedCount = 0
+        if showProgress {
+            syncProgress = SyncProgress(sent: 0, total: messages.count, isReceiving: true)
+        }
+        defer { if showProgress { syncProgress = nil } }
+
         for msg in messages {
+            defer {
+                processedCount += 1
+                if showProgress {
+                    syncProgress = SyncProgress(sent: processedCount, total: messages.count, isReceiving: true)
+                }
+            }
             // Guard against vault-switch race: if the active vault changed while we were
             // mid-flight, discard these messages — the new vault's poll loop will handle its own.
             guard VaultRegistry.shared.activeVaultID == expectedVaultID else {
@@ -719,6 +790,13 @@ final class SyncManager: ObservableObject {
             SecurityEventLogger.shared.log(.syncKeyRotated, fromDevice: payload.senderDeviceName)
             return true
 
+        case .heartbeat:
+            // Carries no data — its only purpose is to be a message the sender's peers
+            // receive, so processMessages' generic lastSeenAt update below fires even
+            // when this device has nothing else to say (e.g. it only received entries,
+            // never sent any, and would otherwise look permanently stale to its peers).
+            return true
+
         case .deviceHello:
             guard let newInboxId    = payload.inboxId,
                   let newDeviceName = payload.deviceName else { return false }
@@ -729,12 +807,38 @@ final class SyncManager: ObservableObject {
                 store.peers = peers
                 return true
             }
-            peers.append(SyncPeer(inboxId: newInboxId, deviceName: newDeviceName,
-                                   addedAt: Date(), relayDeviceId: payload.senderDeviceId))
+            let newPeer = SyncPeer(inboxId: newInboxId, deviceName: newDeviceName,
+                                    addedAt: Date(), relayDeviceId: payload.senderDeviceId)
+            // Snapshot of peers we already knew about, before adding the new one — these
+            // are exactly the devices that need introducing to (and from) the newcomer.
+            let alreadyKnownPeers = peers
+            peers.append(newPeer)
             store.peers = peers
             enableFastPoll()
             Task { await self.bulkSyncAllEntries(recipientInboxIds: [newInboxId],
                                                   client: client, store: store) }
+
+            // Full-mesh bootstrap: a device that joins via a pairing code only ever learns
+            // about (and sends hello to) the code's originator — so without this, only the
+            // originator ends up with a complete peer list, and every other device only
+            // knows the originator. That breaks entry sync between non-originator devices
+            // (each device's outbox only sends to its own peer list) and prevents revoking
+            // one non-originator device from another. Whenever THIS device learns of a
+            // genuinely new peer, relay introductions both ways so the mesh converges:
+            // tell each already-known peer about the newcomer, and tell the newcomer about
+            // each already-known peer. Each side's own .deviceHello handling (this same
+            // code, recursively) then bulk-syncs entries to whatever peer it newly learns
+            // of, so entries converge along with the peer list — no separate mechanism needed.
+            if let sendToken = store.sendToken, !alreadyKnownPeers.isEmpty {
+                Task {
+                    for other in alreadyKnownPeers {
+                        try? await self.sendPeerIntroduction(newPeer, toInboxId: other.inboxId,
+                                                              client: client, store: store, sendToken: sendToken)
+                        try? await self.sendPeerIntroduction(other, toInboxId: newInboxId,
+                                                              client: client, store: store, sendToken: sendToken)
+                    }
+                }
+            }
             return true
 
         case .upsert:
@@ -936,6 +1040,76 @@ final class SyncManager: ObservableObject {
             senderDeviceId: store.deviceId, recipientInboxIds: recipients,
             ciphertext: ciphertext, encryptedIdentifier: nil,
             ttlSeconds: nil, cipherVersion: 1
+        )
+        _ = try await client.sendMessage(msg, sendToken: sendToken)
+    }
+
+    /// Announces `peer` to `toInboxId` — used to bootstrap a full peer mesh when this
+    /// device learns of a new peer that some of its other peers don't know about yet
+    /// (see the full-mesh bootstrap note in applyPayload's `.deviceHello` case). The
+    /// payload's `senderDeviceId` field deliberately carries `peer`'s own relay device ID
+    /// (not this device's), so the recipient's relayDeviceId bookkeeping for `peer` stays
+    /// correct even though this message is relayed rather than sent by `peer` directly —
+    /// the AAD binding for decryption uses this device's real ID (passed explicitly below),
+    /// so that's unaffected either way.
+    private func sendPeerIntroduction(_ peer: SyncPeer, toInboxId: String,
+                                       client: RelayAPIClient, store: SyncStore,
+                                       sendToken: String) async throws {
+        guard let sgk = store.sgk else { return }
+
+        let payload = SyncPayload(
+            eventId: UUID().uuidString,
+            senderDeviceId: peer.relayDeviceId ?? "",
+            senderCounter: store.nextCounter(),
+            op: .deviceHello,
+            inboxId: peer.inboxId,
+            deviceName: peer.deviceName
+        )
+        let payloadData = try JSONEncoder().encode(payload)
+        let messageId    = UUID().uuidString
+
+        let ciphertext = try SyncCrypto.encrypt(
+            payload: payloadData, sgk: sgk, messageId: messageId,
+            streamId: store.streamId, senderDeviceId: store.deviceId,
+            recipientInboxIds: [toInboxId], senderCounter: payload.senderCounter
+        )
+        let msg = OutboundRelayMessage(
+            messageId: messageId, streamId: store.streamId,
+            senderDeviceId: store.deviceId, recipientInboxIds: [toInboxId],
+            ciphertext: ciphertext, encryptedIdentifier: nil,
+            ttlSeconds: 30 * 24 * 3600, cipherVersion: 1   // offline peers must still learn eventually
+        )
+        _ = try await client.sendMessage(msg, sendToken: sendToken)
+    }
+
+    /// Broadcasts a no-op heartbeat so peers' "Last seen" reflects this device even
+    /// during stretches where it only receives entries and never sends any.
+    private func sendHeartbeat(client: RelayAPIClient, store: SyncStore) async throws {
+        guard let sgk = store.sgk, let sendToken = store.sendToken,
+              !store.peers.isEmpty else { return }
+
+        let recipients = store.peers.filter { !$0.isSuspended }.map { $0.inboxId }
+        guard !recipients.isEmpty else { return }
+
+        let payload = SyncPayload(
+            eventId: UUID().uuidString,
+            senderDeviceId: store.deviceId,
+            senderCounter: store.nextCounter(),
+            op: .heartbeat
+        )
+        let payloadData = try JSONEncoder().encode(payload)
+        let messageId   = UUID().uuidString
+
+        let ciphertext = try SyncCrypto.encrypt(
+            payload: payloadData, sgk: sgk, messageId: messageId,
+            streamId: store.streamId, senderDeviceId: store.deviceId,
+            recipientInboxIds: recipients, senderCounter: payload.senderCounter
+        )
+        let msg = OutboundRelayMessage(
+            messageId: messageId, streamId: store.streamId,
+            senderDeviceId: store.deviceId, recipientInboxIds: recipients,
+            ciphertext: ciphertext, encryptedIdentifier: nil,
+            ttlSeconds: 3600, cipherVersion: 1   // short TTL — a stale heartbeat is useless
         )
         _ = try await client.sendMessage(msg, sendToken: sendToken)
     }

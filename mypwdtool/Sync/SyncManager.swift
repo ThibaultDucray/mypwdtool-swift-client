@@ -267,58 +267,72 @@ final class SyncManager: ObservableObject {
 
     // MARK: - Revoke a peer device
 
-    /// Sends a signed `deviceRevoke` message to all peers (including the target so it
-    /// can self-wipe), rotates the Sync Group Key so the revoked device's copy of it
-    /// becomes useless for any future traffic, then removes the peer from the local list.
-    /// The revoke message uses a 30-day TTL so an offline target will still receive it eventually.
-    func revokeDevice(peer: SyncPeer) async throws {
+    /// Removes `peer` from the local group immediately and unconditionally, then makes a
+    /// best-effort attempt to broadcast a `deviceRevoke` (so the target can self-wipe and
+    /// other peers learn too) and rotate the Sync Group Key. The local removal is what
+    /// actually enforces the revoke from this device's own point of view — every outbound
+    /// path (outbox drain, hello/heartbeat/bulk-sync broadcasts) sends only to `store.peers`,
+    /// so once `peer` is gone from that list, this device will never again queue anything
+    /// addressed to its inbox ID, regardless of whether the relay is reachable right now.
+    ///
+    /// A prior version only removed the peer after a successful relay send — so if the
+    /// device was offline/the relay unreachable, the "revoked" device stayed a full member
+    /// indefinitely (or until the user retried), which defeats the point of revoking it.
+    /// The broadcast/rotation below are still attempted and still matter (they're what lets
+    /// OTHER devices and the target itself learn about the revoke), but their failure is now
+    /// non-fatal to the local suppression the user actually needs.
+    func revokeDevice(peer: SyncPeer) async {
         isBusy = true
         defer { isBusy = false }
 
         let store = SyncStore.shared
-        guard let sendToken = store.sendToken,
-              let sgk       = store.sgk else { return }
 
-        let recipients = store.peers.map { $0.inboxId }
-        guard !recipients.isEmpty else {
-            store.peers = store.peers.filter { $0.inboxId != peer.inboxId }
-            return
-        }
+        // Capture the full recipient list (including the target) before mutating store.peers —
+        // the broadcast below still needs to reach the target itself so it can self-wipe.
+        let allRecipients = store.peers.map { $0.inboxId }
 
-        let payload = SyncPayload(
-            eventId: UUID().uuidString,
-            senderDeviceId: store.deviceId,
-            senderCounter: store.nextCounter(),
-            op: .deviceRevoke,
-            inboxId: peer.inboxId,       // target's inbox — receivers remove this device
-            deviceName: peer.deviceName
-        )
-        let payloadData = try JSONEncoder().encode(payload)
-        let messageId   = UUID().uuidString
-        let client      = makeClient(serverURL: store.serverURL)
-
-        let ciphertext = try SyncCrypto.encrypt(
-            payload: payloadData, sgk: sgk, messageId: messageId,
-            streamId: store.streamId, senderDeviceId: store.deviceId,
-            recipientInboxIds: recipients, senderCounter: payload.senderCounter
-        )
-        let msg = OutboundRelayMessage(
-            messageId: messageId, streamId: store.streamId,
-            senderDeviceId: store.deviceId, recipientInboxIds: recipients,
-            ciphertext: ciphertext, encryptedIdentifier: nil,
-            ttlSeconds: 30 * 24 * 3600,  // 30-day TTL: offline device gets it when it reconnects
-            cipherVersion: 1
-        )
-        _ = try await client.sendMessage(msg, sendToken: sendToken)
-
-        // Remove locally — done only after a successful send so the caller can retry on error
         store.peers = store.peers.filter { $0.inboxId != peer.inboxId }
+        store.markRevoked(inboxId: peer.inboxId)
         SecurityEventLogger.shared.log(.deviceRevoked, detail: peer.deviceName)
 
+        guard let sendToken = store.sendToken, let sgk = store.sgk,
+              !allRecipients.isEmpty else { return }
+
+        let client = makeClient(serverURL: store.serverURL)
+
+        do {
+            let payload = SyncPayload(
+                eventId: UUID().uuidString,
+                senderDeviceId: store.deviceId,
+                senderCounter: store.nextCounter(),
+                op: .deviceRevoke,
+                inboxId: peer.inboxId,       // target's inbox — receivers remove this device
+                deviceName: peer.deviceName
+            )
+            let payloadData = try JSONEncoder().encode(payload)
+            let messageId   = UUID().uuidString
+
+            let ciphertext = try SyncCrypto.encrypt(
+                payload: payloadData, sgk: sgk, messageId: messageId,
+                streamId: store.streamId, senderDeviceId: store.deviceId,
+                recipientInboxIds: allRecipients, senderCounter: payload.senderCounter
+            )
+            let msg = OutboundRelayMessage(
+                messageId: messageId, streamId: store.streamId,
+                senderDeviceId: store.deviceId, recipientInboxIds: allRecipients,
+                ciphertext: ciphertext, encryptedIdentifier: nil,
+                ttlSeconds: 30 * 24 * 3600,  // 30-day TTL: offline device gets it when it reconnects
+                cipherVersion: 1
+            )
+            _ = try await client.sendMessage(msg, sendToken: sendToken)
+        } catch {
+            print("[Sync] device_revoke broadcast failed: \(error) — revoked locally regardless; other peers/the target won't learn until this succeeds (retry by revoking again once reachable)")
+        }
+
         // Rotate the SGK so the revoked device's copy of the old key can never decrypt
-        // future traffic. Announced to the remaining peers only, still encrypted under
-        // the OLD key (they haven't switched yet) — done last so a failure here doesn't
-        // block the revoke itself; the group simply keeps the old key until retried.
+        // future traffic, regardless of whether the broadcast above succeeded — this
+        // cryptographic step matters even more than the explicit revoke message when the
+        // network is flaky, since it's what actually locks the old device out.
         let remaining = store.peers.map { $0.inboxId }
         if !remaining.isEmpty {
             do {
@@ -710,7 +724,7 @@ final class SyncManager: ObservableObject {
 
                 let applied = await applyPayload(payload, store: store,
                                            senderInboxHint: msg.senderDeviceId,
-                                           client: client)
+                                           client: client, messageId: msg.messageId)
                 guard applied else {
                     // DB unavailable — leave message in inbox for retry on next poll
                     print("[Sync] apply deferred (DB not ready), will retry: \(msg.messageId)")
@@ -735,9 +749,17 @@ final class SyncManager: ObservableObject {
                     store.peers[idx].lastSeenAt = Date()
                 }
             } catch {
-                print("[Sync] decrypt/apply error: \(error)")
-                // Decrypt errors are permanent failures — ACK to clear poison messages,
-                // but don't count them as deferred (they can never succeed on retry).
+                // Decrypt errors are permanent failures for THIS specific ciphertext/key
+                // pairing — AEAD is deterministic, so retrying with the same (current) SGK
+                // will never succeed. The most common real-world cause is a benign send-order
+                // race with our own SGK rotation (see the 2026-07-18 note above sendItems):
+                // this message was encrypted under an SGK we've since discarded. Ack it so it
+                // doesn't linger on the relay forever un-acked and un-revisited (the cursor
+                // still advances past the whole batch below), and log it so a lost entry
+                // update is at least visible instead of silently vanishing.
+                print("[Sync] decrypt/apply error (message permanently undecipherable, acking to clear it): \(error)")
+                SecurityEventLogger.shared.log(.syncMessageUndecryptable, detail: msg.messageId)
+                toAck.append(msg.messageId)
             }
         }
 
@@ -756,7 +778,8 @@ final class SyncManager: ObservableObject {
 
     @discardableResult
     private func applyPayload(_ payload: SyncPayload, store: SyncStore,
-                               senderInboxHint: String, client: RelayAPIClient) async -> Bool {
+                               senderInboxHint: String, client: RelayAPIClient,
+                               messageId: String) async -> Bool {
         switch payload.op {
 
         case .deviceLeave:
@@ -772,10 +795,14 @@ final class SyncManager: ObservableObject {
             // completed. Otherwise a kill/background right after the ACK could leave a
             // revoked device with a stale, still-decryptable local vault copy.
             if targetInboxId == store.inboxId {
-                await performSelfRevocation()
+                await performSelfRevocation(triggeringMessageId: messageId, client: client)
             }
             // All devices (including the target itself) remove it from their peers list
             store.peers = store.peers.filter { $0.inboxId != targetInboxId }
+            // Tombstone so a stale/late .deviceHello about this peer — relayed by some other
+            // peer that queued it before learning of the revocation — can't silently re-add
+            // it to our peer list after the fact. See SyncStore.revokedInboxIds.
+            store.markRevoked(inboxId: targetInboxId)
             return true
 
         case .keyRotate:
@@ -800,6 +827,10 @@ final class SyncManager: ObservableObject {
         case .deviceHello:
             guard let newInboxId    = payload.inboxId,
                   let newDeviceName = payload.deviceName else { return false }
+            // Refuse to (re)learn about a device we've revoked — a legitimate remaining
+            // peer can still queue/relay an introduction about it if that peer hadn't yet
+            // learned of the revocation when it sent it (see SyncStore.revokedInboxIds).
+            guard !store.revokedInboxIds.contains(newInboxId) else { return true }
             var peers = store.peers
             if let idx = peers.firstIndex(where: { $0.inboxId == newInboxId }) {
                 // Already known — update relayDeviceId in case it was missing
@@ -815,8 +846,20 @@ final class SyncManager: ObservableObject {
             peers.append(newPeer)
             store.peers = peers
             enableFastPoll()
-            Task { await self.bulkSyncAllEntries(recipientInboxIds: [newInboxId],
-                                                  client: client, store: store) }
+
+            // Only bulk-sync our vault to the newcomer when THEY greeted us directly (wire
+            // sender matches the payload's own identity) — not when we're merely learning
+            // about them via a relayed introduction from a third peer (see below). Without
+            // this guard, every already-converged existing peer that hears about the
+            // newcomer via relay would redundantly resend its own full copy of the exact
+            // same entries the newcomer already got from the peer it greeted directly —
+            // multiplying relay traffic by the group's existing device count for no benefit,
+            // since those devices' vaults already agree.
+            let isDirectHello = (senderInboxHint == payload.senderDeviceId)
+            if isDirectHello {
+                Task { await self.bulkSyncAllEntries(recipientInboxIds: [newInboxId],
+                                                      client: client, store: store) }
+            }
 
             // Full-mesh bootstrap: a device that joins via a pairing code only ever learns
             // about (and sends hello to) the code's originator — so without this, only the
@@ -824,11 +867,9 @@ final class SyncManager: ObservableObject {
             // knows the originator. That breaks entry sync between non-originator devices
             // (each device's outbox only sends to its own peer list) and prevents revoking
             // one non-originator device from another. Whenever THIS device learns of a
-            // genuinely new peer, relay introductions both ways so the mesh converges:
-            // tell each already-known peer about the newcomer, and tell the newcomer about
-            // each already-known peer. Each side's own .deviceHello handling (this same
-            // code, recursively) then bulk-syncs entries to whatever peer it newly learns
-            // of, so entries converge along with the peer list — no separate mechanism needed.
+            // genuinely new peer, relay introductions both ways so the mesh converges — this
+            // part always runs (peer-list convergence is cheap and idempotent), independent
+            // of the bulk-sync guard above, which only controls the expensive entry resend.
             if let sendToken = store.sendToken, !alreadyKnownPeers.isEmpty {
                 Task {
                     for other in alreadyKnownPeers {
@@ -951,7 +992,7 @@ final class SyncManager: ObservableObject {
     /// Called when this device receives a `deviceRevoke` targeting its own inboxId.
     /// Wipes the vault, clears biometrics, deregisters from the server, and locks.
     @MainActor
-    private func performSelfRevocation() async {
+    private func performSelfRevocation(triggeringMessageId: String, client: RelayAPIClient) async {
         let store = SyncStore.shared
         let db    = DatabaseManager.shared
 
@@ -965,6 +1006,21 @@ final class SyncManager: ObservableObject {
 
         // 3. Lock the vault (clears in-memory DEK)
         MasterPasswordManager.shared.lock()
+
+        // 3.5. ACK the device_revoke message that triggered this wipe, using our recvToken
+        // WHILE it's still valid — i.e. before deregistering (step 4) or clearAll() (step 5)
+        // touch it. The generic per-batch ACK in processMessages runs AFTER applyPayload
+        // returns, by which point steps 4–5 below have already deregistered this device and
+        // wiped its recvToken — so `store.recvToken` reads nil there and that ACK silently
+        // no-ops. Without an explicit ACK here, the triggering message stays un-acked (and,
+        // if deregisterDevice below fails/doesn't fully propagate, un-deleted) on the relay —
+        // observed in testing 2026-07-18 as this exact device_revoke being redelivered and
+        // performSelfRevocation() running a second full teardown cycle. Best-effort: if this
+        // fails, the generic end-of-batch ACK attempt is harmless (already a no-op by then).
+        if let recvToken = store.recvToken {
+            try? await client.ackMessages(recvToken: recvToken, inboxId: store.inboxId,
+                                          messageIds: [triggeringMessageId])
+        }
 
         // 4. Best-effort deregister from the relay server (uses our own token)
         if let token = store.sendToken, !store.serverURL.isEmpty {

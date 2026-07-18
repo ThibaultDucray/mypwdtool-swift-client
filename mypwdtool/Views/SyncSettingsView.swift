@@ -29,10 +29,20 @@ struct SyncSettingsView: View {
     @StateObject private var store   = StoreManager.shared
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showCreate = false
-    @State private var showJoin   = false
-    @State private var showPaywall    = false
-    @State private var showAddDevice = false
+    // A single item-driven sheet instead of 4 independent `Bool` flags. SwiftUI's sheet
+    // presentation is a state machine tied to the view it's attached to — when the paywall's
+    // "purchased" callback dismissed itself (`showPaywall = false`) and asked to present the
+    // create-group sheet (`showCreate = true`) in the same tick, macOS in particular could
+    // silently drop the second presentation because the first sheet's dismissal hadn't
+    // actually finished yet (this is what caused "purchase completes, but nothing opens
+    // next," reported 2026-07-18). One `.sheet(item:)` makes dismiss→present a single
+    // coherent transition SwiftUI sequences correctly, instead of racing two independent
+    // Bool-driven `.sheet(isPresented:)` modifiers on the same view.
+    private enum ActiveSheet: Identifiable {
+        case create, join, paywall, addDevice
+        var id: Self { self }
+    }
+    @State private var activeSheet: ActiveSheet?
     @State private var showDisableConfirm = false
     @State private var peerToRevoke: SyncPeer? = nil
     @State private var showRevokeConfirm = false
@@ -51,20 +61,28 @@ struct SyncSettingsView: View {
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
-        .sheet(isPresented: $showCreate) {
-            SyncCreateGroupView()
-        }
-        .sheet(isPresented: $showJoin) {
-            SyncJoinGroupView()
-        }
-        .sheet(isPresented: $showPaywall) {
-            SyncPaywallView(onPurchased: {
-                showPaywall = false
-                showCreate  = true
-            })
-        }
-        .sheet(isPresented: $showAddDevice) {
-            SyncShowPairingCodeView()
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .create:
+                SyncCreateGroupView()
+            case .join:
+                SyncJoinGroupView()
+            case .paywall:
+                // Deliberately does NOT auto-chain to the create-group sheet on purchase
+                // (tried that — see git history — and it still silently failed on macOS).
+                // The purchase sheet StoreKit presents here is a system-level NSRemoteView,
+                // not a SwiftUI one; its own teardown is async and outside our control, so
+                // immediately presenting another sheet on the same window races AppKit's own
+                // sheet-dismissal, not just SwiftUI's — no amount of SwiftUI-side state
+                // management can reliably win that race. Simplest robust fix: just close the
+                // paywall on purchase and let the user tap "Create a sync group" again — the
+                // button is already gated on `store.isSyncPurchased` and unlocks immediately.
+                SyncPaywallView(onPurchased: {
+                    activeSheet = nil
+                })
+            case .addDevice:
+                SyncShowPairingCodeView()
+            }
         }
         .confirmationDialog(
             "Disable sync?",
@@ -104,9 +122,9 @@ struct SyncSettingsView: View {
         Section {
             Button {
                 if store.isSyncPurchased {
-                    showCreate = true
+                    activeSheet = .create
                 } else {
-                    showPaywall = true
+                    activeSheet = .paywall
                 }
             } label: {
                 HStack {
@@ -121,7 +139,7 @@ struct SyncSettingsView: View {
             }
 
             Button {
-                showJoin = true
+                activeSheet = .join
             } label: {
                 Label("Join an existing group", systemImage: "qrcode.viewfinder")
             }
@@ -174,7 +192,7 @@ struct SyncSettingsView: View {
 
             Section {
                 Button {
-                    showAddDevice = true
+                    activeSheet = .addDevice
                 } label: {
                     Label("Add a device…", systemImage: "qrcode")
                 }
@@ -260,13 +278,10 @@ struct SyncSettingsView: View {
 
     private func revokeDevice(_ peer: SyncPeer) {
         Task {
-            do {
-                try await manager.revokeDevice(peer: peer)
-                peerToRevoke = nil
-            } catch {
-                errorMessage = error.localizedDescription
-                peerToRevoke = nil
-            }
+            // Always succeeds locally now — the relay broadcast/key rotation are
+            // best-effort inside revokeDevice and never block the local removal.
+            await manager.revokeDevice(peer: peer)
+            peerToRevoke = nil
         }
     }
 }

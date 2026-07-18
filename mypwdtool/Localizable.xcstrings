@@ -8143,6 +8143,9 @@
     "Sync key rotated" : {
 
     },
+    "Sync message lost (undecryptable)" : {
+
+    },
     "Sync now" : {
       "localizations" : {
         "de" : {

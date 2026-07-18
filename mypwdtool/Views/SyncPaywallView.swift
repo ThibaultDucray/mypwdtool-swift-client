@@ -41,8 +41,15 @@ struct SyncPaywallView: View {
             }
             .onChange(of: store.isSyncPurchased) { _, purchased in
                 if purchased {
-                    onPurchased?()
-                    dismiss()
+                    if let onPurchased {
+                        // Caller is expected to transition its own sheet-presentation state
+                        // (e.g. to a follow-up sheet) here — don't also call dismiss() below,
+                        // since that would race the caller's own transition and could end up
+                        // closing whatever the caller just opened instead of this paywall.
+                        onPurchased()
+                    } else {
+                        dismiss()
+                    }
                 }
             }
         }

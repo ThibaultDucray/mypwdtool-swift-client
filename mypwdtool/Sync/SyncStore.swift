@@ -41,6 +41,7 @@ final class SyncStore {
     private var kInboxId:        String { key("sync_inbox_id") }
     private var kDeviceName:     String { key("sync_device_name") }
     private var kPeers:          String { key("sync_peers") }
+    private var kRevokedInboxIds: String { key("sync_revoked_inbox_ids") }
     private var kCursor:                   String { key("sync_cursor") }
     private var kSenderCounter:            String { key("sync_sender_counter") }
     private var kAppliedEvents:            String { key("sync_applied_events") }
@@ -101,6 +102,25 @@ final class SyncStore {
             let data = try? JSONEncoder().encode(newValue)
             defaults.set(data, forKey: kPeers)
         }
+    }
+
+    /// Tombstone of inbox IDs revoked from this group. Checked by `.deviceHello` handling
+    /// (both direct greetings and mesh-relayed introductions) so a revoked device can't be
+    /// silently re-added by a stale/late-arriving introduction message that another peer
+    /// queued before it learned of the revocation — see the 2026-07-18 mesh-relay fix, which
+    /// made `.deviceHello` gossip between peers and thereby introduced this replay risk.
+    var revokedInboxIds: Set<String> {
+        get {
+            guard let arr = defaults.stringArray(forKey: kRevokedInboxIds) else { return [] }
+            return Set(arr)
+        }
+        set { defaults.set(Array(newValue), forKey: kRevokedInboxIds) }
+    }
+
+    func markRevoked(inboxId: String) {
+        var ids = revokedInboxIds
+        ids.insert(inboxId)
+        revokedInboxIds = ids
     }
 
     var cursor: String {
@@ -229,6 +249,7 @@ final class SyncStore {
         defaults.removeObject(forKey: kInboxId)
         defaults.removeObject(forKey: kDeviceName)
         defaults.removeObject(forKey: kPeers)
+        defaults.removeObject(forKey: kRevokedInboxIds)
         defaults.removeObject(forKey: kCursor)
         defaults.removeObject(forKey: kSenderCounter)
         defaults.removeObject(forKey: kAppliedEvents)

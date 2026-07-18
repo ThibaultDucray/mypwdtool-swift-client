@@ -27,6 +27,7 @@ enum SecurityEventType: String, CaseIterable {
     case entryImportedFromVault     = "entry_imported_vault"
     case entryFavorited             = "entry_favorited"
     case cardNumberCopied           = "card_number_copied"
+    case syncMessageUndecryptable   = "sync_message_undecryptable"
 
     var displayName: String {
         switch self {
@@ -44,6 +45,7 @@ enum SecurityEventType: String, CaseIterable {
         case .deviceRevoked:          return String(localized: "Device revoked")
         case .selfRevoked:            return String(localized: "Device revoked (self-wipe)")
         case .syncKeyRotated:         return String(localized: "Sync key rotated")
+        case .syncMessageUndecryptable: return String(localized: "Sync message lost (undecryptable)")
         case .csvImported:            return String(localized: "CSV import")
         case .passwordCopied:         return String(localized: "Password copied")
         case .backupExported:             return String(localized: "Backup exported")
@@ -75,6 +77,7 @@ enum SecurityEventType: String, CaseIterable {
         case .deviceRevoked:          return "xmark.shield.fill"
         case .selfRevoked:            return "exclamationmark.shield.fill"
         case .syncKeyRotated:         return "arrow.triangle.2.circlepath.circle.fill"
+        case .syncMessageUndecryptable: return "exclamationmark.triangle.fill"
         case .csvImported:            return "square.and.arrow.down.fill"
         case .passwordCopied:         return "doc.on.doc.fill"
         case .backupExported:         return "externaldrive.badge.checkmark"
@@ -99,6 +102,7 @@ enum SecurityEventType: String, CaseIterable {
         case .syncGroupCreated, .syncGroupJoined:     return .teal
         case .deviceRevoked, .selfRevoked:            return .red
         case .syncKeyRotated:                          return .teal
+        case .syncMessageUndecryptable:                return .orange
         case .csvImported:                            return .accentColor
         case .backupExported, .backupImported:        return .indigo
         case .entryExportedToVault, .entryImportedFromVault: return .accentColor

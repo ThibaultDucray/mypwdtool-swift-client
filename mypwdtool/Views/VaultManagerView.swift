@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 // MARK: - VaultManagerView
 
@@ -12,6 +13,18 @@ struct VaultManagerView: View {
     @State private var vaultToRename:  VaultRecord? = nil
     @State private var vaultToDelete:  VaultRecord? = nil
     @State private var errorMessage:   String?
+    // See EntryListView's identical property for why this exists: staleVaultIDs below is a
+    // plain Date()-comparing computed property with nothing to trigger periodic re-evaluation
+    // on its own.
+    @State private var syncAttentionTick = Date()
+
+    /// See Sync/VaultSyncAttention.swift — non-active vaults with sync configured that
+    /// haven't been switched to in 7+ days, and so have silently stopped catching up with
+    /// their own sync group.
+    private var staleVaultIDs: Set<UUID> {
+        _ = syncAttentionTick
+        return Set(vaultRegistry.vaultsNeedingSyncAttention().map(\.id))
+    }
 
     var body: some View {
         NavigationStack {
@@ -31,6 +44,14 @@ struct VaultManagerView: View {
                                         .padding(.horizontal, 5).padding(.vertical, 2)
                                         .background(Color.accentColor.opacity(0.15), in: Capsule())
                                         .foregroundStyle(Color.accentColor)
+                                }
+                                if staleVaultIDs.contains(vault.id) {
+                                    Label("Hasn't synced in a while", systemImage: "exclamationmark.circle.fill")
+                                        .font(.caption2)
+                                        .padding(.horizontal, 5).padding(.vertical, 2)
+                                        .background(Color.red.opacity(0.15), in: Capsule())
+                                        .foregroundStyle(Color.red)
+                                        .help("Switch to this vault so it can catch up on sync traffic from its other devices.")
                                 }
                             }
                             Text(vault.filename)
@@ -77,6 +98,9 @@ struct VaultManagerView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { tick in
+                syncAttentionTick = tick
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
@@ -145,17 +169,16 @@ struct VaultCreateView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("e.g. Work, Family, Personal", text: $name)
-                        .autocorrectionDisabled()
-                } header: {
-                    Text("Vault name")
+            FieldForm {
+                FieldSection {
+                    fieldRow("Vault name") {
+                        TextField("e.g. Work, Family, Personal", text: $name)
+                            .autocorrectionDisabled()
+                    }
                 } footer: {
                     Text("Each vault is a separate encrypted file with its own master password and sync settings.")
                 }
             }
-            .formStyle(.grouped)
             .navigationTitle("New Vault")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -196,13 +219,14 @@ struct VaultRenameView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Vault name", text: $name)
-                        .autocorrectionDisabled()
+            FieldForm {
+                FieldSection {
+                    fieldRow("Vault name") {
+                        TextField("", text: $name)
+                            .autocorrectionDisabled()
+                    }
                 }
             }
-            .formStyle(.grouped)
             .navigationTitle("Rename Vault")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

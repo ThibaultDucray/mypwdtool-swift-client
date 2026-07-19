@@ -8,6 +8,12 @@ struct VaultRecord: Codable, Identifiable, Equatable {
     var name: String
     var filename: String   // e.g. "vault.mpt", "work.mpt" — relative to app support dir
     var createdAt: Date
+    /// Last time this vault was made the active vault (set in `activateVault`/`createVault`/
+    /// `migrateDefaultVaultIfNeeded`). Optional for backward compat with registries saved
+    /// before this field existed — Codable synthesis decodes a missing key as nil. Used to
+    /// detect vaults that have sync configured but have gone unattended for a while, since
+    /// sync only runs for the currently-active vault (see Sync/VaultSyncAttention.swift).
+    var lastActiveAt: Date?
 
     /// Absolute URL inside the app's Application Support/mypwdtool/ directory.
     var url: URL {
@@ -65,7 +71,8 @@ final class VaultRegistry: ObservableObject {
             id: UUID(),
             name: String(localized: "Personal"),
             filename: "vault.mpt",
-            createdAt: Date()
+            createdAt: Date(),
+            lastActiveAt: Date()
         )
         vaults = [defaultRecord]
         activeVaultID = defaultRecord.id
@@ -76,7 +83,7 @@ final class VaultRegistry: ObservableObject {
     @discardableResult
     func createVault(name: String) -> VaultRecord {
         let filename = sanitizedFilename(for: name)
-        let record = VaultRecord(id: UUID(), name: name, filename: filename, createdAt: Date())
+        let record = VaultRecord(id: UUID(), name: name, filename: filename, createdAt: Date(), lastActiveAt: Date())
         vaults.append(record)
         save()
         return record
@@ -92,6 +99,9 @@ final class VaultRegistry: ObservableObject {
     /// and opening/unlocking the new one.
     func activateVault(_ vault: VaultRecord) {
         activeVaultID = vault.id
+        if let idx = vaults.firstIndex(where: { $0.id == vault.id }) {
+            vaults[idx].lastActiveAt = Date()
+        }
         save()
     }
 

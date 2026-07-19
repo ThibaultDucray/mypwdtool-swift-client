@@ -26,6 +26,12 @@
         }
       }
     },
+    "\"%@\" hasn't synced in a while — switch to it to catch up" : {
+
+    },
+    "\"%@\" needs sync" : {
+
+    },
     "%lld" : {
       "localizations" : {
         "de" : {
@@ -178,6 +184,12 @@
           }
         }
       }
+    },
+    "%lld vaults haven't synced in a while — switch to them to catch up" : {
+
+    },
+    "%lld vaults need sync" : {
+
     },
     "%lld/%lld" : {
       "localizations" : {
@@ -3776,6 +3788,9 @@
           }
         }
       }
+    },
+    "Hasn't synced in a while" : {
+
     },
     "History" : {
       "localizations" : {
@@ -8034,6 +8049,9 @@
           }
         }
       }
+    },
+    "Switch to this vault so it can catch up on sync traffic from its other devices." : {
+
     },
     "Sync" : {
       "localizations" : {

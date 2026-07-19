@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 // MARK: - Filter
 
@@ -74,6 +75,12 @@ struct EntryListView: View {
     @State private var showSettings         = false
     @State private var showHealthAudit      = false
     @State private var showVaultManager     = false
+    // Forces periodic re-evaluation of `staleVaults`/`vaultAttentionTooltip` below — those are
+    // plain computed properties comparing against Date(), and SwiftUI only re-runs a view's body
+    // (recomputing them) when some observed @State/@Published value actually changes. Without
+    // this, the sync-attention badge only updates coincidentally, whenever something unrelated
+    // happens to trigger a re-render — not reliably as time passes while the view just sits open.
+    @State private var syncAttentionTick    = Date()
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     /// Entry to select once the health-audit sheet has fully dismissed.
     @State private var pendingHealthEntryID: UUID? = nil
@@ -145,6 +152,9 @@ struct EntryListView: View {
         .navigationTitle("My Pwd Tool — \(vaultRegistry.activeVault?.name ?? "Vault")")
         #endif
         .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { tick in
+            syncAttentionTick = tick
+        }
         .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in
             showCreateSheet = true
         }
@@ -430,6 +440,35 @@ struct EntryListView: View {
         .listStyle(.sidebar)
     }
 
+    // MARK: - Vault sync attention
+
+    /// Non-active vaults that have sync configured and have gone unattended for 7+ days —
+    /// see Sync/VaultSyncAttention.swift for why this matters (sync only runs for the
+    /// active vault, so an inactive-but-synced vault silently stops catching up).
+    private var staleVaults: [VaultRecord] {
+        _ = syncAttentionTick   // see the @State declaration above for why this is read here
+        return vaultRegistry.vaultsNeedingSyncAttention()
+    }
+
+    /// Short enough to use as a menu item's own label (iOS) without wrapping/truncating —
+    /// the fuller explanation lives in `vaultAttentionTooltip` (macOS .help()) and in the
+    /// per-row pill in VaultManagerView.
+    private var vaultAttentionShortLabel: String {
+        guard !staleVaults.isEmpty else { return String(localized: "Manage vaults…") }
+        if staleVaults.count == 1 {
+            return String(localized: "\"\(staleVaults[0].name)\" needs sync")
+        }
+        return String(localized: "\(staleVaults.count) vaults need sync")
+    }
+
+    private var vaultAttentionTooltip: String {
+        guard !staleVaults.isEmpty else { return String(localized: "Manage Vaults") }
+        if staleVaults.count == 1 {
+            return String(localized: "\"\(staleVaults[0].name)\" hasn't synced in a while — switch to it to catch up")
+        }
+        return String(localized: "\(staleVaults.count) vaults haven't synced in a while — switch to them to catch up")
+    }
+
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
@@ -470,7 +509,11 @@ struct EntryListView: View {
 
             Menu {
                 Button { showVaultManager = true } label: {
-                    Label("Manage vaults…", systemImage: "lock.doc")
+                    if staleVaults.isEmpty {
+                        Label("Manage vaults…", systemImage: "lock.doc")
+                    } else {
+                        Label(vaultAttentionShortLabel, systemImage: "exclamationmark.circle.fill")
+                    }
                 }
                 Divider()
                 Button(role: .destructive) {
@@ -479,7 +522,15 @@ struct EntryListView: View {
                     Label("Lock", systemImage: "lock")
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "ellipsis.circle")
+                    if !staleVaults.isEmpty {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 5, y: -4)
+                    }
+                }
             }
         }
         #else
@@ -524,9 +575,17 @@ struct EntryListView: View {
             .help("Settings")
 
             Button { showVaultManager = true } label: {
-                Image(systemName: "lock.doc")
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "lock.doc")
+                    if !staleVaults.isEmpty {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 5, y: -4)
+                    }
+                }
             }
-            .help("Manage Vaults")
+            .help(vaultAttentionTooltip)
         }
         #endif
     }

@@ -75,7 +75,7 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var formContent: some View {
         heroHeaderSection
-        Section("General") { generalSection }
+        FieldSection("General") { generalSection }
         if viewModel.entryType == .login { loginSections }
         if viewModel.entryType == .card  { cardSection }
         healthSection
@@ -84,8 +84,7 @@ struct EntryDetailView: View {
     }
 
     var body: some View {
-        Form { formContent }
-            .formStyle(.grouped)
+        FieldForm { formContent }
             #if os(iOS)
             .navigationTitle(viewModel.isNewEntry ? "New" : viewModel.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -173,7 +172,7 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var loginSections: some View {
-        Section {
+        FieldSection {
             passwordRow
             if !viewModel.previousPassword.isEmpty { previousPasswordRow }
             HStack(spacing: 12) {
@@ -211,24 +210,21 @@ struct EntryDetailView: View {
         if showTOTPSection { totpSection }
         if showPasskeySection { passkeySection }
         if !viewModel.passwordHistory.isEmpty {
-            Section {
+            FieldSection {
                 Button { showHistory.toggle() } label: {
                     Label("Password history (\(viewModel.passwordHistory.count))",
                           systemImage: "clock.arrow.circlepath")
                 }
             }
         }
-        Section("Note") {
+        FieldSection("Note") {
             TextEditor(text: $viewModel.note).frame(minHeight: 80)
         }
     }
 
     @ViewBuilder
     private var passwordRow: some View {
-        HStack {
-            #if os(macOS)
-            Text("Password").fieldLabel()
-            #endif
+        valueRow("Password") {
             if viewModel.showPassword {
                 TextField("", text: $viewModel.password,
                           prompt: Text(viewModel.previousPassword.isEmpty ? "" : "Enter new password"))
@@ -259,15 +255,14 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var previousPasswordRow: some View {
-        HStack {
-            Text("Previous").fieldLabel()
+        valueRow("Previous") {
             if viewModel.showPreviousPassword {
                 TextField("", text: $viewModel.previousPassword)
-                    .multilineTextAlignment(.trailing).foregroundStyle(.secondary)
+                    .foregroundStyle(.secondary)
             } else {
                 SecureField("", text: $viewModel.previousPassword)
-                    .multilineTextAlignment(.trailing)
             }
+            Spacer()
             Button {
                 if !viewModel.showPreviousPassword {
                     SecurityEventLogger.shared.log(.passwordRevealed, detail: "\(viewModel.name) (previous)")
@@ -311,36 +306,29 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var cardSection: some View {
-        Section("Credit Card") {
-            HStack {
-                Text("Number").fieldLabel()
-                Spacer()
+        FieldSection("Credit Card") {
+            valueRow("Number") {
                 TextField("", text: formattedCardNumber)
-                    .multilineTextAlignment(.trailing)
                     .font(.system(.body, design: .monospaced))
                     #if os(iOS)
                     .keyboardType(.numberPad)
                     #endif
+                Spacer()
                 Button { triggerCopy(id: "cardNumber") { viewModel.copyCardNumber() } } label: {
                     copyButtonIcon(id: "cardNumber")
                 }
                 .buttonStyle(.plain)
             }
-            LabeledContent {
-                TextField("", text: $viewModel.cardExpiry).multilineTextAlignment(.trailing)
-            } label: {
-                Text("Expires").fieldLabel()
+            valueRow("Expires") {
+                TextField("", text: $viewModel.cardExpiry)
             }
-            HStack {
-                Text("CVV").fieldLabel()
-                Spacer()
+            valueRow("CVV") {
                 if viewModel.showCVV {
-                    TextField("", text: $viewModel.cardCVV)
-                        .multilineTextAlignment(.trailing).frame(width: 60)
+                    TextField("", text: $viewModel.cardCVV).frame(width: 60)
                 } else {
-                    SecureField("", text: $viewModel.cardCVV)
-                        .multilineTextAlignment(.trailing).frame(width: 60)
+                    SecureField("", text: $viewModel.cardCVV).frame(width: 60)
                 }
+                Spacer()
                 Button {
                     if viewModel.showCVV { viewModel.showCVV = false } else { viewModel.revealCVV() }
                 } label: {
@@ -348,16 +336,13 @@ struct EntryDetailView: View {
                 }
                 .buttonStyle(.plain)
             }
-            HStack {
-                Text("PIN").fieldLabel()
-                Spacer()
+            valueRow("PIN") {
                 if viewModel.showCardPin {
-                    TextField("", text: $viewModel.cardPin)
-                        .multilineTextAlignment(.trailing).frame(width: 60)
+                    TextField("", text: $viewModel.cardPin).frame(width: 60)
                 } else {
-                    SecureField("", text: $viewModel.cardPin)
-                        .multilineTextAlignment(.trailing).frame(width: 60)
+                    SecureField("", text: $viewModel.cardPin).frame(width: 60)
                 }
+                Spacer()
                 Button {
                     if viewModel.showCardPin { viewModel.showCardPin = false } else { viewModel.revealCardPin() }
                 } label: {
@@ -366,7 +351,7 @@ struct EntryDetailView: View {
                 .buttonStyle(.plain)
             }
         }
-        Section("Note") {
+        FieldSection("Note") {
             TextEditor(text: $viewModel.note).frame(minHeight: 80)
         }
     }
@@ -375,7 +360,7 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var totpSection: some View {
-        Section {
+        FieldSection {
             if !viewModel.totpSecret.isEmpty && !viewModel.totpCode.isEmpty {
                 // Live code row
                 HStack(spacing: 12) {
@@ -407,16 +392,14 @@ struct EntryDetailView: View {
             }
 
             // Secret input row
-            HStack {
-                Text("2FA secret").fieldLabel()
-                Spacer()
+            valueRow("2FA secret") {
                 SecureField("Base32 seed", text: $viewModel.totpSecret)
-                    .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .autocapitalization(.allCharacters)
                     .keyboardType(.asciiCapable)
                     #endif
+                Spacer()
                 #if os(iOS)
                 Button {
                     if totpSecretIsValid {
@@ -466,44 +449,37 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var passkeySection: some View {
-        Section {
-            LabeledContent {
+        FieldSection {
+            valueRow("Relying party") {
                 TextField("e.g. github.com", text: $viewModel.passkeyRelyingPartyId)
-                    .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .autocapitalization(.none)
                     .keyboardType(.URL)
                     #endif
-            } label: {
-                Text("Relying party").fieldLabel()
             }
-            HStack {
-                Text("Credential ID").fieldLabel()
-                Spacer()
+            valueRow("Credential ID") {
                 SecureField("Base64url", text: $viewModel.passkeyCredentialId)
-                    .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .autocapitalization(.none)
                     #endif
                 if !viewModel.passkeyCredentialId.isEmpty {
+                    Spacer()
                     Button { triggerCopy(id: "passkeyCredId") {
                         viewModel.copyToClipboard(viewModel.passkeyCredentialId)
                     }} label: { copyButtonIcon(id: "passkeyCredId") }
                     .buttonStyle(.plain)
                 }
             }
-            HStack {
-                Text("User handle").fieldLabel()
-                Spacer()
+            valueRow("User handle") {
                 SecureField("Base64url", text: $viewModel.passkeyUserHandle)
-                    .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .autocapitalization(.none)
                     #endif
                 if !viewModel.passkeyUserHandle.isEmpty {
+                    Spacer()
                     Button { triggerCopy(id: "passkeyUserHandle") {
                         viewModel.copyToClipboard(viewModel.passkeyUserHandle)
                     }} label: { copyButtonIcon(id: "passkeyUserHandle") }
@@ -537,7 +513,7 @@ struct EntryDetailView: View {
     private var healthSection: some View {
         if !viewModel.isNewEntry, viewModel.entryType == .login,
            !viewModel.password.isEmpty {
-            Section {
+            FieldSection {
                 if let audit = viewModel.auditRecord, audit.strength != nil {
                     if !audit.hasAnyIssue {
                         HStack {
@@ -564,7 +540,7 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var similarEntriesSection: some View {
         if !viewModel.isNewEntry, !viewModel.similarEntries.isEmpty {
-            Section {
+            FieldSection {
                 ForEach(viewModel.similarEntries) { entry in
                     Button {
                         onSelectSimilarEntry?(entry.id)
@@ -694,12 +670,12 @@ struct EntryDetailView: View {
     @ViewBuilder
     private var metadataSection: some View {
         if !viewModel.isNewEntry {
-            Section("Informations") {
+            FieldSection("Informations") {
                 let unknown = String(localized: "unknown")
                 Text("Created at: \(viewModel.createdAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
                 Text("Updated at: \(viewModel.updatedAt?.formatted(.dateTime.day().month().year()) ?? unknown)")
             }
-            Section {
+            FieldSection {
                 if VaultRegistry.shared.vaults.count > 1 {
                     Button {
                         if isDirty {
@@ -709,7 +685,9 @@ struct EntryDetailView: View {
                         }
                     } label: {
                         Label("Copy / Move to another vault…", systemImage: "rectangle.portrait.and.arrow.right")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .buttonStyle(.bordered)
                 }
                 Button(role: .destructive) {
                     showDeleteConfirm = true
@@ -718,6 +696,7 @@ struct EntryDetailView: View {
                         .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
+                .buttonStyle(.bordered)
             }
         }
     }
@@ -736,7 +715,7 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private var heroHeaderSection: some View {
-        Section {
+        FieldSection {
             VStack(spacing: 12) {
                 // Entry type picker as segmented control
                 Picker("Type", selection: $viewModel.entryType) {
@@ -756,7 +735,6 @@ struct EntryDetailView: View {
                     )
                     TextField("", text: $viewModel.name)
                         .font(.title3.weight(.semibold))
-                        .multilineTextAlignment(.leading)
                 }
                 .padding(.vertical, 4)
             }
@@ -789,18 +767,17 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private func websiteRow(idx: Int) -> some View {
-        HStack(spacing: 6) {
-            Text("URL").fieldLabel()
+        valueRow("URL") {
             TextField("", text: Binding(
                 get: { idx < viewModel.websites.count ? viewModel.websites[idx] : "" },
                 set: { if idx < viewModel.websites.count { viewModel.websites[idx] = $0 } }
             ))
-            .multilineTextAlignment(.trailing)
             #if os(iOS)
             .keyboardType(.URL)
             .autocapitalization(.none)
             #endif
             if viewModel.websites.count > 1 {
+                Spacer()
                 Button {
                     viewModel.removeWebsite(at: idx)
                 } label: {
@@ -810,6 +787,22 @@ struct EntryDetailView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    // MARK: - Value row (1Password-style: caption label above, value + controls below, all leading)
+
+    /// Every field row in this screen uses this shape instead of a leading-label/trailing-value
+    /// HStack — that older layout depended on `.multilineTextAlignment(.trailing)` on macOS to
+    /// make values sit flush right, which triggers a real, unresolved SwiftUI framework bug: a
+    /// trailing space typed at the end of a trailing-aligned field doesn't render until another
+    /// non-space character follows it (https://developer.apple.com/forums/thread/715706).
+    /// Stacking the label above a normally-flowing (leading) value sidesteps the bug entirely,
+    /// works identically on macOS and iOS, and reads better with this screen's mix of short
+    /// ("URL") and long ("2FA secret", "Credential ID") labels than a fixed-width leading-label
+    /// column would.
+    @ViewBuilder
+    private func valueRow<Content: View>(_ label: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        fieldRow(label, content: content)
     }
 
     // MARK: - Copyable field helper
@@ -822,11 +815,9 @@ struct EntryDetailView: View {
         copyId: String,
         onCopy: @escaping () -> Void
     ) -> some View {
-        HStack {
-            Text(label).fieldLabel()
-            Spacer()
+        valueRow(label) {
             TextField(placeholder, text: text)
-                .multilineTextAlignment(.trailing)
+            Spacer()
             Button { triggerCopy(id: copyId, action: onCopy) } label: {
                 copyButtonIcon(id: copyId)
             }
@@ -842,6 +833,7 @@ private extension Text {
         self.font(.caption).foregroundColor(.secondary)
     }
 }
+
 
 // MARK: - PasswordGeneratorSheet
 

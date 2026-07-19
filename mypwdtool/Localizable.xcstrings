@@ -4951,6 +4951,9 @@
         }
       }
     },
+    "My iPad" : {
+
+    },
     "My iPhone" : {
       "localizations" : {
         "de" : {
@@ -4979,7 +4982,11 @@
         }
       }
     },
+    "My Mac" : {
+
+    },
     "My MacBook" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

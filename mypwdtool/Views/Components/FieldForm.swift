@@ -1,0 +1,111 @@
+import SwiftUI
+
+// MARK: - FieldForm / FieldSection
+//
+// Cross-platform replacement for `Form { ... }.formStyle(.grouped)` + `Section { ... }`.
+//
+// `.formStyle(.grouped)` is documented by Apple as "leading aligned labels and TRAILING
+// aligned controls" — on macOS this makes every TextField's text render right-aligned,
+// regardless of any `.multilineTextAlignment`/`.frame(alignment:)` modifier applied to the
+// field itself (confirmed: no per-field modifier can override it — see
+// https://www.hackingwithswift.com/forums/swiftui/textfield-in-grouped-form-not-showed-as-leading/28440).
+// The only real fixes are a full custom `FormStyle` (needs macOS 15+ APIs) or not using
+// Form's grouped style at all. This is the latter: a plain, framework-independent VStack
+// layout that looks like a grouped form (rounded card per section) but has no macOS-specific
+// alignment behavior to fight — content renders exactly as it's laid out, identically on
+// both platforms.
+
+/// Drop-in replacement for `Form { content }.formStyle(.grouped)`.
+struct FieldForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                content
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        #if os(macOS)
+        .frame(minWidth: 420)
+        #endif
+    }
+}
+
+/// Drop-in replacement for SwiftUI's `Section`, supporting the same shapes used in this app:
+/// no header/footer, a view-builder header, a view-builder header + footer, or a plain string
+/// title. Renders as a header line above a rounded-rect "card" containing the content, with
+/// an optional footer line below — matching the grouped-Form look without inheriting its
+/// macOS alignment quirk.
+struct FieldSection<Content: View, Header: View, Footer: View>: View {
+    let header: Header
+    let footer: Footer
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) where Header == EmptyView, Footer == EmptyView {
+        self.content = content()
+        self.header = EmptyView()
+        self.footer = EmptyView()
+    }
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) where Footer == EmptyView {
+        self.content = content()
+        self.header = header()
+        self.footer = EmptyView()
+    }
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) where Header == EmptyView {
+        self.content = content()
+        self.header = EmptyView()
+        self.footer = footer()
+    }
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.content = content()
+        self.header = header()
+        self.footer = footer()
+    }
+
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text, Footer == EmptyView {
+        self.content = content()
+        self.header = Text(titleKey)
+        self.footer = EmptyView()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            footer
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - FieldRow
+
+/// A single field's caption-above-value row — the small secondary-colored label sits directly
+/// above its control, inside a `FieldSection`'s card, rather than as a section-level header.
+/// Use this instead of a `FieldSection(header:)` whenever a card holds exactly one editable
+/// field (a `TextField`/`SecureField`): a section-level header sits above the *whole card* and
+/// reads as a section title, not a field label, which looked inconsistent with fields that use
+/// this row style directly (originally built for `EntryDetailView`, shared here so every screen
+/// gets the same look).
+@ViewBuilder
+func fieldRow<Content: View>(_ label: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+        Text(label).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 8) { content() }
+    }
+    .padding(.vertical, 2)
+}

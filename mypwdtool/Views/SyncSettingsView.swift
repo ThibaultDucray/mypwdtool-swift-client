@@ -49,14 +49,13 @@ struct SyncSettingsView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        Form {
+        FieldForm {
             if manager.isConfigured {
                 configuredSections
             } else {
                 unconfiguredSection
             }
         }
-        .formStyle(.grouped)
         .navigationTitle("Sync")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -119,7 +118,7 @@ struct SyncSettingsView: View {
     // MARK: - Not configured
 
     private var unconfiguredSection: some View {
-        Section {
+        FieldSection {
             Button {
                 if store.isSyncPurchased {
                     activeSheet = .create
@@ -136,13 +135,17 @@ struct SyncSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.bordered)
 
             Button {
                 activeSheet = .join
             } label: {
                 Label("Join an existing group", systemImage: "qrcode.viewfinder")
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.bordered)
         } header: {
             Text("Device sync")
         } footer: {
@@ -157,9 +160,9 @@ struct SyncSettingsView: View {
     private var configuredSections: some View {
         let store = SyncStore.shared
         return Group {
-            Section("This device") {
-                LabeledContent("Name", value: store.deviceName)
-                LabeledContent("Server", value: store.serverURL)
+            FieldSection("This device") {
+                fieldRow("Name") { Text(store.deviceName) }
+                fieldRow("Server") { Text(store.serverURL) }
                 if let progress = manager.syncProgress {
                     HStack {
                         Label("Syncing \(progress.sent)/\(progress.total) entries…",
@@ -174,12 +177,14 @@ struct SyncSettingsView: View {
                         manager.forceSyncNow()
                     } label: {
                         Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .buttonStyle(.bordered)
                     .disabled(manager.isBusy)
                 }
             }
 
-            Section("Paired devices") {
+            FieldSection("Paired devices") {
                 if manager.peers.isEmpty {
                     Text("No paired devices")
                         .foregroundColor(.secondary)
@@ -190,22 +195,26 @@ struct SyncSettingsView: View {
                 }
             }
 
-            Section {
+            FieldSection {
                 Button {
                     activeSheet = .addDevice
                 } label: {
                     Label("Add a device…", systemImage: "qrcode")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .buttonStyle(.bordered)
             } footer: {
                 Text("Shows the pairing code to scan on the new device.")
             }
 
-            Section {
+            FieldSection {
                 Button(role: .destructive) {
                     showDisableConfirm = true
                 } label: {
                     Label("Disable sync", systemImage: "xmark.circle")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .buttonStyle(.bordered)
                 .disabled(manager.isBusy)
             }
         }
@@ -314,30 +323,25 @@ struct SyncCreateGroupView: View {
     // MARK: Setup form
 
     private var setupForm: some View {
-        Form {
-            Section {
-                Text(serverURL)
-            } header: {
-                Text("Relay server URL")
+        FieldForm {
+            FieldSection {
+                fieldRow("Relay server URL") {
+                    Text(serverURL)
+                }
             }
 
-            Section {
-                #if os(iOS)
-                TextField("My iPhone", text: $deviceName)
-                #else
-                TextField("My MacBook", text: $deviceName)
-                #endif
-            } header: {
-                Text("This device's name")
+            FieldSection {
+                fieldRow("This device's name") {
+                    TextField(deviceNamePlaceholder(), text: $deviceName)
+                }
             }
 
             if let err = errorMessage {
-                Section {
+                FieldSection {
                     Text(err).foregroundColor(.red).font(.caption)
                 }
             }
         }
-        .formStyle(.grouped)
         .navigationTitle("Create group")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -452,20 +456,22 @@ struct SyncJoinGroupView: View {
     }
 
     private var joinForm: some View {
-        Form {
-            Section {
-                TextField("My iPhone", text: $deviceName)
-            } header: {
-                Text("This device's name")
+        FieldForm {
+            FieldSection {
+                fieldRow("This device's name") {
+                    TextField(deviceNamePlaceholder(), text: $deviceName)
+                }
             }
 
 #if os(iOS)
-            Section {
+            FieldSection {
                 Button {
                     showScanner = true
                 } label: {
                     Label("Scan QR code", systemImage: "qrcode.viewfinder")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .buttonStyle(.bordered)
             } header: {
                 Text("Pairing code")
             } footer: {
@@ -474,31 +480,32 @@ struct SyncJoinGroupView: View {
 #endif
 
 #if os(iOS)
-            Section {
-                TextField("Paste the code here…", text: $pairingCode, axis: .vertical)
-                    .lineLimit(3...6)
-                    .font(.system(.caption2, design: .monospaced))
-                    .autocapitalizationNever()
-                    .autocorrectionDisabled()
+            FieldSection {
+                fieldRow("Pairing code") {
+                    TextField("Paste the code here…", text: $pairingCode, axis: .vertical)
+                        .lineLimit(3...6)
+                        .font(.system(.caption2, design: .monospaced))
+                        .autocapitalizationNever()
+                        .autocorrectionDisabled()
+                }
             }
 #else
-            Section {
-                TextField("Paste the code here…", text: $pairingCode, axis: .vertical)
-                    .lineLimit(3...6)
-                    .font(.system(.caption2, design: .monospaced))
-                    .autocorrectionDisabled()
-            } header: {
-                Text("Pairing code")
+            FieldSection {
+                fieldRow("Pairing code") {
+                    TextField("Paste the code here…", text: $pairingCode, axis: .vertical)
+                        .lineLimit(3...6)
+                        .font(.system(.caption2, design: .monospaced))
+                        .autocorrectionDisabled()
+                }
             } footer: {
                 Text("Get this code from Settings › Sync › Add a device.")
             }
 #endif
 
             if let err = errorMessage {
-                Section { Text(err).foregroundColor(.red).font(.caption) }
+                FieldSection { Text(err).foregroundColor(.red).font(.caption) }
             }
         }
-        .formStyle(.grouped)
         .navigationTitle("Join group")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -678,6 +685,19 @@ private func defaultDeviceName() -> String {
     return UIDevice.current.name
 #else
     return Host.current().localizedName ?? "Mac"
+#endif
+}
+
+/// Placeholder text shown only if the user clears the pre-filled `defaultDeviceName()` —
+/// adapted per device type/platform instead of a hardcoded "My iPhone" that showed even
+/// on iPad and Mac (used identically by both the create-group and join-group forms).
+private func deviceNamePlaceholder() -> String {
+#if os(iOS)
+    return UIDevice.current.userInterfaceIdiom == .pad
+        ? String(localized: "My iPad")
+        : String(localized: "My iPhone")
+#else
+    return String(localized: "My Mac")
 #endif
 }
 

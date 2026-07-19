@@ -164,24 +164,29 @@ struct ChangeMasterPasswordView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    SecureField("Current password", text: $currentPassword)
+            FieldForm {
+                FieldSection {
+                    fieldRow("Current password") {
+                        SecureField("", text: $currentPassword)
+                    }
                 }
-                Section {
-                    SecureField("New password", text: $newPassword)
-                    SecureField("Confirm new password", text: $confirmPassword)
+                FieldSection {
+                    fieldRow("New password") {
+                        SecureField("", text: $newPassword)
+                    }
+                    fieldRow("Confirm new password") {
+                        SecureField("", text: $confirmPassword)
+                    }
                 } footer: {
                     Text("Only the encryption key (KEK) is recalculated. Data remains unchanged.")
                         .font(.caption)
                 }
                 if let err = errorMessage {
-                    Section {
+                    FieldSection {
                         Text(err).foregroundColor(.red).font(.caption)
                     }
                 }
             }
-            .formStyle(.grouped)
             .navigationTitle("Change Password")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

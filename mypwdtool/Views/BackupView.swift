@@ -45,13 +45,12 @@ struct BackupView: View {
     @State private var showFormatInfo  = false
 
     var body: some View {
-        Form {
+        FieldForm {
             encryptedSection
             plainSection
             importSection
             formatSection
         }
-        .formStyle(.grouped)
         .navigationTitle("Backup & Export")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -115,14 +114,16 @@ struct BackupView: View {
 
     @ViewBuilder
     private var encryptedSection: some View {
-        Section {
+        FieldSection {
             SecureField("Password", text: $encPassword)
             SecureField("Confirm password", text: $encPasswordConfirm)
             Button {
                 prepareEncryptedExport()
             } label: {
                 Label("Export encrypted backup", systemImage: "lock.doc")
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.bordered)
             .disabled(encPassword.isEmpty || encPassword != encPasswordConfirm)
         } header: {
             Label("Encrypted backup (.mptbak)", systemImage: "lock.doc")
@@ -136,7 +137,7 @@ struct BackupView: View {
 
     @ViewBuilder
     private var plainSection: some View {
-        Section {
+        FieldSection {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
@@ -148,7 +149,9 @@ struct BackupView: View {
                 preparePlainExport()
             } label: {
                 Label("Export plain JSON", systemImage: "doc.plaintext")
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.bordered)
             .disabled(!plainConfirmed)
         } header: {
             Label("Unencrypted export  (.json)", systemImage: "doc.plaintext")
@@ -159,12 +162,14 @@ struct BackupView: View {
 
     @ViewBuilder
     private var importSection: some View {
-        Section {
+        FieldSection {
             Button {
                 showImporter = true
             } label: {
                 Label("Import backup or export file", systemImage: "square.and.arrow.down")
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.bordered)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
@@ -193,10 +198,15 @@ struct BackupView: View {
 
     @ViewBuilder
     private var formatSection: some View {
-        Section {
+        FieldSection {
             NavigationLink(destination: BackupFormatInfoView()) {
-                Label("About the backup format", systemImage: "info.circle")
+                HStack {
+                    Label("About the backup format", systemImage: "info.circle")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -315,15 +325,14 @@ private struct ImportPasswordSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            FieldForm {
+                FieldSection {
                     SecureField("Backup password", text: $password)
                 } footer: {
                     Text("Enter the password used when the backup was created.")
                         .font(.caption)
                 }
             }
-            .formStyle(.grouped)
             .navigationTitle("Encrypted backup")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -346,8 +355,8 @@ private struct ImportPasswordSheet: View {
 struct BackupFormatInfoView: View {
 
     var body: some View {
-        Form {
-            Section("Encrypted backup (.mptbak)") {
+        FieldForm {
+            FieldSection("Encrypted backup (.mptbak)") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("A standard JSON file with one AES-256-GCM encrypted field (`payload`). The key is derived from your password using PBKDF2-SHA256 (400 000 iterations). You can decrypt it with any language that supports these primitives — no special software needed.")
                         .font(.callout)
@@ -373,7 +382,7 @@ struct BackupFormatInfoView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("Decrypt with Python") {
+            FieldSection("Decrypt with Python") {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Requires: `pip install cryptography`")
                         .font(.caption).foregroundStyle(.secondary)
@@ -402,13 +411,13 @@ print(json.dumps(entries, indent=2))
                 .padding(.vertical, 4)
             }
 
-            Section("Plain export (.json)") {
+            FieldSection("Plain export (.json)") {
                 Text("Identical outer structure, but `payload` is replaced by a `vault_id` field and a cleartext `entries` array. Open with any text editor or `jq`.")
                     .font(.callout)
                     .padding(.vertical, 4)
             }
 
-            Section {
+            FieldSection {
                 VStack(alignment: .leading, spacing: 6) {
                     infoRow("Google Chrome / Edge", badge: "Auto", detail: "Settings → Passwords → Export. Columns: name, url, username, password.")
                     infoRow("Firefox", badge: "Auto", detail: "Lockwise → Export Logins. Columns: url, username, password.")
@@ -424,7 +433,7 @@ print(json.dumps(entries, indent=2))
                     .font(.caption)
             }
 
-            Section("Other formats") {
+            FieldSection("Other formats") {
                 VStack(alignment: .leading, spacing: 6) {
                     infoRow("KeePass (.kdbx)", detail: "Export to CSV from KeePass first, then import here.")
                     infoRow("Generic CSV", detail: "Any CSV with a header row containing: Title (or Name), URL, Username, Password, Notes.")
@@ -432,7 +441,6 @@ print(json.dumps(entries, indent=2))
                 .padding(.vertical, 4)
             }
         }
-        .formStyle(.grouped)
         .navigationTitle("Backup format")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

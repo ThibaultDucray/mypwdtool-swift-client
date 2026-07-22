@@ -98,6 +98,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         do {
             let ok = try MasterPasswordManager.shared.unlock(password: password)
             guard ok else { return ["error": "wrong_password"] }
+            unlockedVaultID = DatabaseManager.shared.vaultID
         } catch {
             return ["error": "wrong_password"]
         }
@@ -143,6 +144,12 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
     // MARK: - Helpers
 
+    /// The vault ID that `MasterPasswordManager.shared`'s currently-cached DEK belongs to.
+    /// `MasterPasswordManager` has no notion of "which vault" itself — its key is process-global
+    /// — so if the App Group snapshot now points at a different vault than the one this key was
+    /// unlocked for, that key is stale and must not be reused (see `ensureVaultOpen` below).
+    private static var unlockedVaultID: UUID?
+
     /// Always reopens against the current App Group snapshot rather than reusing an
     /// already-open connection: this extension's native-handler process is kept alive by
     /// Safari across many popup invocations, but the main app replaces the snapshot file
@@ -150,12 +157,21 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     /// opened before that swap ends up pinned to the now-unlinked file, so every read after
     /// the first would silently return nothing. Reopening each time is cheap (small local
     /// SQLite file, read-only) and avoids that staleness entirely.
+    ///
+    /// Also guards against a stale unlock: if the reopened vault's ID differs from the one
+    /// `MasterPasswordManager`'s cached key belongs to (i.e. the user switched active vaults in
+    /// the main app since this process last unlocked), force a re-lock so the popup prompts for
+    /// that vault's own master password instead of silently reusing the wrong DEK.
     @MainActor
     private static func ensureVaultOpen() {
         if DatabaseManager.shared.isOpen {
             DatabaseManager.shared.close()
         }
         DatabaseManager.shared.openSavedVault(readOnly: true)
+
+        if MasterPasswordManager.shared.isUnlocked, DatabaseManager.shared.vaultID != unlockedVaultID {
+            MasterPasswordManager.shared.lock()
+        }
     }
 
     /// Entries whose stored website(s) share a registrable domain with the page's domain.

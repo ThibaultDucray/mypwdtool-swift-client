@@ -2,19 +2,25 @@
 
 browser.runtime.onMessage.addListener((message) => {
   if (message.action !== "fill") return;
-  fillForm(message.username, message.password);
+  return Promise.resolve(fillForm(message.username, message.password));
 });
 
 function fillForm(username, password) {
   const usernameField = findUsernameField();
   const passwordField = findPasswordField();
 
+  let filledUsername = false;
+  let filledPassword = false;
+
   if (usernameField && username) {
     setNativeValue(usernameField, username);
+    filledUsername = true;
   }
   if (passwordField && password) {
     setNativeValue(passwordField, password);
+    filledPassword = true;
   }
+  return { filledUsername, filledPassword, foundPasswordField: !!passwordField };
 }
 
 function findPasswordField() {

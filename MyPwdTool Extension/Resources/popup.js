@@ -68,6 +68,25 @@ function renderMatches(matches, domain) {
   }
 }
 
+// Waits for a "fillResult" broadcast from whichever frame's content script actually filled a
+// field, with a timeout in case no frame ever reports success (genuinely no form on the page).
+function waitForFillResult(timeoutMs) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      browser.runtime.onMessage.removeListener(listener);
+      resolve(undefined);
+    }, timeoutMs);
+    function listener(msg) {
+      if (msg?.type === "fillResult" && msg.foundPasswordField) {
+        clearTimeout(timer);
+        browser.runtime.onMessage.removeListener(listener);
+        resolve(msg);
+      }
+    }
+    browser.runtime.onMessage.addListener(listener);
+  });
+}
+
 async function fillEntry(id, domain) {
   const cred = await sendToNative({ action: "getCredential", id });
   if (cred?.error) return;
@@ -79,28 +98,14 @@ async function fillEntry(id, domain) {
     password: cred.password ?? "",
   };
 
-  // The login form may live in an iframe (some sites embed auth widgets), and a plain
-  // tabs.sendMessage(tabId, message) with all_frames content scripts broadcasts to every
-  // frame — whichever frame's listener happens to win the race clobbers the others' results,
-  // which could easily be an ad/tracking iframe with no form at all. Target each frame
-  // individually instead and use the first one that actually found a password field.
-  let frameIds = [0];
-  try {
-    const frames = await browser.webNavigation.getAllFrames({ tabId: tab.id });
-    if (frames?.length) frameIds = frames.map(f => f.frameId);
-  } catch (err) {
-    console.error("getAllFrames failed, falling back to top frame:", err);
-  }
-
-  let result;
-  for (const frameId of frameIds) {
-    try {
-      const r = await browser.tabs.sendMessage(tab.id, message, { frameId });
-      if (r?.foundPasswordField) { result = r; break; }
-    } catch (err) {
-      // Frame has no content script (e.g. cross-origin restricted) — try the next one.
-    }
-  }
+  // Broadcast to every frame (all_frames:true in the manifest) rather than targeting one —
+  // on pages with cross-origin embeds (e.g. a Cloudflare Turnstile widget) Safari's per-frame
+  // {frameId} targeting isn't reliably honored, and tabs.sendMessage only ever surfaces one
+  // frame's direct reply anyway. Each content script instead reports success out-of-band (see
+  // content.js), and we just wait to hear from whichever one actually owned the form.
+  const resultPromise = waitForFillResult(1500);
+  browser.tabs.sendMessage(tab.id, message).catch(() => {});
+  const result = await resultPromise;
 
   if (!result?.foundPasswordField) {
     document.getElementById("fill-error")?.classList.remove("hidden");

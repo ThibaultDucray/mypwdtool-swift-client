@@ -35,5 +35,5 @@
     "128": "icon-128.png"
   },
 
-  "permissions": ["nativeMessaging", "activeTab", "webNavigation"]
+  "permissions": ["nativeMessaging", "activeTab"]
 }

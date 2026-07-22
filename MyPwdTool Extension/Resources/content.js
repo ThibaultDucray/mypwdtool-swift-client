@@ -2,7 +2,17 @@
 
 browser.runtime.onMessage.addListener((message) => {
   if (message.action !== "fill") return;
-  return Promise.resolve(fillForm(message.username, message.password));
+  const result = fillForm(message.username, message.password);
+  // Runs in every frame (all_frames:true), so with a page like a Cloudflare Turnstile login
+  // that embeds a cross-origin iframe, several frames' listeners all respond to the same
+  // broadcast — Safari's tabs.sendMessage only surfaces one of those responses back to the
+  // caller, and per-frame {frameId} targeting isn't reliably honored either. Report success
+  // out-of-band instead so the popup can hear from whichever frame actually owns the form,
+  // regardless of which frame's direct reply Safari happens to deliver.
+  if (result.foundPasswordField) {
+    browser.runtime.sendMessage({ type: "fillResult", ...result }).catch(() => {});
+  }
+  return Promise.resolve(result);
 });
 
 function fillForm(username, password) {

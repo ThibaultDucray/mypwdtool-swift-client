@@ -160,9 +160,15 @@ struct SyncSettingsView: View {
     private var configuredSections: some View {
         let store = SyncStore.shared
         return Group {
-            FieldSection("This device") {
+            FieldSection {
                 fieldRow("Name") { Text(store.deviceName) }
-                fieldRow("Server") { Text(store.serverURL) }
+                fieldRow("Server") {
+                    // Smaller + secondary-colored, unlike the editable-looking fields above —
+                    // this is read-only informational text, not something to tap/edit.
+                    Text(store.serverURL)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if let progress = manager.syncProgress {
                     HStack {
                         Label("Syncing \(progress.sent)/\(progress.total) entries…",
@@ -182,6 +188,10 @@ struct SyncSettingsView: View {
                     .buttonStyle(.bordered)
                     .disabled(manager.isBusy)
                 }
+            } header: {
+                Text("This device")
+            } footer: {
+                Text("The relay server is [open source](https://github.com/ThibaultDucray/e2eerelay) — the code that routes your encrypted sync traffic can be independently reviewed.")
             }
 
             FieldSection("Paired devices") {

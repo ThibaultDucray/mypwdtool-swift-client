@@ -172,6 +172,15 @@ final class DatabaseManager: ObservableObject {
         } catch {
             print("[DB] copyVaultToAppGroup failed: \(error)")
         }
+        // The vault's display name isn't part of the SQLite file itself (it lives in
+        // VaultRegistry's own UserDefaults.standard, which extension processes don't share
+        // with the main app) — extensions/AutoFill only ever see this vault via the App Group
+        // snapshot above, so mirror the name into the App Group's shared UserDefaults suite
+        // alongside it, for UI that wants to show "which vault am I looking at" (relevant
+        // since different vaults can have different master passwords).
+        if let name = VaultRegistry.shared.vaults.first(where: { $0.url == src })?.name {
+            AppGroup.defaults.set(name, forKey: "active_vault_name")
+        }
     }
 
     // MARK: - Schema
@@ -354,6 +363,7 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
+        if !isSilent { copyVaultToAppGroup() }
     }
 
     /// Inserts or replaces an entry. Safe to call when the entry may already exist.
@@ -377,6 +387,7 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
+        if !isSilent { copyVaultToAppGroup() }
     }
 
     func updateEntry(_ entry: Entry) throws {
@@ -424,6 +435,7 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
+        if !isSilent { copyVaultToAppGroup() }
     }
 
     func deleteEntry(id: UUID) throws {
@@ -439,6 +451,7 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
+        if !isSilent { copyVaultToAppGroup() }
     }
 
     func deleteAllEntries() throws {
@@ -451,6 +464,7 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
+        if !isSilent { copyVaultToAppGroup() }
     }
 
     // MARK: - Duplicate pairs

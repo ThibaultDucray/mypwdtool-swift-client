@@ -28,7 +28,9 @@ private enum RelayConstants {
     /// Shared secret used for the registration challenge HMAC (§3.3 of the API spec).
     /// Must match the server's RELAY_MASTER_KEY environment variable.
     /// Base64url without padding — same encoding as the server.
-    static let masterKeyB64URL: String = "UL82Cb0-uR0RRERTHSk88VsDzGk9vsVS8uaXkQlfH3A" // should be same as server-side
+    /// The actual value lives in AppSecrets/RelayMasterKey.swift, deliberately outside this
+    /// directory — see that file's header comment for why.
+    static var masterKeyB64URL: String { RelayMasterKey.base64URL }
 
     /// Sent verbatim in the HMAC message and stored by the server for diagnostics.
     static let clientVersion: String = {

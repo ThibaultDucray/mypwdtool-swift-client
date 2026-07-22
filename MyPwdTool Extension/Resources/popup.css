@@ -25,6 +25,15 @@ header {
 
 .logo { width: 18px; height: 18px; }
 .title { font-weight: 600; font-size: 13px; }
+.vault-name {
+  margin-left: auto;
+  font-size: 11px;
+  color: #8e8e93;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .view { padding: 10px 12px; }
 .hidden { display: none !important; }

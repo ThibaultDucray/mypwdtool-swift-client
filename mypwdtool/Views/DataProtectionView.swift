@@ -84,7 +84,8 @@ struct DataProtectionView: View {
                         "The relay server stores no keys, no master password, and no plaintext.",
                         "It cannot reconstruct or read any entry, even with full database access (that it will never have).",
                         "Messages are deleted from the server once acknowledged by all recipients.",
-                        "The relay server is a fully independant and cloud agnostic open source software. It is not tied to any specific vendor solution."
+                        "The relay server is a fully independant and cloud agnostic open source software. It is not tied to any specific vendor solution.",
+                        "Its source code is public and can be reviewed at [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)."
                     ]
                 )
             }

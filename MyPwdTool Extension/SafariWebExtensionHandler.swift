@@ -21,6 +21,13 @@ import os.log
 /// (DatabaseManager.openSavedVault(readOnly:) falls back to the App Group copy written by the
 /// main app when the app's own Application Support directory isn't reachable from an extension
 /// process) — no new IPC/bridge needed, this target already has the App Group entitlement.
+/// NSExtensionContext isn't Sendable, but it's safe to hand across the Task boundary here:
+/// we only call `completeRequest` on it, once, after hopping to the main actor.
+private struct UncheckedSendableBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
+}
+
 class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
     func beginRequest(with context: NSExtensionContext) {
@@ -30,6 +37,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         os_log(.default, "Received message from browser.runtime.sendNativeMessage: %@",
                String(describing: message))
 
+        let box = UncheckedSendableBox(context)
         Task { @MainActor in
             let responseDict = Self.handle(message)
             let response = NSExtensionItem()
@@ -38,7 +46,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             } else {
                 response.userInfo = ["message": responseDict]
             }
-            context.completeRequest(returningItems: [response], completionHandler: nil)
+            box.value.completeRequest(returningItems: [response], completionHandler: nil)
         }
     }
 
@@ -76,9 +84,9 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     private static func handleGetMatches(domain: String) -> [String: Any] {
         ensureVaultOpen()
         guard MasterPasswordManager.shared.isUnlocked else {
-            return ["locked": true]
+            return ["locked": true, "vaultName": vaultName as Any]
         }
-        return ["matches": matchingEntries(domain: domain)]
+        return ["matches": matchingEntries(domain: domain), "vaultName": vaultName as Any]
     }
 
     // MARK: - unlock
@@ -93,13 +101,23 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         } catch {
             return ["error": "wrong_password"]
         }
-        return ["matches": matchingEntries(domain: domain)]
+        return ["matches": matchingEntries(domain: domain), "vaultName": vaultName as Any]
+    }
+
+    /// Mirrors VaultRegistry's name for the vault currently reflected in the App Group
+    /// snapshot — see the comment in DatabaseManager.copyVaultToAppGroup() for why this can't
+    /// just be read from VaultRegistry directly in this process. Shown in the popup so it's
+    /// clear which vault (and therefore which master password) is being unlocked, since
+    /// different vaults can have different master passwords.
+    private static var vaultName: String? {
+        AppGroup.defaults.string(forKey: "active_vault_name")
     }
 
     // MARK: - getCredential
 
     @MainActor
     private static func handleGetCredential(idString: String) -> [String: Any] {
+        ensureVaultOpen()
         guard MasterPasswordManager.shared.isUnlocked, let key = MasterPasswordManager.shared.key else {
             return ["error": "locked"]
         }
@@ -115,15 +133,28 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             return ["error": "not_found"]
         }
         SecurityEventLogger.shared.log(.passwordRevealed, detail: entry.name)
-        let username = (entry.username?.isEmpty == false) ? entry.username! : entry.name
-        return ["username": username, "password": password]
+        // Unlike AutoFillProviderMac's fallback-to-entry-name (needed there because
+        // ASPasswordCredential requires a non-empty "user" display string), this value gets
+        // typed directly into a real HTML username field by content.js — falling back to the
+        // entry's name would incorrectly fill the page's username field with e.g. "GitHub"
+        // when the entry genuinely has no saved username. Leave it empty in that case.
+        return ["username": entry.username ?? "", "password": password]
     }
 
     // MARK: - Helpers
 
+    /// Always reopens against the current App Group snapshot rather than reusing an
+    /// already-open connection: this extension's native-handler process is kept alive by
+    /// Safari across many popup invocations, but the main app replaces the snapshot file
+    /// via remove+copy (not an atomic rename) every time the vault changes. A connection
+    /// opened before that swap ends up pinned to the now-unlinked file, so every read after
+    /// the first would silently return nothing. Reopening each time is cheap (small local
+    /// SQLite file, read-only) and avoids that staleness entirely.
     @MainActor
     private static func ensureVaultOpen() {
-        guard !DatabaseManager.shared.isOpen else { return }
+        if DatabaseManager.shared.isOpen {
+            DatabaseManager.shared.close()
+        }
         DatabaseManager.shared.openSavedVault(readOnly: true)
     }
 

@@ -32,6 +32,19 @@
     "\"%@\" needs sync" : {
 
     },
+    "%@ is accepted every %lld hours in between." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is accepted every %2$lld hours in between."
+          }
+        }
+      }
+    },
+    "%@ is accepted every hour in between." : {
+
+    },
     "%lld" : {
       "localizations" : {
         "de" : {
@@ -2554,6 +2567,9 @@
         }
       }
     },
+    "Device left sync group" : {
+
+    },
     "Device revoked" : {
       "localizations" : {
         "de" : {
@@ -4376,6 +4392,9 @@
         }
       }
     },
+    "Its source code is public and can be reviewed at [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)." : {
+
+    },
     "Join" : {
       "localizations" : {
         "de" : {
@@ -4849,6 +4868,12 @@
           }
         }
       }
+    },
+    "Master password is required every %lld days." : {
+
+    },
+    "Master password is required every day." : {
+
     },
     "Master password of %@" : {
       "localizations" : {
@@ -8408,6 +8433,9 @@
           }
         }
       }
+    },
+    "The relay server is [open source](https://github.com/ThibaultDucray/e2eerelay) — the code that routes your encrypted sync traffic can be independently reviewed." : {
+
     },
     "The relay server is a fully independant and cloud agnostic open source software. It is not tied to any specific vendor solution." : {
       "localizations" : {

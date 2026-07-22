@@ -7,6 +7,14 @@ import LocalAuthentication
 struct MasterPasswordView: View {
 
     @ObservedObject private var mpManager = MasterPasswordManager.shared
+    // Observing these too (not just mpManager) is required, not cosmetic: `showBiometric`
+    // depends on `DatabaseManager.shared.vaultID`, which is only valid while the DB is open.
+    // On iOS the DB closes when the app backgrounds and silently reopens on foreground —
+    // without observing `db` here, that reopen never triggers a re-render of this view, so
+    // the biometric button/button stayed stuck hidden until some unrelated @State change
+    // (e.g. typing into the password field) happened to force SwiftUI to recompute it fresh.
+    @EnvironmentObject private var db: DatabaseManager
+    @EnvironmentObject private var vaultRegistry: VaultRegistry
 
     @State private var password        = ""
     @State private var confirmPassword = ""
@@ -17,6 +25,23 @@ struct MasterPasswordView: View {
     private var isFirstSetup: Bool { !mpManager.hasMasterPassword }
     private var showBiometric: Bool {
         !isFirstSetup && mpManager.canUnlockWithBiometrics
+    }
+
+    /// Explains the two independent reprompt timers (Settings → Security) so a locked-out
+    /// user understands why they're being asked for the password specifically, rather than
+    /// just biometrics — mirrors the wording in SettingsView's footer.
+    private var repromptPolicyExplanation: String {
+        let days = mpManager.passwordExpiryDays
+        let dayPart = days == 1
+            ? String(localized: "Master password is required every day.")
+            : String(localized: "Master password is required every \(days) days.")
+        guard BiometricKeyStore.isAvailable else { return dayPart }
+        let hours = mpManager.biometricExpiryHours
+        let bioName = mpManager.biometryType.localizedName
+        let hourPart = hours == 1
+            ? String(localized: "\(bioName) is accepted every hour in between.")
+            : String(localized: "\(bioName) is accepted every \(hours) hours in between.")
+        return dayPart + " " + hourPart
     }
 
     var body: some View {
@@ -31,6 +56,14 @@ struct MasterPasswordView: View {
             Text(isFirstSetup ? "Create your vault" : "Unlock vault")
                 .font(.title2.bold())
 
+            // Vaults can have different master passwords, so on a locked screen it's worth
+            // being explicit about which one is being unlocked here.
+            if !isFirstSetup, let vaultName = vaultRegistry.activeVault?.name {
+                Text(vaultName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+            }
+
             Text(isFirstSetup
                  ? "Choose a master password. It will never be stored."
                  : "Enter your master password to access your data.")
@@ -38,6 +71,14 @@ struct MasterPasswordView: View {
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
+
+            if !isFirstSetup {
+                Text(repromptPolicyExplanation)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+            }
 
             // ── Biometric button ──────────────────────────────────────────
             if showBiometric {

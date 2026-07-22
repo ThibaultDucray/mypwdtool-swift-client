@@ -784,7 +784,10 @@ final class SyncManager: ObservableObject {
 
         case .deviceLeave:
             guard let leavingInboxId = payload.inboxId else { return false }
+            let leavingName = payload.deviceName
+                ?? store.peers.first(where: { $0.inboxId == leavingInboxId })?.deviceName
             store.peers = store.peers.filter { $0.inboxId != leavingInboxId }
+            SecurityEventLogger.shared.log(.peerLeftSyncGroup, detail: leavingName)
             return true
 
         case .deviceRevoke:

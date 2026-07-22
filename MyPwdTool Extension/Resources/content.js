@@ -21,19 +21,40 @@ function findPasswordField() {
   return document.querySelector('input[type="password"]:not([disabled]):not([readonly])');
 }
 
+// A field is "really" visible if it has on-screen layout box — catches the common
+// CSS-hidden (display:none / visibility:hidden / 0-size) honeypot inputs some sites place
+// between the real username and password fields specifically to trip up naive autofill
+// (bots and password managers alike tend to just grab "the nearest preceding text input,"
+// which is exactly what a honeypot is built to exploit). display:none elements report
+// offsetParent === null; visibility:hidden ones don't, so both checks are needed.
+function isReallyVisible(el) {
+  if (el.offsetParent === null && getComputedStyle(el).position !== "fixed") return false;
+  const style = getComputedStyle(el);
+  if (style.visibility === "hidden" || style.display === "none") return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 function findUsernameField() {
   const pw = findPasswordField();
   if (!pw) return null;
 
-  // Walk backwards from the password field to find the closest email/text input.
-  const inputs = Array.from(document.querySelectorAll(
+  const candidates = Array.from(document.querySelectorAll(
     'input[type="email"], input[type="text"], input[type="tel"], input:not([type])'
-  )).filter(el => !el.disabled && !el.readOnly);
+  )).filter(el => !el.disabled && !el.readOnly && isReallyVisible(el));
 
-  // Prefer inputs that appear before the password field in DOM order.
-  const pwIndex = inputs.indexOf(pw);
-  const candidates = pwIndex > 0 ? inputs.slice(0, pwIndex) : inputs;
-  return candidates[candidates.length - 1] ?? null;
+  // The HTML-standard signal (autocomplete="username"/"email") is more reliable than DOM
+  // position guessing when present — prefer it outright.
+  const byAutocomplete = candidates.find(el => {
+    const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+    return ac === "username" || ac === "email";
+  });
+  if (byAutocomplete) return byAutocomplete;
+
+  // Otherwise fall back to the closest visible text-like input before the password field.
+  const pwIndex = candidates.indexOf(pw);
+  const before = pwIndex > 0 ? candidates.slice(0, pwIndex) : candidates;
+  return before[before.length - 1] ?? null;
 }
 
 // Dispatch native input events so React/Vue/Angular pick up the change.

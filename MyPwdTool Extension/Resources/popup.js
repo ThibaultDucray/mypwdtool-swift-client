@@ -20,10 +20,21 @@ async function sendToNative(message) {
   return browser.runtime.sendMessage(message);
 }
 
+function showVaultName(name) {
+  const el = document.getElementById("vault-name");
+  if (name) {
+    el.textContent = name;
+    el.classList.remove("hidden");
+  } else {
+    el.classList.add("hidden");
+  }
+}
+
 async function init() {
   show("loading");
   const domain = await currentDomain();
   const response = await sendToNative({ action: "getMatches", domain });
+  showVaultName(response?.vaultName);
 
   if (response?.locked) {
     show("locked");
@@ -76,6 +87,7 @@ document.getElementById("unlock-form").addEventListener("submit", async (e) => {
   const password = document.getElementById("password-input").value;
   const domain   = await currentDomain();
   const response = await sendToNative({ action: "unlock", password, domain });
+  showVaultName(response?.vaultName);
 
   if (response?.error === "wrong_password") {
     document.getElementById("unlock-error").classList.remove("hidden");

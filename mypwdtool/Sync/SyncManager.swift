@@ -75,6 +75,19 @@ final class SyncManager: ObservableObject {
             }
             .store(in: &cancellables)
 
+        // Picks up entries written by a process that can't link SyncManager itself (currently
+        // the Safari extension's password-creation/update path, see
+        // DatabaseManager.markPendingSync). `.databaseDidOpen` fires both on an ordinary app
+        // launch and whenever VaultAccessCoordinator reopens the vault after releasing it for
+        // such a write — one hook covers both moments without needing them wired separately.
+        NotificationCenter.default
+            .publisher(for: .databaseDidOpen)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.enqueuePendingSyncFromOtherProcesses()
+            }
+            .store(in: &cancellables)
+
         // Mirror SyncStore.peers into the @Published property so views re-render
         NotificationCenter.default
             .publisher(for: UserDefaults.didChangeNotification)
@@ -163,6 +176,20 @@ final class SyncManager: ObservableObject {
         SyncOutbox.shared.enqueue(SyncOutbox.Item(op: .upsert, entryId: entry.id,
                                                    updatedAt: entry.updatedAt, entry: entry))
         kickDrain()
+    }
+
+    /// See the `.databaseDidOpen` observer in `init()`. Mirrors the `entriesMatching`-then-map
+    /// shape `startEngine()` already uses for `SyncStore.drainPendingTransferEntryIDs()` — same
+    /// idea, different (cross-process-reachable) source of pending IDs.
+    private func enqueuePendingSyncFromOtherProcesses() {
+        guard MasterPasswordManager.shared.isUnlocked, SyncStore.shared.isConfigured else { return }
+        let ids = DatabaseManager.shared.drainPendingSyncEntryIDs()
+        guard !ids.isEmpty, let entries = try? DatabaseManager.shared.fetchAllEntries() else { return }
+        for id in ids {
+            if let entry = entries.first(where: { $0.id == id }) {
+                enqueueUpsert(entry)
+            }
+        }
     }
 
     func enqueueDelete(entryId: UUID) {

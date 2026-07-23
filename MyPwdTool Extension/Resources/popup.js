@@ -68,6 +68,10 @@ function renderMatches(matches, domain) {
   }
 }
 
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 // Waits for a "fillResult" broadcast from whichever frame's content script actually filled a
 // field, with a timeout in case no frame ever reports success (genuinely no form on the page).
 function waitForFillResult(timeoutMs) {
@@ -103,9 +107,19 @@ async function fillEntry(id, domain) {
   // {frameId} targeting isn't reliably honored, and tabs.sendMessage only ever surfaces one
   // frame's direct reply anyway. Each content script instead reports success out-of-band (see
   // content.js), and we just wait to hear from whichever one actually owned the form.
-  const resultPromise = waitForFillResult(1500);
-  browser.tabs.sendMessage(tab.id, message).catch(() => {});
-  const result = await resultPromise;
+  //
+  // Right after Safari (re)starts, the popup can open and the user can click fill before the
+  // page's content script has finished registering its listener — observed as an intermittent
+  // "couldn't find a login form" on the first attempt after a restart, gone after a page
+  // reload. A few short retries absorb that race without masking a genuine no-form page (which
+  // will still fail after all of them).
+  let result;
+  for (let attempt = 0; !result && attempt < 3; attempt++) {
+    if (attempt > 0) await sleep(200);
+    const resultPromise = waitForFillResult(1200);
+    browser.tabs.sendMessage(tab.id, message).catch(() => {});
+    result = await resultPromise;
+  }
 
   if (!result?.foundPasswordField) {
     document.getElementById("fill-error")?.classList.remove("hidden");

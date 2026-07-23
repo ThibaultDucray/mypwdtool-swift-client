@@ -1,6 +1,10 @@
 // Listens for fill commands from the popup and fills the active login form.
 
 browser.runtime.onMessage.addListener((message) => {
+  if (message.action === "showSaveBanner") {
+    showSaveBanner(message.kind, message.domain, message.username);
+    return;
+  }
   if (message.action !== "fill") return;
   const result = fillForm(message.username, message.password);
   // Runs in every frame (all_frames:true), so with a page like a Cloudflare Turnstile login
@@ -14,6 +18,171 @@ browser.runtime.onMessage.addListener((message) => {
   }
   return Promise.resolve(result);
 });
+
+// Captured on the submit event's capture phase, which fires before the browser tears this
+// page down for navigation — the password itself never leaves this event handler's scope
+// except straight into runtime.sendMessage, which background.js holds in session storage
+// (cleared on browser restart) until either the post-submit page confirms a save or nothing
+// asks about it within a few navigations. See background.js for the rest of this flow: it
+// decides create/update/no-op against the vault, then messages *the next page's* content
+// script (a fresh instance — this one is gone once navigation completes) to show the banner.
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  const password = resolveRelevantPassword();
+  if (!password) return;
+  const usernameField = findUsernameField();
+  browser.runtime.sendMessage({
+    action: "capturePasswordSubmit",
+    domain: location.hostname,
+    username: usernameField ? usernameField.value : "",
+    password,
+  }).catch(() => {});
+}, true);
+
+// Login forms have exactly one password field, so `findPasswordField()` (used for filling) is
+// fine as-is. Change-password forms typically have current + new + confirm (or just new +
+// confirm for signup, no current-password field) — using the *first* password field there would
+// capture the OLD password being replaced, not the new one. Among all filled password fields on
+// the page, require a value that appears at least twice — new and confirm should match, and
+// this naturally skips a current-password field holding a different, unrelated value. If nothing
+// repeats (new/confirm don't actually agree), returns null rather than guessing — see below.
+function resolveRelevantPassword() {
+  const values = Array.from(document.querySelectorAll(
+    'input[type="password"]:not([disabled]):not([readonly])'
+  )).filter(isReallyVisible).map(el => el.value).filter(v => v);
+  if (values.length === 0) return null;
+  if (values.length === 1) return values[0];
+  const counts = {};
+  for (const v of values) counts[v] = (counts[v] || 0) + 1;
+  const repeated = Object.keys(counts).find(v => counts[v] >= 2);
+  // Multiple password fields but none of them agree — almost certainly a "new password" /
+  // "confirm password" pair that doesn't actually match (a typo in one of them). Guessing which
+  // one is "right" and saving it would silently store a password that isn't what the user
+  // actually set, which is worse than not offering to save at all — refuse instead.
+  return repeated ?? null;
+}
+
+function showSaveBanner(kind, domain, username) {
+  if (document.getElementById("__mypwdtool_save_banner")) return;
+
+  const style = document.createElement("style");
+  style.textContent = `
+    @keyframes __mypwdtool_pop_in {
+      from { transform: translate(-50%, -50%) scale(.94); opacity: 0; }
+      to   { transform: translate(-50%, -50%) scale(1);   opacity: 1; }
+    }
+  `;
+
+  const banner = document.createElement("div");
+  banner.id = "__mypwdtool_save_banner";
+  banner.style.cssText =
+    "all:initial;position:fixed;top:50%;left:50%;z-index:2147483647;" +
+    "background:#fff;color:#1c1c1e;border-radius:12px;" +
+    "font:13px -apple-system,BlinkMacSystemFont,sans-serif;" +
+    "box-shadow:0 16px 48px rgba(0,0,0,.3);" +
+    "border:1px solid rgba(0,0,0,.08);" +
+    "width:300px;overflow:hidden;" +
+    "transform:translate(-50%,-50%);" +
+    "animation:__mypwdtool_pop_in .2s ease-out;";
+
+  const header = document.createElement("div");
+  header.style.cssText =
+    "display:flex;align-items:center;gap:8px;padding:10px 12px;" +
+    "border-bottom:1px solid rgba(0,0,0,.08);";
+
+  const icon = document.createElement("img");
+  icon.src = browser.runtime.getURL("icon-32.png");
+  icon.style.cssText = "width:18px;height:18px;flex:none;display:block;";
+
+  const title = document.createElement("span");
+  title.textContent = "My Pwd Tool";
+  title.style.cssText = "color:#1c1c1e;font-weight:600;font-size:13px;";
+
+  header.appendChild(icon);
+  header.appendChild(title);
+
+  const body = document.createElement("div");
+  body.style.cssText = "padding:12px;display:flex;flex-direction:column;gap:10px;";
+
+  const label = document.createElement("span");
+  label.textContent = kind === "locked"
+    ? "Unlock My Pwd Tool (toolbar icon) to save this password."
+    : kind === "update"
+    ? `This looks like a new password for ${username || domain}. Update the saved entry, or save as a new one?`
+    : `Save password for ${username || domain}?`;
+  label.style.cssText = "color:#1c1c1e;line-height:1.4;";
+
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;justify-content:flex-end;gap:8px;";
+
+  function secondaryButton(text) {
+    const btn = document.createElement("button");
+    btn.textContent = text;
+    btn.style.cssText =
+      "background:transparent;color:#8e8e93;border:none;padding:6px 8px;" +
+      "cursor:pointer;font-size:13px;white-space:nowrap;";
+    return btn;
+  }
+
+  function primaryButton(text) {
+    const btn = document.createElement("button");
+    btn.textContent = text;
+    btn.style.cssText =
+      "background:#007aff;color:#fff;border:none;border-radius:6px;padding:6px 12px;" +
+      "cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap;";
+    return btn;
+  }
+
+  function confirm(sendKind) {
+    browser.runtime.sendMessage({ action: "confirmSavePassword", kind: sendKind }).catch(() => {});
+    banner.remove();
+  }
+
+  function dismiss() {
+    browser.runtime.sendMessage({ action: "dismissSavePassword" }).catch(() => {});
+    banner.remove();
+  }
+
+  if (kind === "locked") {
+    const okBtn = document.createElement("button");
+    okBtn.textContent = "Got it";
+    okBtn.style.cssText =
+      "background:#f2f2f7;color:#1c1c1e;border:none;border-radius:6px;padding:6px 12px;" +
+      "cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap;";
+    okBtn.addEventListener("click", () => banner.remove());
+    actions.appendChild(okBtn);
+  } else if (kind === "update") {
+    const cancelBtn = secondaryButton("Cancel");
+    cancelBtn.addEventListener("click", dismiss);
+
+    const newBtn = secondaryButton("New");
+    newBtn.addEventListener("click", () => confirm("create"));
+
+    const updateBtn = primaryButton("Update");
+    updateBtn.addEventListener("click", () => confirm("update"));
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(newBtn);
+    actions.appendChild(updateBtn);
+  } else {
+    const saveBtn = primaryButton("Save");
+    saveBtn.addEventListener("click", () => confirm(kind));
+
+    const dismissBtn = secondaryButton("Not now");
+    dismissBtn.addEventListener("click", dismiss);
+    actions.appendChild(dismissBtn);
+    actions.appendChild(saveBtn);
+  }
+
+  body.appendChild(label);
+  body.appendChild(actions);
+  banner.appendChild(style);
+  banner.appendChild(header);
+  banner.appendChild(body);
+  document.documentElement.appendChild(banner);
+  setTimeout(() => banner.remove(), 20000);
+}
 
 function fillForm(username, password) {
   const usernameField = findUsernameField();

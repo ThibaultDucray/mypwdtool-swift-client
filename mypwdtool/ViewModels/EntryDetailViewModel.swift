@@ -77,6 +77,7 @@ final class EntryDetailViewModel: ObservableObject {
     private let db = DatabaseManager.shared
     private var originalEntry: Entry?
     private var totpTimer: AnyCancellable?
+    private var cancellables = Set<AnyCancellable>()
 
     var isNewEntry: Bool {
         if case .create = mode { return true }
@@ -95,6 +96,25 @@ final class EntryDetailViewModel: ObservableObject {
         if case .edit(let entry) = mode {
             originalEntry = entry
             populateFields(from: entry)
+
+            // Picks up changes made to this exact entry by another process while it's open here
+            // — currently the Safari extension's password-creation/update path, which writes
+            // straight to the shared vault file with no way to tell this in-memory view model
+            // directly. `.databaseDidOpen` fires when `VaultAccessCoordinator` reopens the vault
+            // after releasing it for such a write. Gated on the DB's `updated_at` actually being
+            // newer than what's loaded, so this is a no-op whenever nothing external changed —
+            // in particular it won't clobber in-progress local edits just because some other
+            // entry happened to trigger a reopen.
+            NotificationCenter.default.publisher(for: .databaseDidOpen)
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _ in
+                    guard let self, case .edit(let original) = self.mode else { return }
+                    guard let fresh = try? self.db.fetchAllEntries().first(where: { $0.id == original.id }),
+                          let loadedAt = self.updatedAt, fresh.updatedAt > loadedAt
+                    else { return }
+                    self.populateFields(from: fresh)
+                }
+                .store(in: &cancellables)
         }
     }
 

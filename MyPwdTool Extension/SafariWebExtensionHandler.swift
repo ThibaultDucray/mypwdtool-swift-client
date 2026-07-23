@@ -17,6 +17,11 @@ import os.log
 ///   {action: "unlock", password, domain} → {error: "wrong_password"} | {matches: [...]}
 ///   {action: "getCredential", id}        → {username, password} | {error: "locked"|"not_found"}
 ///
+/// And from Resources/background.js's password-capture flow (see its own header comment):
+///   {action: "checkSaveCandidate", domain, username, password} → {kind: "create"|"update"|"locked"|"none", entryId?}
+///   {action: "savePassword", domain, username, password, kind, entryId?} → {success: true} | {error}
+///   {action: "getLockState"} → {locked: Bool} — polled by background.js to badge the toolbar icon
+///
 /// Opens the vault directly from the shared App Group container (see VaultStorage.swift) —
 /// the same file the main app and AutoFillProvider/AutoFillProviderMac use, not a separate
 /// copy — via `DatabaseManager.openSavedVault(readOnly:)`. No new IPC/bridge needed, this
@@ -39,7 +44,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
         let box = UncheckedSendableBox(context)
         Task { @MainActor in
-            let responseDict = Self.handle(message)
+            let responseDict = await Self.handle(message)
             let response = NSExtensionItem()
             if #available(iOS 15.0, macOS 11.0, *) {
                 response.userInfo = [SFExtensionMessageKey: responseDict]
@@ -61,7 +66,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     // MARK: - Action routing
 
     @MainActor
-    private static func handle(_ message: [String: Any]) -> [String: Any] {
+    private static func handle(_ message: [String: Any]) async -> [String: Any] {
         guard let action = message["action"] as? String else {
             return ["error": "missing_action"]
         }
@@ -73,6 +78,22 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                                  domain: message["domain"] as? String ?? "")
         case "getCredential":
             return handleGetCredential(idString: message["id"] as? String ?? "")
+        case "checkSaveCandidate":
+            return handleCheckSaveCandidate(domain: message["domain"] as? String ?? "",
+                                             username: message["username"] as? String ?? "",
+                                             password: message["password"] as? String ?? "")
+        case "savePassword":
+            return await handleSavePassword(domain: message["domain"] as? String ?? "",
+                                             username: message["username"] as? String ?? "",
+                                             password: message["password"] as? String ?? "",
+                                             kind: message["kind"] as? String ?? "",
+                                             entryIdString: message["entryId"] as? String)
+        case "getLockState":
+            // Cheap, deliberately doesn't touch entries at all — background.js polls this
+            // periodically (via the alarms API, since MV3 service workers can't rely on
+            // setInterval surviving suspension) to badge the toolbar icon when locked.
+            ensureVaultOpen()
+            return ["locked": !MasterPasswordManager.shared.isUnlocked]
         default:
             return ["error": "unknown_action"]
         }
@@ -141,6 +162,115 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         return ["username": entry.username ?? "", "password": password]
     }
 
+    // MARK: - checkSaveCandidate / savePassword (password creation/update from a captured form)
+
+    /// Whether a just-submitted (domain, username, password) is worth offering to save, and as
+    /// what: a brand-new entry, an update to an existing one, "locked" (can't tell which without
+    /// decrypting, but still worth surfacing — the banner shows a locked state rather than
+    /// silently saying nothing happened), or "none" (already saved identically, or genuinely
+    /// ambiguous). A passive background check must never itself prompt for the master password,
+    /// so "locked" is as far as this can go without the user acting first.
+    @MainActor
+    private static func handleCheckSaveCandidate(domain: String, username: String, password: String) -> [String: Any] {
+        ensureVaultOpen()
+        guard MasterPasswordManager.shared.isUnlocked, let key = MasterPasswordManager.shared.key,
+              let vaultID = DatabaseManager.shared.vaultID
+        else {
+            return ["kind": "locked"]
+        }
+        let candidates = entriesMatching(domain: domain)
+        // Prefer a same-username match; with no username on the form (or no match) but exactly
+        // one existing entry for this domain, that's still an unambiguous update candidate —
+        // beyond that it's genuinely ambiguous (which of several accounts changed?) and this
+        // passive flow shouldn't guess.
+        let usernameMatch = candidates.first { ($0.username ?? "").caseInsensitiveCompare(username) == .orderedSame }
+        guard let existing = usernameMatch ?? (candidates.count == 1 ? candidates[0] : nil) else {
+            return candidates.isEmpty ? ["kind": "create"] : ["kind": "none"]
+        }
+        if let encPwd = existing.encryptedPassword,
+           let decrypted = try? CryptoManager.decrypt(encPwd, key: key,
+               aad: CryptoManager.aad(vaultID: vaultID, entryID: existing.id, fieldName: "password")),
+           decrypted == password {
+            return ["kind": "none"] // identical to what's already stored
+        }
+        return ["kind": "update", "entryId": existing.id.uuidString]
+    }
+
+    /// Writes the new/updated entry. Coordinates with the main app via `VaultAccessCoordinator`
+    /// so a live main-app process briefly releases the vault instead of both processes holding
+    /// a write connection at once — see VaultAccessCoordinator.swift. `defer` guarantees the
+    /// vault is closed and the main app told it can reopen even if the write throws partway.
+    ///
+    /// `SyncManager` isn't linked into this target, so this can't enqueue the change for sync
+    /// itself — it marks the entry in `pending_sync_entries` instead (see
+    /// `DatabaseManager.markPendingSync`), which the main app drains and hands to `SyncManager`
+    /// the next time it opens the vault (covers both an ordinary launch and the moment it
+    /// reopens after `notifyWriteComplete()` below).
+    @MainActor
+    private static func handleSavePassword(
+        domain: String, username: String, password: String, kind: String, entryIdString: String?
+    ) async -> [String: Any] {
+        guard MasterPasswordManager.shared.isUnlocked, let key = MasterPasswordManager.shared.key else {
+            return ["error": "locked"]
+        }
+        await VaultAccessCoordinator.requestExclusiveAccess()
+        defer { VaultAccessCoordinator.notifyWriteComplete() }
+
+        DatabaseManager.shared.close()
+        guard DatabaseManager.shared.openSavedVault(readOnly: false),
+              let vaultID = DatabaseManager.shared.vaultID
+        else {
+            return ["error": "open_failed"]
+        }
+        defer { DatabaseManager.shared.close() }
+
+        do {
+            if kind == "update",
+               let idString = entryIdString, let entryID = UUID(uuidString: idString),
+               let entries = try? DatabaseManager.shared.fetchAllEntries(),
+               var entry = entries.first(where: { $0.id == entryID }) {
+                entry.encryptedPreviousPassword = entry.encryptedPassword
+                entry.encryptedPassword = try CryptoManager.encrypt(password, key: key,
+                    aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
+                entry.updatedAt = Date()
+                try DatabaseManager.shared.updateEntry(entry)
+                DatabaseManager.shared.markPendingSync(entryID: entry.id, updatedAt: entry.updatedAt)
+                SecurityEventLogger.shared.log(.entryUpdated, detail: entry.name)
+            } else {
+                let entryID = UUID()
+                let encryptedPassword = try CryptoManager.encrypt(password, key: key,
+                    aad: CryptoManager.aad(vaultID: vaultID, entryID: entryID, fieldName: "password"))
+                let entry = Entry(
+                    id: entryID,
+                    name: extractDomain(domain) ?? domain,
+                    username: username.isEmpty ? nil : username,
+                    websites: [domain],
+                    encryptedPassword: encryptedPassword
+                )
+                try DatabaseManager.shared.insertEntry(entry)
+                DatabaseManager.shared.markPendingSync(entryID: entry.id, updatedAt: entry.updatedAt)
+                SecurityEventLogger.shared.log(.entryCreated, detail: entry.name)
+            }
+        } catch {
+            return ["error": "write_failed"]
+        }
+        return ["success": true]
+    }
+
+    /// Entries whose stored website(s) share a registrable domain with the given one. Shared by
+    /// `matchingEntries` (fill) and `handleCheckSaveCandidate` (save/update); the former trims
+    /// the result down to the small dictionary shape the popup needs.
+    @MainActor
+    private static func entriesMatching(domain: String) -> [Entry] {
+        guard !domain.isEmpty, let entries = try? DatabaseManager.shared.fetchAllEntries() else {
+            return []
+        }
+        let targetDomain = extractDomain(domain) ?? domain.lowercased()
+        return entries.filter { entry in
+            entry.websites.contains { extractDomain($0) == targetDomain }
+        }
+    }
+
     // MARK: - Helpers
 
     /// The vault ID that `MasterPasswordManager.shared`'s currently-cached DEK belongs to.
@@ -166,31 +296,30 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         }
         DatabaseManager.shared.openSavedVault(readOnly: true)
 
-        if MasterPasswordManager.shared.isUnlocked, DatabaseManager.shared.vaultID != unlockedVaultID {
+        // Only force a re-lock on a *confirmed* different vault ID, never merely "couldn't read
+        // one this time" (`currentID == nil`). Reading `vaultID` here can race the main app's own
+        // close()+reopen of the very same file at launch — a concurrent read landing mid-write
+        // (e.g. SQLITE_BUSY) silently returns nil, not an error, from `vaultID`'s getter. Treating
+        // that transient nil as "a different vault" was spuriously locking the extension every
+        // time the main app happened to start around the same moment.
+        if MasterPasswordManager.shared.isUnlocked,
+           let currentID = DatabaseManager.shared.vaultID,
+           currentID != unlockedVaultID {
             MasterPasswordManager.shared.lock()
         }
     }
 
-    /// Entries whose stored website(s) share a registrable domain with the page's domain.
+    /// Entries whose stored website(s) share a registrable domain with the page's domain,
+    /// trimmed to what the popup needs to render the match list.
     @MainActor
     private static func matchingEntries(domain: String) -> [[String: Any]] {
-        guard !domain.isEmpty, let entries = try? DatabaseManager.shared.fetchAllEntries() else {
-            return []
+        entriesMatching(domain: domain).map { entry in
+            [
+                "id": entry.id.uuidString,
+                "name": entry.name,
+                "username": entry.username ?? "",
+            ]
         }
-        let targetDomain = extractDomain(domain) ?? domain.lowercased()
-        return entries
-            .filter { entry in
-                entry.websites.contains { website in
-                    extractDomain(website) == targetDomain
-                }
-            }
-            .map { entry in
-                [
-                    "id": entry.id.uuidString,
-                    "name": entry.name,
-                    "username": entry.username ?? "",
-                ]
-            }
     }
 
     /// Extracts a normalized registrable-ish domain ("login.github.com" → "github.com") from a
@@ -211,7 +340,14 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         }
         if s.hasPrefix("www.") { s = String(s.dropFirst(4)) }
         guard s.contains("."), !s.isEmpty, !s.hasPrefix("."), !s.hasSuffix(".") else { return nil }
-        return s
+        // Keep last two components (strip subdomains) — was missing from this deliberately-
+        // duplicated copy of DuplicateDetector.extractDomain, causing a real bug: a
+        // password-change page on a different subdomain than where an entry was originally
+        // saved (e.g. "account.example.com" vs "login.example.com") never matched it, so
+        // save/update detection always fell through to "create a new entry" instead.
+        let parts = s.split(separator: ".")
+        guard parts.count >= 2 else { return nil }
+        return parts.suffix(2).joined(separator: ".")
     }
 
     private static func decryptPassword(_ blob: String, entry: Entry, key: SymmetricKey) -> String? {

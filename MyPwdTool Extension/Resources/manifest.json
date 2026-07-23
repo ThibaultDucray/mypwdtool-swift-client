@@ -35,5 +35,12 @@
     "128": "icon-128.png"
   },
 
-  "permissions": ["nativeMessaging", "activeTab"]
+  "permissions": ["nativeMessaging", "activeTab", "storage", "webNavigation", "alarms"],
+
+  "web_accessible_resources": [
+    {
+      "resources": ["icon-32.png"],
+      "matches": ["<all_urls>"]
+    }
+  ]
 }

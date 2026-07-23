@@ -242,6 +242,11 @@ final class DatabaseManager: ObservableObject {
             data       BLOB NOT NULL,
             fetched_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS pending_sync_entries (
+            entry_id   TEXT PRIMARY KEY,
+            updated_at TEXT NOT NULL
+        );
         """
 
         if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
@@ -304,6 +309,51 @@ final class DatabaseManager: ObservableObject {
         sqlite3_bind_text(stmt, 1, key, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 2, value, -1, SQLITE_TRANSIENT)
         sqlite3_step(stmt)
+    }
+
+    // MARK: - Pending sync (entries written by a process that can't link SyncManager itself)
+
+    /// `SyncManager.swift`/`SyncStore.swift` aren't linked into the Safari-extension target (see
+    /// the shared-file lesson in project_security_bugs.md §5 in memory), so
+    /// `SafariWebExtensionHandler`'s password-creation/update path can't call
+    /// `SyncManager.shared.enqueueUpsert(_:)` directly the way every main-app write site does.
+    /// This table is the cross-process substitute: mirrors the existing in-process
+    /// `SyncStore.addPendingTransferEntryID`/`drainPendingTransferEntryIDs` pattern (used by
+    /// `VaultTransferService`), but via the one channel that's actually reachable from another
+    /// process — the shared vault file itself — since `UserDefaults.standard` isn't shared
+    /// across the app/extension sandbox boundary the way that mechanism assumes.
+    ///
+    /// A plain upsert-by-id set, not a queue: writing the same entry again before it's drained
+    /// just refreshes `updated_at` in place, so several rapid edits collapse into syncing the
+    /// latest state once rather than piling up redundant entries — normal entry-level
+    /// last-write-wins timestamps take it from there once it reaches `SyncManager`.
+    func markPendingSync(entryID: UUID, updatedAt: Date) {
+        let sql = "INSERT OR REPLACE INTO pending_sync_entries (entry_id, updated_at) VALUES (?, ?);"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        sqlite3_bind_text(stmt, 1, entryID.uuidString, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, iso8601(updatedAt), -1, SQLITE_TRANSIENT)
+        sqlite3_step(stmt)
+    }
+
+    /// Returns and clears all pending entry IDs. Called from the main app only (see
+    /// `SyncManager`'s `.databaseDidOpen` observer) — it's what actually has a `SyncManager` to
+    /// hand these to.
+    func drainPendingSyncEntryIDs() -> [UUID] {
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, "SELECT entry_id FROM pending_sync_entries;", -1, &stmt, nil) == SQLITE_OK else {
+            return []
+        }
+        var ids: [UUID] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            if let ptr = sqlite3_column_text(stmt, 0), let id = UUID(uuidString: String(cString: ptr)) {
+                ids.append(id)
+            }
+        }
+        execute("DELETE FROM pending_sync_entries;")
+        return ids
     }
 
     // MARK: - Entries CRUD

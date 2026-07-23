@@ -163,6 +163,7 @@ struct EntryDetailView: View {
     // MARK: - Dirty tracking
 
     private func markDirty() {
+        guard !viewModel.isApplyingExternalRefresh else { return }
         guard !isDirty else { return }
         isDirty = true
         onDirtyChanged?(true)

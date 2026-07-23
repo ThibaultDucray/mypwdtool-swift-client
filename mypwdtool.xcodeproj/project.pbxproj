@@ -62,6 +62,15 @@
 			name = "Embed ExtensionKit Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10FA9F2B30127E3C004B2B08 /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = /usr/share/man/man1/;
+			dstSubfolderSpec = 0;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -70,6 +79,7 @@
 		103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFillProviderMac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1054FF812F76F11900F83A9C /* My Pwd Tool.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "My Pwd Tool.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = "MyPwdTool Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		10FA9F2D30127E3C004B2B08 /* MyPwdToolChromeHost */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = MyPwdToolChromeHost; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -211,6 +221,11 @@
 			path = "MyPwdTool Extension";
 			sourceTree = "<group>";
 		};
+		10FA9F2E30127E3C004B2B08 /* MyPwdToolChromeHost */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MyPwdToolChromeHost;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -244,6 +259,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10FA9F2A30127E3C004B2B08 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -263,6 +285,7 @@
 				103F92292F77DD1100B39135 /* AutoFillProvider */,
 				103F92452F77DD8D00B39135 /* AutoFillProviderMac */,
 				10B1ED452FA0843400642877 /* MyPwdTool Extension */,
+				10FA9F2E30127E3C004B2B08 /* MyPwdToolChromeHost */,
 				103F92262F77DD1100B39135 /* Frameworks */,
 				1054FF822F76F11900F83A9C /* Products */,
 			);
@@ -275,6 +298,7 @@
 				103F92252F77DD1100B39135 /* AutoFillProvider.appex */,
 				103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */,
 				10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */,
+				10FA9F2D30127E3C004B2B08 /* MyPwdToolChromeHost */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -383,6 +407,28 @@
 			productReference = 10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */;
 			productType = "com.apple.product-type.extensionkit-extension";
 		};
+		10FA9F2C30127E3C004B2B08 /* MyPwdToolChromeHost */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10FA9F3130127E3C004B2B08 /* Build configuration list for PBXNativeTarget "MyPwdToolChromeHost" */;
+			buildPhases = (
+				10FA9F2930127E3C004B2B08 /* Sources */,
+				10FA9F2A30127E3C004B2B08 /* Frameworks */,
+				10FA9F2B30127E3C004B2B08 /* CopyFiles */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				10FA9F2E30127E3C004B2B08 /* MyPwdToolChromeHost */,
+			);
+			name = MyPwdToolChromeHost;
+			packageProductDependencies = (
+			);
+			productName = MyPwdToolChromeHost;
+			productReference = 10FA9F2D30127E3C004B2B08 /* MyPwdToolChromeHost */;
+			productType = "com.apple.product-type.tool";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -390,7 +436,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2640;
+				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
 				TargetAttributes = {
 					103F92242F77DD1100B39135 = {
@@ -404,6 +450,9 @@
 					};
 					10B1ED432FA0843400642877 = {
 						CreatedOnToolsVersion = 26.4.1;
+					};
+					10FA9F2C30127E3C004B2B08 = {
+						CreatedOnToolsVersion = 26.6;
 					};
 				};
 			};
@@ -428,6 +477,7 @@
 				103F92242F77DD1100B39135 /* AutoFillProvider */,
 				103F92422F77DD8D00B39135 /* AutoFillProviderMac */,
 				10B1ED432FA0843400642877 /* MyPwdTool Extension */,
+				10FA9F2C30127E3C004B2B08 /* MyPwdToolChromeHost */,
 			);
 		};
 /* End PBXProject section */
@@ -486,6 +536,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		10B1ED402FA0843400642877 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10FA9F2930127E3C004B2B08 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -961,6 +1018,36 @@
 			};
 			name = Release;
 		};
+		10FA9F3230127E3C004B2B08 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.ChromeHost;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		10FA9F3330127E3C004B2B08 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.ChromeHost;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1005,6 +1092,15 @@
 			buildConfigurations = (
 				10B1ED4D2FA0843400642877 /* Debug */,
 				10B1ED4E2FA0843400642877 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10FA9F3130127E3C004B2B08 /* Build configuration list for PBXNativeTarget "MyPwdToolChromeHost" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10FA9F3230127E3C004B2B08 /* Debug */,
+				10FA9F3330127E3C004B2B08 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

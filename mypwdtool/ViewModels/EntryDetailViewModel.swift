@@ -56,6 +56,12 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var isDeleted: Bool = false
     var deletedEntryID: UUID?
 
+    /// True while `populateFields` is being called to reflect a change made by *another*
+    /// process (see the `.databaseDidOpen` observer in `init()`), not something the user typed.
+    /// EntryDetailView's dirty-tracking checks this before calling `markDirty()`, since its
+    /// `.onChange` handlers otherwise can't tell the two apart.
+    private(set) var isApplyingExternalRefresh = false
+
     // Changelog
     @Published var createdAt: Date?
     @Published var updatedAt: Date?
@@ -112,7 +118,17 @@ final class EntryDetailViewModel: ObservableObject {
                     guard let fresh = try? self.db.fetchAllEntries().first(where: { $0.id == original.id }),
                           let loadedAt = self.updatedAt, fresh.updatedAt > loadedAt
                     else { return }
+                    // Without this, EntryDetailView's dirty-tracking (which watches every field
+                    // via .onChange with no way to tell "the view model refreshed itself" apart
+                    // from "the user typed something") sees these fields change and incorrectly
+                    // prompts to discard "unsaved changes" — for a write that's already saved,
+                    // just not by this process. See markDirty() in EntryDetailView.swift.
+                    self.isApplyingExternalRefresh = true
                     self.populateFields(from: fresh)
+                    // SwiftUI's .onChange fires on the next render pass, not synchronously in
+                    // these setters — reset on the next run loop tick instead of immediately, so
+                    // the flag is still true when EntryDetailView's onChange handlers actually run.
+                    DispatchQueue.main.async { self.isApplyingExternalRefresh = false }
                 }
                 .store(in: &cancellables)
         }

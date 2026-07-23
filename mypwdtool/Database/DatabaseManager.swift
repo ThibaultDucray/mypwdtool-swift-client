@@ -36,7 +36,7 @@ final class DatabaseManager: ObservableObject {
     private(set) var isReadOnly: Bool = true
     private(set) var currentVaultURL: URL?
 
-    /// When true, `openCore` skips app-group sync and notifications.
+    /// When true, `openCore` skips posting `.databaseDidOpen`.
     /// Set for secondary (vault-transfer) instances.
     var isSilent: Bool = false
 
@@ -48,15 +48,20 @@ final class DatabaseManager: ObservableObject {
 
     // MARK: - Vault location
 
-    /// Fixed vault path in the app's Application Support sandbox directory.
-    /// Each process (main app, extensions) resolves this to its own container,
-    /// so extensions fall back to the App Group copy automatically.
-    static var defaultVaultURL: URL {
-        let dir = FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("mypwdtool", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("vault.mpt")
+    /// The active vault's file, resolved however this process can. In the main app,
+    /// `VaultRegistry`'s own `UserDefaults.standard` is populated directly. An extension/thin
+    /// native-messaging-host process never shares that (different sandbox container), so it
+    /// falls back to the filename `VaultRegistry.activateVault` mirrors into the App-Group-
+    /// shared defaults — both resolve into the same `VaultStorage.directory`, since that's now
+    /// the one place every vault file lives (see VaultStorage.swift).
+    static var resolvedActiveVaultURL: URL? {
+        if let activeURL = VaultRegistry.shared.activeVault?.url {
+            return activeURL
+        }
+        guard let filename = AppGroup.defaults.string(forKey: "active_vault_filename") else {
+            return nil
+        }
+        return VaultStorage.directory.appendingPathComponent(filename)
     }
 
     // MARK: - Open / Close
@@ -73,38 +78,18 @@ final class DatabaseManager: ObservableObject {
         }
     }
 
-    /// Opens (and creates if needed) the vault at the active vault's location,
-    /// falling back to the fixed default path for backward compat and extensions.
+    /// Opens (and creates if needed) the active vault, resolved via `resolvedActiveVaultURL`.
     @discardableResult
     func openSavedVault(readOnly: Bool = false) -> Bool {
-        // Use the active vault from the registry when available (main app only)
-        let url: URL
-        if !readOnly, let activeURL = VaultRegistry.shared.activeVault?.url {
-            url = activeURL
-        } else {
-            url = DatabaseManager.defaultVaultURL
+        guard let url = DatabaseManager.resolvedActiveVaultURL else { return false }
+        if readOnly && !FileManager.default.fileExists(atPath: url.path) { return false }
+        do {
+            try openCore(at: url, readOnly: readOnly)
+            return true
+        } catch {
+            print("[DB] openSavedVault failed: \(error)")
+            return false
         }
-        // In an extension process the main app's Application Support is unreachable;
-        // sqlite3_open_v2 will fail and we fall through to the App Group copy.
-        if !readOnly || FileManager.default.fileExists(atPath: url.path) {
-            do {
-                try openCore(at: url, readOnly: readOnly)
-                return true
-            } catch {
-                print("[DB] openSavedVault failed: \(error)")
-            }
-        }
-        // Extension fallback: read from App Group snapshot written by the main app.
-        if let agURL = DatabaseManager.appGroupVaultURL,
-           FileManager.default.fileExists(atPath: agURL.path) {
-            do {
-                try openCore(at: agURL, readOnly: true)
-                return true
-            } catch {
-                print("[DB] openSavedVault (App Group) failed: \(error)")
-            }
-        }
-        return false
     }
 
     private func openCore(at url: URL, readOnly: Bool = false) throws {
@@ -130,13 +115,11 @@ final class DatabaseManager: ObservableObject {
         currentVaultURL = url
         isOpen = true
         isReadOnly = readOnly
-        if !readOnly && !isSilent { copyVaultToAppGroup() }
         if !isSilent { NotificationCenter.default.post(name: .databaseDidOpen, object: nil) }
     }
 
     func close() {
         guard db != nil else { return }
-        if !isSilent { copyVaultToAppGroup() }
         sqlite3_close(db)
         db = nil
         currentVaultURL = nil
@@ -144,43 +127,28 @@ final class DatabaseManager: ObservableObject {
         isReadOnly = true
     }
 
-    // MARK: - App Group copy for AutoFill extensions
+    // MARK: - Vault access coordination (main app only — see VaultAccessCoordinator.swift)
 
-    /// URL of the vault snapshot in the shared App Group container.
-    /// AutoFill extensions read from here since they cannot access the main app sandbox.
-    static var appGroupVaultURL: URL? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: AppGroup.suiteName)?
-            .appendingPathComponent("mptvault_extension.mpt")
-    }
-
-    /// Called by MasterPasswordManager after every successful unlock/setup so the
-    /// extension always has a fresh snapshot even before the app is backgrounded.
-    func flushToAppGroup() { copyVaultToAppGroup() }
-
-    /// Copies the open vault into the App Group container so extensions can read it.
-    private func copyVaultToAppGroup() {
-        guard
-            let src = currentVaultURL,
-            let dst = DatabaseManager.appGroupVaultURL,
-            src != dst
-        else { return }
-        let fm = FileManager.default
-        do {
-            if fm.fileExists(atPath: dst.path) { try fm.removeItem(at: dst) }
-            try fm.copyItem(at: src, to: dst)
-        } catch {
-            print("[DB] copyVaultToAppGroup failed: \(error)")
-        }
-        // The vault's display name isn't part of the SQLite file itself (it lives in
-        // VaultRegistry's own UserDefaults.standard, which extension processes don't share
-        // with the main app) — extensions/AutoFill only ever see this vault via the App Group
-        // snapshot above, so mirror the name into the App Group's shared UserDefaults suite
-        // alongside it, for UI that wants to show "which vault am I looking at" (relevant
-        // since different vaults can have different master passwords).
-        if let name = VaultRegistry.shared.vaults.first(where: { $0.url == src })?.name {
-            AppGroup.defaults.set(name, forKey: "active_vault_name")
-        }
+    /// Registers this process as the long-lived holder for `VaultAccessCoordinator`: releases
+    /// the connection when the extension (or a future Chrome host) asks to write, and reopens
+    /// it afterward. Call once, from the main app only — an extension/thin-host process is the
+    /// occasional *requester* in this handshake, never the holder, so it must never call this.
+    /// Safe to call even if nothing outside this process ever actually requests access; it's
+    /// just an idle observer until something does.
+    @MainActor
+    func startObservingVaultAccessRequests() {
+        var wasOpenBeforeRelease = false
+        VaultAccessCoordinator.observeAsHolder(
+            onReleaseRequested: { [weak self] in
+                guard let self else { return }
+                wasOpenBeforeRelease = self.isOpen
+                if self.isOpen { self.close() }
+            },
+            onReclaim: { [weak self] in
+                guard let self, wasOpenBeforeRelease else { return }
+                self.openSavedVault()
+            }
+        )
     }
 
     // MARK: - Schema
@@ -363,7 +331,6 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
-        if !isSilent { copyVaultToAppGroup() }
     }
 
     /// Inserts or replaces an entry. Safe to call when the entry may already exist.
@@ -387,7 +354,6 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
-        if !isSilent { copyVaultToAppGroup() }
     }
 
     func updateEntry(_ entry: Entry) throws {
@@ -435,7 +401,6 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
-        if !isSilent { copyVaultToAppGroup() }
     }
 
     func deleteEntry(id: UUID) throws {
@@ -451,7 +416,6 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
-        if !isSilent { copyVaultToAppGroup() }
     }
 
     func deleteAllEntries() throws {
@@ -464,7 +428,6 @@ final class DatabaseManager: ObservableObject {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
         }
-        if !isSilent { copyVaultToAppGroup() }
     }
 
     // MARK: - Duplicate pairs

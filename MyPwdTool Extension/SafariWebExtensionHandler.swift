@@ -17,10 +17,10 @@ import os.log
 ///   {action: "unlock", password, domain} → {error: "wrong_password"} | {matches: [...]}
 ///   {action: "getCredential", id}        → {username, password} | {error: "locked"|"not_found"}
 ///
-/// Reuses the same App Group vault-snapshot mechanism as AutoFillProvider/AutoFillProviderMac
-/// (DatabaseManager.openSavedVault(readOnly:) falls back to the App Group copy written by the
-/// main app when the app's own Application Support directory isn't reachable from an extension
-/// process) — no new IPC/bridge needed, this target already has the App Group entitlement.
+/// Opens the vault directly from the shared App Group container (see VaultStorage.swift) —
+/// the same file the main app and AutoFillProvider/AutoFillProviderMac use, not a separate
+/// copy — via `DatabaseManager.openSavedVault(readOnly:)`. No new IPC/bridge needed, this
+/// target already has the App Group entitlement.
 /// NSExtensionContext isn't Sendable, but it's safe to hand across the Task boundary here:
 /// we only call `completeRequest` on it, once, after hopping to the main actor.
 private struct UncheckedSendableBox<T>: @unchecked Sendable {
@@ -105,11 +105,10 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         return ["matches": matchingEntries(domain: domain), "vaultName": vaultName as Any]
     }
 
-    /// Mirrors VaultRegistry's name for the vault currently reflected in the App Group
-    /// snapshot — see the comment in DatabaseManager.copyVaultToAppGroup() for why this can't
-    /// just be read from VaultRegistry directly in this process. Shown in the popup so it's
-    /// clear which vault (and therefore which master password) is being unlocked, since
-    /// different vaults can have different master passwords.
+    /// Mirrors the active vault's name — see `VaultRegistry.mirrorActiveVaultToAppGroup()` for
+    /// why this can't just be read from `VaultRegistry` directly in this process. Shown in the
+    /// popup so it's clear which vault (and therefore which master password) is being unlocked,
+    /// since different vaults can have different master passwords.
     private static var vaultName: String? {
         AppGroup.defaults.string(forKey: "active_vault_name")
     }
@@ -146,17 +145,15 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
     /// The vault ID that `MasterPasswordManager.shared`'s currently-cached DEK belongs to.
     /// `MasterPasswordManager` has no notion of "which vault" itself — its key is process-global
-    /// — so if the App Group snapshot now points at a different vault than the one this key was
+    /// — so if the active vault now points at a different file than the one this key was
     /// unlocked for, that key is stale and must not be reused (see `ensureVaultOpen` below).
     private static var unlockedVaultID: UUID?
 
-    /// Always reopens against the current App Group snapshot rather than reusing an
-    /// already-open connection: this extension's native-handler process is kept alive by
-    /// Safari across many popup invocations, but the main app replaces the snapshot file
-    /// via remove+copy (not an atomic rename) every time the vault changes. A connection
-    /// opened before that swap ends up pinned to the now-unlinked file, so every read after
-    /// the first would silently return nothing. Reopening each time is cheap (small local
-    /// SQLite file, read-only) and avoids that staleness entirely.
+    /// Always reopens rather than reusing an already-open connection: this extension's native
+    /// handler process is kept alive by Safari across many popup invocations, and the active
+    /// vault (which file `resolvedActiveVaultURL` points at) can change between requests if the
+    /// user switches vaults in the main app. Reopening each time is cheap (small local SQLite
+    /// file, read-only) and guarantees the right file is open.
     ///
     /// Also guards against a stale unlock: if the reopened vault's ID differs from the one
     /// `MasterPasswordManager`'s cached key belongs to (i.e. the user switched active vaults in

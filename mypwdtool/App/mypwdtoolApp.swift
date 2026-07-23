@@ -70,6 +70,10 @@ struct mypwdtoolApp: App {
         // Register existing vault.mpt as "Personal" on first launch
         VaultRegistry.shared.migrateDefaultVaultIfNeeded()
         DatabaseManager.shared.openSavedVault()
+        // Lets the Safari extension (and eventually a Chrome native-messaging host) ask this
+        // process to briefly release the vault so it can write a new/updated password — see
+        // VaultAccessCoordinator.swift. Harmless no-op until something actually requests it.
+        DatabaseManager.shared.startObservingVaultAccessRequests()
     }
 
     // Sets the language the bundle uses for all localizedString(forKey:) lookups.

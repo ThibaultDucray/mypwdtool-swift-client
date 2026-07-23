@@ -27,6 +27,18 @@ final class MasterPasswordManager: ObservableObject {
     private var lastPasswordAuthAt: Date?
 
     private init() {
+        // Reload whenever the vault actually finishes opening, rather than trying to call
+        // `loadSettings()` right before every place that might open it (initial launch, a vault
+        // switch, VaultAccessCoordinator reopening after a release/reclaim cycle) — those call
+        // sites don't reliably run *after* the open completes. This fixes a real bug: at
+        // singleton construction (the line below, before this fix) `DatabaseManager` isn't open
+        // yet, so `loadSettings()` always silently fell back to defaults and nothing ever
+        // reloaded it afterward on an ordinary launch.
+        NotificationCenter.default.addObserver(
+            forName: .databaseDidOpen, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.loadSettings()
+        }
         loadSettings()
     }
 
@@ -109,10 +121,11 @@ final class MasterPasswordManager: ObservableObject {
         SecurityEventLogger.shared.log(.masterPasswordChanged)
     }
 
-    /// Call after switching to a different vault file.
+    /// Call after switching to a different vault file. Settings reload automatically once the
+    /// new vault actually finishes opening (see the `.databaseDidOpen` observer in `init()`) —
+    /// not here, since this runs before the caller opens the new vault file.
     func vaultDidChange() {
         lock()
-        loadSettings()
     }
 
     // MARK: - Expiry
@@ -188,7 +201,6 @@ final class MasterPasswordManager: ObservableObject {
             persistLastPasswordAuthAt()
             BiometricKeyStore.save(key, for: vaultID)
         }
-        DatabaseManager.shared.flushToAppGroup()
         SecurityEventLogger.shared.flushPendingEvents()
         populateCredentialStore()
     }

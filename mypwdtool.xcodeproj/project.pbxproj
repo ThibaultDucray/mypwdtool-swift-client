@@ -103,6 +103,8 @@
 				Services/PasswordStrength.swift,
 				Services/SecurityEventLogger.swift,
 				Shared/AppGroup.swift,
+				Shared/VaultAccessCoordinator.swift,
+				Shared/VaultStorage.swift,
 				TODO.txt,
 			);
 			target = 103F92242F77DD1100B39135 /* AutoFillProvider */;
@@ -123,6 +125,8 @@
 				Services/PasswordStrength.swift,
 				Services/SecurityEventLogger.swift,
 				Shared/AppGroup.swift,
+				Shared/VaultAccessCoordinator.swift,
+				Shared/VaultStorage.swift,
 				TODO.txt,
 			);
 			target = 103F92422F77DD8D00B39135 /* AutoFillProviderMac */;
@@ -163,6 +167,8 @@
 				Services/PasswordStrength.swift,
 				Services/SecurityEventLogger.swift,
 				Shared/AppGroup.swift,
+				Shared/VaultAccessCoordinator.swift,
+				Shared/VaultStorage.swift,
 			);
 			target = 10B1ED432FA0843400642877 /* MyPwdTool Extension */;
 		};

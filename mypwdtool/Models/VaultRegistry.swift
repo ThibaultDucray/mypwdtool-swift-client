@@ -15,7 +15,7 @@ struct VaultRecord: Codable, Identifiable, Equatable {
     /// sync only runs for the currently-active vault (see Sync/VaultSyncAttention.swift).
     var lastActiveAt: Date?
 
-    /// Absolute URL inside the app's Application Support/mypwdtool/ directory.
+    /// Absolute URL inside the shared vault storage directory (see VaultStorage.swift).
     var url: URL {
         VaultRegistry.vaultsDirectory.appendingPathComponent(filename)
     }
@@ -27,7 +27,8 @@ struct VaultRecord: Codable, Identifiable, Equatable {
 // MARK: - VaultRegistry
 
 /// Manages the list of vault files and tracks which one is currently active.
-/// Persisted in UserDefaults; vault files live in Application Support/mypwdtool/.
+/// Persisted in UserDefaults; vault files live in the shared App Group container
+/// (see VaultStorage.swift) so extensions/thin native-messaging hosts can open them directly.
 final class VaultRegistry: ObservableObject {
 
     static let shared = VaultRegistry()
@@ -43,13 +44,7 @@ final class VaultRegistry: ObservableObject {
 
     // MARK: - Vaults directory
 
-    static var vaultsDirectory: URL {
-        let dir = FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("mypwdtool", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
+    static var vaultsDirectory: URL { VaultStorage.directory }
 
     // MARK: - Init
 
@@ -77,6 +72,7 @@ final class VaultRegistry: ObservableObject {
         vaults = [defaultRecord]
         activeVaultID = defaultRecord.id
         save()
+        mirrorActiveVaultToAppGroup()
     }
 
     /// Creates a new vault file, registers it, and sets it as active.
@@ -103,6 +99,7 @@ final class VaultRegistry: ObservableObject {
             vaults[idx].lastActiveAt = Date()
         }
         save()
+        mirrorActiveVaultToAppGroup()
     }
 
     /// Deletes a vault file and removes its registry entry.
@@ -141,6 +138,15 @@ final class VaultRegistry: ObservableObject {
         } else {
             activeVaultID = vaults.first?.id
         }
+        // Re-mirror on every launch, not just on an explicit switch: `activateVault` only
+        // fires on a state *change*, so an ordinary relaunch where the already-active vault
+        // stays active never used to touch the App-Group-mirrored filename at all — leaving it
+        // stale (or, on a fresh install, never written in the first place) until the user
+        // happened to switch vaults for some unrelated reason. `mirrorActiveVaultToAppGroup()`
+        // itself only ever writes when there's a real active vault (never clears the mirrored
+        // value to nil), so this is a no-op in an extension/thin-host process, where `load()`
+        // also runs but `vaults` is always empty (different UserDefaults container).
+        mirrorActiveVaultToAppGroup()
     }
 
     private func save() {
@@ -153,6 +159,23 @@ final class VaultRegistry: ObservableObject {
     }
 
     // MARK: - Helpers
+
+    /// Extension/thin-host processes don't share this app's `UserDefaults.standard`, so they
+    /// can't read `activeVaultID`/`vaults` directly — mirror just the active vault's filename
+    /// into the App-Group-shared defaults so any process that can reach `VaultStorage.directory`
+    /// knows which file in it is "the" vault right now.
+    ///
+    /// Deliberately a no-op when there's no active vault, rather than clearing the mirrored
+    /// value: this runs from `load()` on every launch (see call site), including inside an
+    /// extension/thin-host process's own lazily-created `VaultRegistry.shared` — where `vaults`
+    /// is always empty (different `UserDefaults` container) and `activeVault` is always nil.
+    /// Writing `nil` there would silently wipe the one thing that process actually needs to
+    /// read, on every single access.
+    private func mirrorActiveVaultToAppGroup() {
+        guard let vault = activeVault else { return }
+        AppGroup.defaults.set(vault.filename, forKey: "active_vault_filename")
+        AppGroup.defaults.set(vault.name, forKey: "active_vault_name")
+    }
 
     private func sanitizedFilename(for name: String) -> String {
         let base = name

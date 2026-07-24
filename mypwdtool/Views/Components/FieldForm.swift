@@ -106,6 +106,34 @@ func fieldRow<Content: View>(_ label: LocalizedStringKey, @ViewBuilder content: 
     VStack(alignment: .leading, spacing: 3) {
         Text(label).font(.caption).foregroundStyle(.secondary)
         HStack(spacing: 8) { content() }
+            .fieldBackground()
     }
     .padding(.vertical, 2)
+}
+
+// MARK: - Field background
+
+/// Every `TextField`/`SecureField` in this app relies on macOS's default (`.automatic`)
+/// `TextFieldStyle`, which outside a `List`/`Form` renders as a bordered `NSTextField` — a white
+/// background *and* a thin grey bezel outline. The outline reads as a stray line/graphical
+/// artifact against this app's flat `FieldSection` cards; the white background is wanted (kept
+/// consistent with the Kotlin/Windows client's own field styling), the outline is not.
+/// `.textFieldStyle(.plain)` strips the native chrome entirely (background included), so this
+/// reintroduces just the background — using the adaptive `textBackgroundColor` rather than a
+/// hardcoded white so it still reads correctly in dark mode (worth a visual check there, and on
+/// Windows once the Kotlin client gets dark-theme support, which doesn't exist yet — see
+/// `feedback_windows_ui_style.md` in memory).
+extension View {
+    @ViewBuilder
+    func fieldBackground() -> some View {
+        #if os(macOS)
+        self
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+        #else
+        self
+        #endif
+    }
 }

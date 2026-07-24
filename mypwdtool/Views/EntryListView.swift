@@ -73,6 +73,7 @@ struct EntryListView: View {
     @State private var showDeleteConfirm    = false
     @State private var entryToDelete: Entry?
     @State private var showSettings         = false
+    @State private var showSyncSettings     = false
     @State private var showHealthAudit      = false
     @State private var showVaultManager     = false
     // Forces periodic re-evaluation of `staleVaults`/`vaultAttentionTooltip` below — those are
@@ -223,6 +224,19 @@ struct EntryListView: View {
                 #if os(macOS)
                 .frame(minWidth: 520, minHeight: 580)
                 #endif
+        }
+        .sheet(isPresented: $showSyncSettings) {
+            NavigationStack {
+                SyncSettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { showSyncSettings = false }
+                        }
+                    }
+            }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 520)
+            #endif
         }
         .sheet(isPresented: $showHealthAudit, onDismiss: {
             // Apply deferred navigation AFTER the sheet is fully gone so
@@ -503,6 +517,11 @@ struct EntryListView: View {
             }
             .help("Password Health")
 
+            Button { showSyncSettings = true } label: {
+                Image(systemName: SyncManager.shared.isConfigured ? "cloud.fill" : "cloud")
+            }
+            .help("Sync")
+
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape")
             }
@@ -566,6 +585,11 @@ struct EntryListView: View {
                 Image(systemName: "checkmark.shield")
             }
             .help("Password Health")
+
+            Button { showSyncSettings = true } label: {
+                Image(systemName: SyncManager.shared.isConfigured ? "cloud.fill" : "cloud")
+            }
+            .help("Sync")
 
             Button {
                 showSettings = true

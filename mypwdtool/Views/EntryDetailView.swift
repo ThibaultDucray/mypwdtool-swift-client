@@ -736,6 +736,7 @@ struct EntryDetailView: View {
                     )
                     TextField("", text: $viewModel.name)
                         .font(.title3.weight(.semibold))
+                        .fieldBackground()
                 }
                 .padding(.vertical, 4)
             }

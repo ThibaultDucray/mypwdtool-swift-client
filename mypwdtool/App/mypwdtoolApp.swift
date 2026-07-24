@@ -50,8 +50,23 @@ struct AppCommands: Commands {
     }
 }
 
+#if os(macOS)
+/// Closing the last window would otherwise quit the app (SwiftUI's default) — password managers
+/// conventionally hide to a menu-bar icon instead, per explicit direction (2026-07-24), matching
+/// the same behavior implemented on the Kotlin/Windows client's system tray. `MenuBarExtra`
+/// below is what actually reopens the window; "Quit" there is the only way to really exit.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+#endif
+
 @main
 struct mypwdtoolApp: App {
+
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openMenuBarWindow
+    #endif
 
     @ObservedObject private var mpManager = MasterPasswordManager.shared
     @ObservedObject private var db        = DatabaseManager.shared
@@ -114,6 +129,21 @@ struct mypwdtoolApp: App {
         .windowToolbarStyle(.unified)
         #endif
 
+        #if os(macOS)
+        // A raw full-color asset image forced into an 18pt menu-bar frame doesn't reliably
+        // render there — an SF Symbol renders as a proper monochrome/template icon for free
+        // (adapts to light/dark menu bar, matches every other menu-bar-extra app) and also lets
+        // the icon itself reflect lock state, per explicit direction (2026-07-24): a filled
+        // shield+open-lock while unlocked, a plain closed lock once locked.
+        MenuBarExtra(
+            "MyPwdTool",
+            systemImage: mpManager.isUnlocked ? "lock.shield.fill" : "lock.fill"
+        ) {
+            Button("Show MyPwdTool") { openMenuBarWindow(id: "main") }
+            Divider()
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+        }
+        #endif
     }
 }
 

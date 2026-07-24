@@ -104,6 +104,18 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 6) {
+                            Image("Logo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 56, height: 56)
+                            Text("MyPwdTool").font(.headline)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 8)
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                     LabeledContent("Encryption", value: "AES-256-GCM (DEK + KEK)")
                     LabeledContent("Key derivation", value: "PBKDF2-SHA256 · 400k iter.")

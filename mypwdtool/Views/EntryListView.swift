@@ -6,8 +6,9 @@ import Combine
 enum EntryTypeFilter: String, CaseIterable, Identifiable {
     case all        = "All"
     case favorites  = "Favorites"
-    case logins     = "Passwords"
+    case logins     = "Login"
     case cards      = "Cards"
+    case totp       = "2FA"
     case duplicates = "Duplicates"
 
     var id: String { rawValue }
@@ -20,6 +21,7 @@ enum EntryTypeFilter: String, CaseIterable, Identifiable {
         case .favorites:  return entry.isFavorite
         case .logins:     return entry.entryType == .login
         case .cards:      return entry.entryType == .card
+        case .totp:       return !(entry.encryptedTOTPSecret ?? "").isEmpty
         case .duplicates: return duplicateIDs.contains(entry.id)
         }
     }
@@ -30,6 +32,7 @@ enum EntryTypeFilter: String, CaseIterable, Identifiable {
         case .favorites:  return "star.fill"
         case .logins:     return "key.fill"
         case .cards:      return "creditcard.fill"
+        case .totp:       return "lock.shield"
         case .duplicates: return "doc.on.doc"
         }
     }
@@ -371,6 +374,7 @@ struct EntryListView: View {
                         case .favorites:  return entries.filter(\.isFavorite).count
                         case .logins:     return entries.filter { $0.entryType == .login }.count
                         case .cards:      return entries.filter { $0.entryType == .card }.count
+                        case .totp:       return entries.filter { !($0.encryptedTOTPSecret ?? "").isEmpty }.count
                         case .duplicates: return dupIDs.count
                         }
                     }()

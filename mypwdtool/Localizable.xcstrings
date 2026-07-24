@@ -5120,6 +5120,9 @@
         }
       }
     },
+    "MyPwdTool" : {
+
+    },
     "mypwdtool – %@" : {
       "localizations" : {
         "de" : {
@@ -6751,6 +6754,9 @@
         }
       }
     },
+    "Quit" : {
+
+    },
     "Re-prompt password after" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7629,6 +7635,9 @@
           }
         }
       }
+    },
+    "Show MyPwdTool" : {
+
     },
     "Shows the pairing code to scan on the new device." : {
       "localizations" : {

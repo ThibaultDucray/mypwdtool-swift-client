@@ -81,7 +81,7 @@ function waitForFillResult(timeoutMs) {
       resolve(undefined);
     }, timeoutMs);
     function listener(msg) {
-      if (msg?.type === "fillResult" && msg.foundPasswordField) {
+      if (msg?.type === "fillResult" && (msg.foundPasswordField || msg.filledUsername)) {
         clearTimeout(timer);
         browser.runtime.onMessage.removeListener(listener);
         resolve(msg);
@@ -121,7 +121,7 @@ async function fillEntry(id, domain) {
     result = await resultPromise;
   }
 
-  if (!result?.foundPasswordField) {
+  if (!result?.foundPasswordField && !result?.filledUsername) {
     document.getElementById("fill-error")?.classList.remove("hidden");
     return;
   }

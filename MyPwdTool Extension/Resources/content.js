@@ -13,7 +13,10 @@ browser.runtime.onMessage.addListener((message) => {
   // caller, and per-frame {frameId} targeting isn't reliably honored either. Report success
   // out-of-band instead so the popup can hear from whichever frame actually owns the form,
   // regardless of which frame's direct reply Safari happens to deliver.
-  if (result.foundPasswordField) {
+  // filledUsername alone is a real (partial) success too — an identifier-first two-step login
+  // page (no password field yet, see findUsernameField) still benefits from having its email
+  // filled in, even though the password step hasn't appeared.
+  if (result.foundPasswordField || result.filledUsername) {
     browser.runtime.sendMessage({ type: "fillResult", ...result }).catch(() => {});
   }
   return Promise.resolve(result);
@@ -222,7 +225,6 @@ function isReallyVisible(el) {
 
 function findUsernameField() {
   const pw = findPasswordField();
-  if (!pw) return null;
 
   const candidates = Array.from(document.querySelectorAll(
     'input[type="email"], input[type="text"], input[type="tel"], input:not([type])'
@@ -236,10 +238,22 @@ function findUsernameField() {
   });
   if (byAutocomplete) return byAutocomplete;
 
-  // Otherwise fall back to the closest visible text-like input before the password field.
-  const pwIndex = candidates.indexOf(pw);
-  const before = pwIndex > 0 ? candidates.slice(0, pwIndex) : candidates;
-  return before[before.length - 1] ?? null;
+  if (pw) {
+    // Otherwise fall back to the closest visible text-like input before the password field.
+    const pwIndex = candidates.indexOf(pw);
+    const before = pwIndex > 0 ? candidates.slice(0, pwIndex) : candidates;
+    return before[before.length - 1] ?? null;
+  }
+
+  // No password field on the page at all — a common identifier-first two-step login flow
+  // (Amazon, Google, and observed live on FNAC: an email-only step whose password field is
+  // injected only after that email is submitted). Still worth filling the email so the user
+  // doesn't have to type it by hand, but only trust a strongly-typed field (type="email") or
+  // the sole visible candidate — without a password field nearby to anchor against, a page
+  // that merely has *some* text input (e.g. a search box) isn't necessarily a login form.
+  const emailTyped = candidates.find(el => el.type === "email");
+  if (emailTyped) return emailTyped;
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 // Dispatch native input events so React/Vue/Angular pick up the change.

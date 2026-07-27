@@ -624,6 +624,7 @@ final class SyncManager: ObservableObject {
                     updatedAt: iso.string(from: item.updatedAt)
                 )
                 payload.senderDeviceName = store.deviceName.isEmpty ? nil : store.deviceName
+                payload.inboxId = store.inboxId   // authoritative identity for last-seen matching, see SyncPayload.inboxId
 
                 if let entry = item.entry,
                    let key = MasterPasswordManager.shared.key,
@@ -728,6 +729,7 @@ final class SyncManager: ObservableObject {
 
             if store.hasApplied(eventId: msg.messageId) {
                 toAck.append(msg.messageId)
+                updateLastSeen(senderDeviceId: msg.senderDeviceId, senderInboxId: nil, senderDeviceName: nil, store: store)
                 continue
             }
             guard let sgk = store.sgk else { allApplied = false; continue }
@@ -744,11 +746,26 @@ final class SyncManager: ObservableObject {
                 )
                 let payload = try JSONDecoder().decode(SyncPayload.self, from: payloadData)
 
+                // Allow-list, not a deny-list: `inboxId` only reliably means "the sender's own
+                // inbox" for heartbeat/upsert/delete (the three ops it was added to explicitly).
+                // device_revoke repurposes it as the TARGET being revoked; device_hello can be a
+                // *relayed* introduction (sendPeerIntroduction) where it names a third peer being
+                // introduced, not whoever actually relayed the message — trusting it there would
+                // credit the wrong peer's last-seen. device_leave happens to be honest too, but
+                // there's no need to special-case it in.
+                let senderInboxId: String?
+                switch payload.op {
+                case .heartbeat, .upsert, .delete: senderInboxId = payload.inboxId
+                default: senderInboxId = nil
+                }
+
                 if store.hasApplied(eventId: payload.eventId) {
                     toAck.append(msg.messageId)
+                    updateLastSeen(senderDeviceId: msg.senderDeviceId, senderInboxId: senderInboxId, senderDeviceName: payload.senderDeviceName, store: store)
                     continue
                 }
 
+                print("[Sync] applying op=\(payload.op) senderDeviceId=\(msg.senderDeviceId) senderInboxId=\(senderInboxId ?? "nil") senderDeviceName=\(payload.senderDeviceName ?? "nil")")
                 let applied = await applyPayload(payload, store: store,
                                            senderInboxHint: msg.senderDeviceId,
                                            client: client, messageId: msg.messageId)
@@ -761,20 +778,7 @@ final class SyncManager: ObservableObject {
                 store.markApplied(eventId: payload.eventId)
                 store.markApplied(eventId: msg.messageId)
                 toAck.append(msg.messageId)
-                // Update last-seen timestamp for the sending peer (matched by relay device ID)
-                var peerIdx = store.peers.firstIndex(where: { $0.relayDeviceId == msg.senderDeviceId })
-                // Fallback: match by device name for peers paired before relayDeviceId was tracked
-                if peerIdx == nil, let senderName = payload.senderDeviceName {
-                    peerIdx = store.peers.firstIndex(where: {
-                        $0.relayDeviceId == nil && $0.deviceName == senderName
-                    })
-                    if let idx = peerIdx {
-                        store.peers[idx].relayDeviceId = msg.senderDeviceId
-                    }
-                }
-                if let idx = peerIdx {
-                    store.peers[idx].lastSeenAt = Date()
-                }
+                updateLastSeen(senderDeviceId: msg.senderDeviceId, senderInboxId: senderInboxId, senderDeviceName: payload.senderDeviceName, store: store)
             } catch {
                 // Decrypt errors are permanent failures for THIS specific ciphertext/key
                 // pairing — AEAD is deterministic, so retrying with the same (current) SGK
@@ -795,6 +799,45 @@ final class SyncManager: ObservableObject {
                                           inboxId: store.inboxId, messageIds: toAck)
         }
         return allApplied
+    }
+
+    /// Updates the sending peer's `lastSeenAt`, matched by relay device ID (falling back to
+    /// device name for peers paired before `relayDeviceId` was tracked). Called on *every*
+    /// message that gets ACKed — including the two dedupe-and-skip paths in `processMessages`
+    /// (a message already marked applied, e.g. a redelivery after a prior ACK attempt failed)
+    /// — not just freshly-applied ones. Those dedupe paths still prove the sender is alive and
+    /// reachable right now; skipping the update there (as a prior version did) let a peer show
+    /// a stale "last seen" days in the past even while its redelivered messages were being
+    /// ACKed successfully in the present. `senderDeviceName` is unavailable for the very first
+    /// dedupe check (before the ciphertext is decrypted) — that's fine, matching by relay
+    /// device ID alone is enough for any peer that already has one recorded.
+    /// `senderInboxId` (added 2026-07-27) is the authoritative match — it's the same identifier
+    /// that already, correctly, routes every message, so unlike `relayDeviceId` it can't drift.
+    /// `relayDeviceId`, then `senderDeviceName`, are fallbacks only for messages that predate
+    /// `inboxId` being carried on heartbeat/upsert/delete (older in-flight/queued messages, or
+    /// a peer still running an older build) — matching by name risks a false match if two peers
+    /// share a display name, which `inboxId` can't, since it's relay-assigned and unique.
+    private func updateLastSeen(senderDeviceId: String, senderInboxId: String?, senderDeviceName: String?, store: SyncStore) {
+        var peerIdx: Int? = nil
+        if let inboxId = senderInboxId {
+            peerIdx = store.peers.firstIndex(where: { $0.inboxId == inboxId })
+        }
+        if peerIdx == nil {
+            peerIdx = store.peers.firstIndex(where: { $0.relayDeviceId == senderDeviceId })
+        }
+        if peerIdx == nil, let senderName = senderDeviceName {
+            peerIdx = store.peers.firstIndex(where: { $0.deviceName == senderName })
+        }
+        if let idx = peerIdx {
+            if store.peers[idx].relayDeviceId != senderDeviceId {
+                store.peers[idx].relayDeviceId = senderDeviceId
+            }
+            store.peers[idx].lastSeenAt = Date()
+        } else {
+            // Silent no-op otherwise — logged so a live test can actually show *why* a peer's
+            // last-seen isn't advancing.
+            print("[Sync] last-seen update skipped: no peer matched senderDeviceId=\(senderDeviceId) senderInboxId=\(senderInboxId ?? "nil") senderDeviceName=\(senderDeviceName ?? "nil") — known peers: \(store.peers.map { ($0.deviceName, $0.inboxId, $0.relayDeviceId ?? "nil") })")
+        }
     }
 
     // MARK: - Apply payload to local DB
@@ -1177,12 +1220,14 @@ final class SyncManager: ObservableObject {
         let recipients = store.peers.filter { !$0.isSuspended }.map { $0.inboxId }
         guard !recipients.isEmpty else { return }
 
-        let payload = SyncPayload(
+        var payload = SyncPayload(
             eventId: UUID().uuidString,
             senderDeviceId: store.deviceId,
             senderCounter: store.nextCounter(),
             op: .heartbeat
         )
+        payload.senderDeviceName = store.deviceName.isEmpty ? nil : store.deviceName
+        payload.inboxId = store.inboxId   // authoritative identity for last-seen matching, see SyncPayload.inboxId
         let payloadData = try JSONEncoder().encode(payload)
         let messageId   = UUID().uuidString
 

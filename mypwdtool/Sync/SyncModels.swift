@@ -107,7 +107,14 @@ struct SyncPayload: Codable {
     var passkeyCredentialId: String?   // plaintext in transit (like password)
     var passkeyUserHandle: String?     // plaintext in transit
     var createdAt: String?
-    // for device_hello:
+    // Sender's own inbox ID — set on device_hello, device_leave, heartbeat, upsert, and delete
+    // (added 2026-07-27 to the latter three: msg.senderDeviceId, the relay-assigned identifier
+    // previously used to match a message to a known peer for "last seen" tracking, was observed
+    // live to silently drift out of sync with what a peer actually sends, permanently blocking
+    // that peer's last-seen from ever advancing again — inboxId is authoritative and never
+    // drifts, since it's the same identifier that already, correctly, routes every message).
+    // EXCEPTION: on device_revoke this instead carries the TARGET's inbox (the device being
+    // revoked), not the sender's own — see SyncManager.revokeDevice.
     var inboxId: String?
     var deviceName: String?
     // for key_rotate: the new SGK, base64url-encoded. This whole SyncPayload (including

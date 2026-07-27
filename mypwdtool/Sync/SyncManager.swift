@@ -636,6 +636,7 @@ final class SyncManager: ObservableObject {
                     payload.entryType = entry.entryType.rawValue
                     payload.isFavorite = entry.isFavorite
                     payload.createdAt = iso.string(from: entry.createdAt)
+                    payload.deletedAt = entry.deletedAt.map { iso.string(from: $0) }
 
                     func dec(_ blob: String?, field: String) -> String? {
                         guard let b = blob else { return nil }
@@ -1001,6 +1002,7 @@ final class SyncManager: ObservableObject {
                     updated.encryptedPasskeyUserHandle   = enc(payload.passkeyUserHandle,    field: "passkey_user_handle")
                     updated.entryType                   = entryType
                     if let fav = payload.isFavorite { updated.isFavorite = fav }
+                    updated.deletedAt                 = payload.deletedAt.flatMap { iso.date(from: $0) }
                     updated.updatedAt                 = updatedAt
                     try db.updateEntry(updated)
                     SecurityEventLogger.shared.log(.entryUpdated,
@@ -1026,7 +1028,8 @@ final class SyncManager: ObservableObject {
                         entryType: entryType,
                         isFavorite: payload.isFavorite ?? false,
                         createdAt: createdAt,
-                        updatedAt: updatedAt
+                        updatedAt: updatedAt,
+                        deletedAt: payload.deletedAt.flatMap { iso.date(from: $0) }
                     )
                     try db.insertEntry(entry)
                     SecurityEventLogger.shared.log(.entryCreated,

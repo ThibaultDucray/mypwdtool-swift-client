@@ -73,7 +73,25 @@ struct EntryDetailView: View {
     }
 
     @ViewBuilder
+    private var binBanner: some View {
+        if let deletedAt = viewModel.deletedAt {
+            Label {
+                Text("In Bin — deleted \(deletedAt.formatted(date: .abbreviated, time: .shortened)). Permanently removed after 30 days.")
+            } icon: {
+                Image(systemName: "trash")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    @ViewBuilder
     private var formContent: some View {
+        binBanner
         heroHeaderSection
         FieldSection("General") { generalSection }
         if viewModel.entryType == .login { loginSections }
@@ -690,14 +708,34 @@ struct EntryDetailView: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                Button(role: .destructive) {
-                    showDeleteConfirm = true
-                } label: {
-                    Label("Delete Entry", systemImage: "trash")
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity, alignment: .center)
+                if viewModel.deletedAt != nil {
+                    Button {
+                        viewModel.restoreEntry()
+                    } label: {
+                        Label("Restore", systemImage: "arrow.uturn.up")
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    .buttonStyle(.bordered)
+                    Button(role: .destructive) {
+                        showDeleteConfirm = true
+                    } label: {
+                        Label("Delete Permanently", systemImage: "trash")
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    .buttonStyle(.bordered)
+                } else {
+                    // Reversible now (the Bin), so no confirmation needed here — the
+                    // irreversible action is "Delete Permanently" above, from within the Bin.
+                    Button(role: .destructive) {
+                        viewModel.deleteEntry()
+                    } label: {
+                        Label("Delete Entry", systemImage: "trash")
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
             }
         }
     }
@@ -985,8 +1023,8 @@ private struct _SaveDeleteModifier: ViewModifier {
                     dismiss()
                 }
             }
-            .confirmationDialog("Delete this entry?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { viewModel.deleteEntry() }
+            .confirmationDialog("Permanently delete this entry?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("Delete Permanently", role: .destructive) { viewModel.permanentlyDeleteEntry() }
                 Button("Cancel", role: .cancel) {}
             }
     }

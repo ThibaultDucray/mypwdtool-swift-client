@@ -173,6 +173,7 @@ struct RootView: View {
                 if !db.isOpen { db.openSavedVault() }
                 SecurityEventLogger.shared.flushPendingEvents()
                 SyncManager.shared.resumeIfNeeded()
+                BinPurger.purgeExpiredEntries()
             case .background:
                 mpManager.checkAndLockIfExpired()
                 #if os(iOS)

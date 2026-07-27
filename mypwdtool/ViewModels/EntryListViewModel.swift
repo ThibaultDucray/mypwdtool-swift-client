@@ -87,7 +87,9 @@ final class EntryListViewModel: ObservableObject {
     /// Runs incremental duplicate detection for one entry off the main actor,
     /// then writes results to DB and reloads on main actor.
     func refreshDuplicates(for entry: Entry) {
-        let snapshot = entries
+        // A binned entry shouldn't itself flag other entries as duplicates, or vice versa.
+        guard entry.deletedAt == nil else { return }
+        let snapshot = entries.filter { $0.deletedAt == nil }
         Task.detached(priority: .utility) { [weak self] in
             // Pure CPU work — off main actor
             let pairs = DuplicateDetector.detectPairs(for: entry, in: snapshot)
@@ -102,7 +104,7 @@ final class EntryListViewModel: ObservableObject {
 
     /// Full re-scan of all entries off the main actor (first launch / vault restore).
     func refreshAllDuplicates() {
-        let snapshot = entries
+        let snapshot = entries.filter { $0.deletedAt == nil }
         Task.detached(priority: .utility) { [weak self] in
             // Compute all pairs off main actor
             let allPairs = snapshot.map { entry in

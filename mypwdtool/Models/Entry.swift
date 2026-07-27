@@ -69,6 +69,12 @@ struct Entry: Identifiable, Equatable, Hashable {
     var isFavorite: Bool
     var createdAt: Date
     var updatedAt: Date
+    /// Soft-delete marker — non-nil means "in the Bin". Set when the user deletes an entry
+    /// (see EntryDetailViewModel), cleared on restore. Syncs like any other field via the
+    /// existing upsert path, so all devices see the same Bin state; actual row removal only
+    /// happens via the existing permanent-delete path, either by the user from within the Bin
+    /// or automatically 30 days after this timestamp (see BinPurger).
+    var deletedAt: Date?
 
     /// First non-empty URL — backward compat for AutoFill matching, search, sync.
     var website: String? {
@@ -94,7 +100,8 @@ struct Entry: Identifiable, Equatable, Hashable {
         entryType: EntryType = .login,
         isFavorite: Bool = false,
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        deletedAt: Date? = nil
     ) {
         self.id = id
         self.name = name
@@ -115,5 +122,6 @@ struct Entry: Identifiable, Equatable, Hashable {
         self.isFavorite = isFavorite
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
     }
 }

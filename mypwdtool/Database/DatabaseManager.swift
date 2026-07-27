@@ -265,6 +265,7 @@ final class DatabaseManager: ObservableObject {
             ("password_audit", "hibp_breach_count",                "ALTER TABLE password_audit ADD COLUMN hibp_breach_count INTEGER;"),
             ("password_audit", "hibp_checked_at",                  "ALTER TABLE password_audit ADD COLUMN hibp_checked_at TEXT;"),
             ("entries",        "encrypted_card_pin",               "ALTER TABLE entries ADD COLUMN encrypted_card_pin TEXT;"),
+            ("entries",        "deleted_at",                       "ALTER TABLE entries ADD COLUMN deleted_at TEXT;"),
         ]
         for m in migrations where !columnExists(m.column, in: m.table) {
             sqlite3_exec(db, m.ddl, nil, nil, nil)
@@ -366,8 +367,8 @@ final class DatabaseManager: ObservableObject {
              entry_type, created_at, updated_at, websites, encrypted_previous_password,
              encrypted_totp_secret, is_favorite,
              passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle,
-             encrypted_card_pin)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+             encrypted_card_pin, deleted_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -392,8 +393,8 @@ final class DatabaseManager: ObservableObject {
              entry_type, created_at, updated_at, websites, encrypted_previous_password,
              encrypted_totp_secret, is_favorite,
              passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle,
-             encrypted_card_pin)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+             encrypted_card_pin, deleted_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
@@ -417,7 +418,7 @@ final class DatabaseManager: ObservableObject {
             encrypted_totp_secret = ?, is_favorite = ?,
             passkey_rp_id = ?, encrypted_passkey_credential_id = ?,
             encrypted_passkey_user_handle = ?,
-            encrypted_card_pin = ?
+            encrypted_card_pin = ?, deleted_at = ?
         WHERE id = ?;
         """
         var stmt: OpaquePointer?
@@ -446,7 +447,8 @@ final class DatabaseManager: ObservableObject {
         bindOptional(stmt, index: 17, value: entry.encryptedPasskeyCredentialId)
         bindOptional(stmt, index: 18, value: entry.encryptedPasskeyUserHandle)
         bindOptional(stmt, index: 19, value: entry.encryptedCardPin)
-        sqlite3_bind_text(stmt, 20, entry.id.uuidString, -1, SQLITE_TRANSIENT)
+        bindOptional(stmt, index: 20, value: entry.deletedAt.map(iso8601))
+        sqlite3_bind_text(stmt, 21, entry.id.uuidString, -1, SQLITE_TRANSIENT)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
@@ -1107,6 +1109,7 @@ final class DatabaseManager: ObservableObject {
         bindOptional(stmt, index: 18, value: entry.encryptedPasskeyCredentialId)
         bindOptional(stmt, index: 19, value: entry.encryptedPasskeyUserHandle)
         bindOptional(stmt, index: 20, value: entry.encryptedCardPin)
+        bindOptional(stmt, index: 21, value: entry.deletedAt.map(iso8601))
     }
 
     private func bindOptional(_ stmt: OpaquePointer?, index: Int32, value: String?) {
@@ -1163,7 +1166,8 @@ final class DatabaseManager: ObservableObject {
             entryType: type,
             isFavorite: sqlite3_column_int(stmt, 15) != 0,
             createdAt: created,
-            updatedAt: updated
+            updatedAt: updated,
+            deletedAt: col(stmt, 20).flatMap(fromISO8601)
         )
     }
 

@@ -10,11 +10,15 @@ enum EntryTypeFilter: String, CaseIterable, Identifiable {
     case cards      = "Cards"
     case totp       = "2FA"
     case duplicates = "Duplicates"
+    case bin        = "Bin"
 
     var id: String { rawValue }
 
     /// Returns whether this entry matches the filter.
     /// `duplicateIDs` is only consulted for the `.duplicates` case.
+    /// Every case except `.bin` is expected to be evaluated against an already-Bin-excluded
+    /// list (see `EntryListView.displayedEntries`) — `.bin` is the one place a soft-deleted
+    /// entry is ever shown.
     func matches(_ entry: Entry, duplicateIDs: Set<UUID> = []) -> Bool {
         switch self {
         case .all:        return true
@@ -23,6 +27,7 @@ enum EntryTypeFilter: String, CaseIterable, Identifiable {
         case .cards:      return entry.entryType == .card
         case .totp:       return !(entry.encryptedTOTPSecret ?? "").isEmpty
         case .duplicates: return duplicateIDs.contains(entry.id)
+        case .bin:        return entry.deletedAt != nil
         }
     }
 
@@ -34,6 +39,7 @@ enum EntryTypeFilter: String, CaseIterable, Identifiable {
         case .cards:      return "creditcard.fill"
         case .totp:       return "lock.shield"
         case .duplicates: return "doc.on.doc"
+        case .bin:        return "trash"
         }
     }
 }
@@ -98,7 +104,11 @@ struct EntryListView: View {
     // Filtered + sorted display list
     private var displayedEntries: [Entry] {
         let dupIDs = viewModel.duplicateEntryIDs
-        let base = viewModel.sortedEntries.filter { typeFilter.matches($0, duplicateIDs: dupIDs) }
+        // Every filter except .bin operates only on active (non-Bin) entries — a soft-deleted
+        // entry should never surface under All/Favorites/Login/Cards/2FA/Duplicates.
+        let base = viewModel.sortedEntries
+            .filter { typeFilter == .bin || $0.deletedAt == nil }
+            .filter { typeFilter.matches($0, duplicateIDs: dupIDs) }
         let q = viewModel.searchText.lowercased()
         guard !q.isEmpty else { return base }
         return base.filter { entry in
@@ -365,8 +375,9 @@ struct EntryListView: View {
 
             // Type filter menu
             Menu {
-                let entries = viewModel.entries
-                let dupIDs  = viewModel.duplicateEntryIDs
+                let allEntries = viewModel.entries
+                let entries    = allEntries.filter { $0.deletedAt == nil }
+                let dupIDs     = viewModel.duplicateEntryIDs
                 ForEach(EntryTypeFilter.allCases) { filter in
                     let count: Int = {
                         switch filter {
@@ -376,6 +387,7 @@ struct EntryListView: View {
                         case .cards:      return entries.filter { $0.entryType == .card }.count
                         case .totp:       return entries.filter { !($0.encryptedTOTPSecret ?? "").isEmpty }.count
                         case .duplicates: return dupIDs.count
+                        case .bin:        return allEntries.filter { $0.deletedAt != nil }.count
                         }
                     }()
                     Button {

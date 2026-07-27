@@ -11,6 +11,8 @@ enum SecurityEventType: String, CaseIterable {
     case entryCreated           = "entry_created"
     case entryUpdated           = "entry_updated"
     case entryDeleted           = "entry_deleted"
+    case entryTrashed           = "entry_trashed"
+    case entryRestored          = "entry_restored"
     case passwordRevealed       = "password_revealed"
     case syncGroupCreated       = "sync_group_created"
     case syncGroupJoined        = "sync_group_joined"
@@ -40,6 +42,8 @@ enum SecurityEventType: String, CaseIterable {
         case .entryCreated:           return String(localized: "Entry created")
         case .entryUpdated:           return String(localized: "Entry updated")
         case .entryDeleted:           return String(localized: "Entry deleted")
+        case .entryTrashed:           return String(localized: "Entry moved to Bin")
+        case .entryRestored:          return String(localized: "Entry restored from Bin")
         case .passwordRevealed:       return String(localized: "Password revealed")
         case .syncGroupCreated:       return String(localized: "Sync group created")
         case .syncGroupJoined:        return String(localized: "Sync group joined")
@@ -71,6 +75,8 @@ enum SecurityEventType: String, CaseIterable {
         case .entryCreated:           return "plus.circle.fill"
         case .entryUpdated:           return "pencil.circle.fill"
         case .entryDeleted:           return "trash.fill"
+        case .entryTrashed:           return "trash"
+        case .entryRestored:          return "arrow.uturn.up.circle.fill"
         case .passwordRevealed:           return "eye.fill"
         case .passwordHistoryRevealed:    return "clock.arrow.circlepath"
         case .breachedPasswordFound:      return "shield.slash.fill"
@@ -98,7 +104,8 @@ enum SecurityEventType: String, CaseIterable {
         case .vaultLocked, .vaultLockedExpiry:        return .blue
         case .masterPasswordChanged:                  return .orange
         case .entryCreated, .entryUpdated:            return .accentColor
-        case .entryDeleted:                           return .red
+        case .entryDeleted, .entryTrashed:            return .red
+        case .entryRestored:                          return .green
         case .passwordRevealed, .passwordCopied,
              .passwordHistoryRevealed:                return .purple
         case .breachedPasswordFound:                  return .red

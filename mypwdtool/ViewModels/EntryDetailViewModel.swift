@@ -65,6 +65,9 @@ final class EntryDetailViewModel: ObservableObject {
     // Changelog
     @Published var createdAt: Date?
     @Published var updatedAt: Date?
+    /// Non-nil means this entry is in the Bin (see EntryTypeFilter.bin). Drives EntryDetailView's
+    /// Restore/Delete Permanently chrome in place of the normal edit form's Delete button.
+    @Published var deletedAt: Date?
 
     // History (decrypted for display)
     @Published var passwordHistory: [(date: Date, password: String)] = []
@@ -164,6 +167,7 @@ final class EntryDetailViewModel: ObservableObject {
         isFavorite = entry.isFavorite
         createdAt = entry.createdAt
         updatedAt = entry.updatedAt
+        deletedAt = entry.deletedAt
 
         loadPasswordHistory(entryId: entry.id)
         loadAuditRecord(entryId: entry.id)
@@ -353,9 +357,46 @@ final class EntryDetailViewModel: ObservableObject {
         isSaved = true
     }
 
-    // MARK: - Delete
+    // MARK: - Delete / Bin
 
+    /// Moves the entry to the Bin (soft delete) — reversible via `restoreEntry()`, and
+    /// automatically purged 30 days later (see BinPurger). Syncs like any other field edit via
+    /// upsert, so every device sees the same Bin state, not just this one.
     func deleteEntry() {
+        guard let id = entryID, let existing = try? db.fetchAllEntries().first(where: { $0.id == id })
+        else { return }
+        var updated = existing
+        updated.deletedAt = Date()
+        updated.updatedAt = Date()
+        try? db.updateEntry(updated)
+        SyncManager.shared.enqueueUpsert(updated)
+        SecurityEventLogger.shared.log(.entryTrashed, detail: name)
+        deletedEntryID = id
+        isDeleted = true
+        PasswordHealthViewModel.runInBackground()
+    }
+
+    /// Clears the Bin marker, putting the entry back among normal entries everywhere it was
+    /// filtered out of. Stays on the same detail view (unlike deleteEntry/permanentlyDeleteEntry,
+    /// which both close it) — nothing else to navigate away from.
+    func restoreEntry() {
+        guard let id = entryID, let existing = try? db.fetchAllEntries().first(where: { $0.id == id })
+        else { return }
+        var updated = existing
+        updated.deletedAt = nil
+        updated.updatedAt = Date()
+        try? db.updateEntry(updated)
+        SyncManager.shared.enqueueUpsert(updated)
+        SecurityEventLogger.shared.log(.entryRestored, detail: name)
+        deletedAt = nil
+        savedEntryID = id
+        isSaved = true
+    }
+
+    /// The real, irreversible removal — either the user emptying an entry out of the Bin, or
+    /// the 30-day auto-purge (BinPurger, which calls the equivalent logic directly against the
+    /// DB rather than through a view model instance).
+    func permanentlyDeleteEntry() {
         guard let id = entryID else { return }
         try? db.deleteEntry(id: id)
         SyncManager.shared.enqueueDelete(entryId: id)

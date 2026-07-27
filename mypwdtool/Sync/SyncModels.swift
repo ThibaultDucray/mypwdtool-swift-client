@@ -103,6 +103,11 @@ struct SyncPayload: Codable {
     var totpSecret: String?
     var entryType: String?
     var isFavorite: Bool?
+    // Bin state — non-nil means the entry is in the Bin as of this timestamp (ISO8601), nil
+    // means active/restored. Syncs like any other field via upsert, so all devices agree on
+    // Bin membership; permanent removal still goes through the existing .delete op (either the
+    // user emptying the Bin, or the 30-day auto-purge — see BinPurger).
+    var deletedAt: String?
     var passkeyRelyingPartyId: String?
     var passkeyCredentialId: String?   // plaintext in transit (like password)
     var passkeyUserHandle: String?     // plaintext in transit
@@ -139,6 +144,7 @@ struct SyncPayload: Codable {
         case totpSecret     = "totp_secret"
         case entryType      = "entry_type"
         case isFavorite     = "is_favorite"
+        case deletedAt      = "deleted_at"
         case passkeyRelyingPartyId = "passkey_rp_id"
         case passkeyCredentialId   = "passkey_credential_id"
         case passkeyUserHandle     = "passkey_user_handle"

@@ -123,13 +123,18 @@ final class EntryListViewModel: ObservableObject {
 
     // MARK: - Delete
 
+    /// Moves the entry to the Bin (soft delete) — matches EntryDetailViewModel.deleteEntry
+    /// exactly (see its doc comment): reversible, syncs via upsert, purged 30 days later.
     func deleteEntry(_ entry: Entry) {
+        var updated = entry
+        updated.deletedAt = Date()
+        updated.updatedAt = Date()
         do {
-            try db.deleteEntry(id: entry.id)
+            try db.updateEntry(updated)
             try? db.removeDuplicatePairs(for: entry.id)
-            entries.removeAll { $0.id == entry.id }
-            SyncManager.shared.enqueueDelete(entryId: entry.id)
-            SecurityEventLogger.shared.log(.entryDeleted, detail: entry.name)
+            if let idx = entries.firstIndex(where: { $0.id == entry.id }) { entries[idx] = updated }
+            SyncManager.shared.enqueueUpsert(updated)
+            SecurityEventLogger.shared.log(.entryTrashed, detail: entry.name)
             PasswordHealthViewModel.runInBackground()
         } catch {
             errorMessage = error.localizedDescription

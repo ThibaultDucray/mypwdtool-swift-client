@@ -223,12 +223,22 @@ function isReallyVisible(el) {
   return rect.width > 0 && rect.height > 0;
 }
 
+const TEXT_LIKE_INPUT_TYPES = new Set(["email", "text", "tel"]);
+
 function findUsernameField() {
   const pw = findPasswordField();
 
-  const candidates = Array.from(document.querySelectorAll(
-    'input[type="email"], input[type="text"], input[type="tel"], input:not([type])'
-  )).filter(el => !el.disabled && !el.readOnly && isReallyVisible(el));
+  // Filter by the DOM's normalized `.type` *property*, not a `[type="..."]` attribute
+  // selector — a selector only matches the literal attribute string, so a site with an
+  // invalid/typo'd type (observed live on FNAC: `type="mail"` instead of `"email"`) would be
+  // silently excluded from every candidate list entirely, never even reaching the
+  // autocomplete-based match below despite carrying `autocomplete="email"`. The `.type`
+  // property is always one of the browser's normalized keywords — any unrecognized value
+  // (like "mail") or a missing attribute both normalize to "text" — so this is robust to that
+  // whole class of typo, not just this one site.
+  const candidates = Array.from(document.querySelectorAll("input"))
+    .filter(el => TEXT_LIKE_INPUT_TYPES.has(el.type))
+    .filter(el => !el.disabled && !el.readOnly && isReallyVisible(el));
 
   // The HTML-standard signal (autocomplete="username"/"email") is more reliable than DOM
   // position guessing when present — prefer it outright.

@@ -94,6 +94,15 @@ final class VaultRegistry: ObservableObject {
     /// Switches the active vault. Caller is responsible for locking + closing the current DB
     /// and opening/unlocking the new one.
     func activateVault(_ vault: VaultRecord) {
+        // Stamp the vault we're leaving too, not just the one we're switching into — otherwise
+        // its lastActiveAt stays frozen at whenever IT was last switched into, so the very next
+        // time the user switches vaults again (even after continuous daily use of it in
+        // between), vaultsNeedingSyncAttention can immediately flag it as stale the instant it
+        // stops being active — observed live (2026-07-28): switching Personal → Test
+        // immediately surfaced a "Personal hasn't synced in a while" alert.
+        if let previousIdx = vaults.firstIndex(where: { $0.id == activeVaultID }) {
+            vaults[previousIdx].lastActiveAt = Date()
+        }
         activeVaultID = vault.id
         if let idx = vaults.firstIndex(where: { $0.id == vault.id }) {
             vaults[idx].lastActiveAt = Date()

@@ -12,6 +12,14 @@ struct VaultManagerView: View {
     @State private var showCreateSheet  = false
     @State private var vaultToRename:  VaultRecord? = nil
     @State private var vaultToDelete:  VaultRecord? = nil
+    // A vault whose deletion was blocked because it's still part of a sync group — shows the
+    // "leave the group first / force delete / switch to it" choice instead of the ordinary
+    // delete confirmation. Reported live (2026-07-30): deleting a synced vault via
+    // deregisterSyncDevice(forVaultID:) only deregisters this device's own relay registration —
+    // it never notifies the vault's peers (that's disableSync()'s sendLeave(), which only runs
+    // against SyncStore.shared, i.e. the currently *active* vault's sync engine), so every other
+    // device in the group is left with a permanently stale, undeleteable "ghost" peer.
+    @State private var vaultBlockedFromDelete: VaultRecord? = nil
     @State private var errorMessage:   String?
     // See EntryListView's identical property for why this exists: staleVaultIDs below is a
     // plain Date()-comparing computed property with nothing to trigger periodic re-evaluation
@@ -77,7 +85,11 @@ struct VaultManagerView: View {
                             }
                             Divider()
                             Button(role: .destructive) {
-                                vaultToDelete = vault
+                                if SyncStore(vaultID: vault.id).isConfigured {
+                                    vaultBlockedFromDelete = vault
+                                } else {
+                                    vaultToDelete = vault
+                                }
                             } label: {
                                 Label("Delete…", systemImage: "trash")
                             }
@@ -143,6 +155,44 @@ struct VaultManagerView: View {
                 Button("Cancel", role: .cancel) { vaultToDelete = nil }
             } message: {
                 Text("The vault file and all its contents will be permanently deleted. This cannot be undone.")
+            }
+            .confirmationDialog(
+                "\"\(vaultBlockedFromDelete?.name ?? "")\" is part of a sync group",
+                isPresented: Binding(
+                    get: { vaultBlockedFromDelete != nil },
+                    set: { if !$0 { vaultBlockedFromDelete = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Switch to this vault") {
+                    if let v = vaultBlockedFromDelete {
+                        vaultRegistry.activateVault(v)
+                        dismiss()
+                    }
+                    vaultBlockedFromDelete = nil
+                }
+                // Only reachable when the vault's own master password is unavailable (otherwise
+                // switch to it and use Settings › Sync › Leave group, which properly notifies
+                // every peer via sendLeave()) — this path deregisters this device's own relay
+                // registration but, unlike a real leave, never tells the other devices in the
+                // group, leaving them with a permanently stale peer entry. Named to make that
+                // trade-off explicit rather than silent.
+                Button("Force delete (peers won't be notified)", role: .destructive) {
+                    if let v = vaultBlockedFromDelete {
+                        Task {
+                            await SyncManager.shared.deregisterSyncDevice(forVaultID: v.id)
+                            do {
+                                try vaultRegistry.deleteVault(v)
+                            } catch {
+                                errorMessage = error.localizedDescription
+                            }
+                        }
+                    }
+                    vaultBlockedFromDelete = nil
+                }
+                Button("Cancel", role: .cancel) { vaultBlockedFromDelete = nil }
+            } message: {
+                Text("You must first leave the synchronization group (switch to this vault, then Settings › Sync › Leave group) before deleting it — otherwise its other devices will be left thinking it's still part of the group.")
             }
             .alert("Error", isPresented: Binding(
                 get: { errorMessage != nil },

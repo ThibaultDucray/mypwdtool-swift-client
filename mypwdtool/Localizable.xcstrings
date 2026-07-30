@@ -29,6 +29,9 @@
     "\"%@\" hasn't synced in a while — switch to it to catch up" : {
 
     },
+    "\"%@\" is part of a sync group" : {
+
+    },
     "\"%@\" needs sync" : {
 
     },
@@ -3625,6 +3628,9 @@
           }
         }
       }
+    },
+    "Force delete (peers won't be notified)" : {
+
     },
     "Found in %lld breach%@" : {
       "localizations" : {
@@ -9862,6 +9868,9 @@
           }
         }
       }
+    },
+    "You must first leave the synchronization group (switch to this vault, then Settings › Sync › Leave group) before deleting it — otherwise its other devices will be left thinking it's still part of the group." : {
+
     },
     "Your vault is encrypted" : {
       "localizations" : {

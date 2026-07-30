@@ -7,11 +7,14 @@ import Combine
 enum SyncError: LocalizedError {
     case invalidServerURL
     case invalidPairingCode
+    case oneShotInviteAlreadyUsed
 
     var errorDescription: String? {
         switch self {
         case .invalidServerURL:   return String(localized: "Invalid server URL")
         case .invalidPairingCode: return String(localized: "Invalid pairing code")
+        case .oneShotInviteAlreadyUsed:
+            return String(localized: "You've already used this device's one-time invite — subscribe to MyPwdTool sync on iOS/macOS, or use the device with which you subscribed to add more devices.")
         }
     }
 }
@@ -236,12 +239,31 @@ final class SyncManager: ObservableObject {
 
     // MARK: - Current pairing code (invite another device)
 
+    /// Whether this device may currently mint a pairing code to invite another device. A device
+    /// with an active sync subscription can always show it — inviting more devices is exactly
+    /// what that subscription pays for. A device without one gets exactly one use per vault
+    /// (Kotlin, which has no purchase flow at all, always falls into this branch): otherwise a
+    /// single subscription could propagate a group through an unbounded chain of free devices
+    /// each re-inviting further free devices, with no one but the original subscriber ever
+    /// paying. Enforced client-side only, matching this whole feature's design goal of a blind,
+    /// transparent relay with zero server-side gating — a modified/rebuilt client can bypass
+    /// this, which is an accepted trade-off, not an oversight. Designed live 2026-07-30.
+    var canShowPairingCode: Bool {
+        if StoreManager.shared.isSyncPurchased { return true }
+        return DatabaseManager.shared.getSetting("sync_one_shot_invite_used") != "1"
+    }
+
     func currentPairingCode() throws -> String {
+        guard canShowPairingCode else { throw SyncError.oneShotInviteAlreadyUsed }
         let store = SyncStore.shared
         guard let sgk = store.sgk else { throw SyncError.invalidPairingCode }
-        return try encodePairingCode(serverURL: store.serverURL, streamId: store.streamId,
-                                      sgk: sgk, inboxId: store.inboxId,
-                                      deviceName: store.deviceName)
+        let code = try encodePairingCode(serverURL: store.serverURL, streamId: store.streamId,
+                                          sgk: sgk, inboxId: store.inboxId,
+                                          deviceName: store.deviceName)
+        if !StoreManager.shared.isSyncPurchased {
+            DatabaseManager.shared.setSetting("sync_one_shot_invite_used", value: "1")
+        }
+        return code
     }
 
     // MARK: - Join group (joiner)

@@ -209,8 +209,12 @@ struct SyncSettingsView: View {
                 Button {
                     activeSheet = .addDevice
                 } label: {
-                    Label("Add a device…", systemImage: "qrcode")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        Label("Add a device…", systemImage: "qrcode")
+                        Spacer()
+                        addDeviceRemainingLabel
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.bordered)
             } footer: {
@@ -227,6 +231,19 @@ struct SyncSettingsView: View {
                 .buttonStyle(.bordered)
                 .disabled(manager.isBusy)
             }
+        }
+    }
+
+    // Surfaces SyncManager.canShowPairingCode's one-shot limit before the user taps through and
+    // hits the error — a device without an active subscription only gets one invite per vault.
+    // Reported live (2026-07-30): the limit existed but was invisible until it was already used
+    // up. Nothing shown once subscribed, since the limit doesn't apply then.
+    @ViewBuilder
+    private var addDeviceRemainingLabel: some View {
+        if !store.isSyncPurchased {
+            Text(manager.canShowPairingCode ? "1 left" : "0 left")
+                .font(.caption)
+                .foregroundColor(.secondary)
         }
     }
 
@@ -590,8 +607,46 @@ struct SyncShowPairingCodeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pairingCode: String?
     @State private var errorMessage: String?
+    // Only set when the failure was specifically the one-shot invite limit (as opposed to e.g.
+    // a missing SGK) — that's the one case where showing a way to purchase/restore makes sense.
+    @State private var isOneShotError = false
+    @State private var showPaywall = false
 
     var body: some View {
+        // Deliberately a top-level swap, not a nested `.sheet` and not nested inside this view's
+        // own NavigationStack below (SyncPaywallView has its own) — presenting SyncPaywallView
+        // (and therefore StoreKit's own native purchase-confirmation UI) from a sheet already
+        // stacked on top of this one produced, on macOS only, the console warning "'RemoteView' as
+        // a subview of NSHostingView is not supported and will result in a broken view
+        // hierarchy": the purchase itself completed at the StoreKit level (Transaction.updates
+        // fired with a valid, unrevoked transaction) but Transaction.currentEntitlements came back
+        // empty right after, so the app never observed its own successful purchase. Reproduced
+        // live (2026-07-30); a fresh iOS Simulator run was unaffected, consistent with this being
+        // an AppKit-hosting-specific bug, not an app logic bug. Swapping the whole view keeps
+        // everything on the one sheet StoreKit's UI is already anchored to, instead of stacking a
+        // second one (or nesting a second NavigationStack) on top of it.
+        if showPaywall {
+            SyncPaywallView(onPurchased: {
+                showPaywall = false
+                // A purchase/restore just unlocked unlimited invites — pick straight back up
+                // rather than leaving the user staring at the same error they just resolved.
+                errorMessage = nil
+                isOneShotError = false
+                pairingCode = nil
+                Task {
+                    do {
+                        pairingCode = try SyncManager.shared.currentPairingCode()
+                    } catch {
+                        errorMessage = error.localizedDescription
+                    }
+                }
+            })
+        } else {
+            pairingCodeBody
+        }
+    }
+
+    private var pairingCodeBody: some View {
         NavigationStack {
             Group {
                 if let code = pairingCode {
@@ -626,7 +681,29 @@ struct SyncShowPairingCodeView: View {
                         .padding()
                     }
                 } else if let err = errorMessage {
-                    ContentUnavailableView(err, systemImage: "exclamationmark.triangle")
+                    // ContentUnavailableView's default title is large/bold — reads as an alarming
+                    // system-level error for what's actually just "you've used your free invite,"
+                    // an expected/routine state, not a failure. Reported live (2026-07-30) as
+                    // "too bold too big." A plain callout-sized message matches the tone of every
+                    // other error/status text in this screen (e.g. the "paired devices" footer).
+                    VStack(spacing: 16) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.title)
+                            .foregroundColor(.secondary)
+                        Text(err)
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                        if isOneShotError {
+                            Button {
+                                showPaywall = true
+                            } label: {
+                                Label("View subscription options", systemImage: "star.circle")
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                    .padding()
                 } else {
                     ProgressView()
                 }
@@ -643,6 +720,9 @@ struct SyncShowPairingCodeView: View {
             .task {
                 do {
                     pairingCode = try SyncManager.shared.currentPairingCode()
+                } catch SyncError.oneShotInviteAlreadyUsed {
+                    errorMessage = SyncError.oneShotInviteAlreadyUsed.localizedDescription
+                    isOneShotError = true
                 } catch {
                     errorMessage = error.localizedDescription
                 }

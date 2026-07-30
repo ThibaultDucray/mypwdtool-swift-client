@@ -52,16 +52,18 @@ final class StoreManager: ObservableObject {
             switch result {
             case .success(let verification):
                 let transaction = try verification.payloadValue
+                print("[StoreManager] purchase succeeded: id=\(transaction.id) originalID=\(transaction.originalID) productID=\(transaction.productID) revocationDate=\(String(describing: transaction.revocationDate))")
                 await transaction.finish()
                 await updateEntitlement()
             case .userCancelled:
-                break
+                print("[StoreManager] purchase cancelled by user")
             case .pending:
-                break
+                print("[StoreManager] purchase pending (e.g. Ask to Buy)")
             @unknown default:
-                break
+                print("[StoreManager] purchase returned unknown result")
             }
         } catch {
+            print("[StoreManager] purchase threw: \(error)")
             errorMessage = error.localizedDescription
         }
     }
@@ -76,6 +78,7 @@ final class StoreManager: ObservableObject {
             try await AppStore.sync()
             await updateEntitlement()
         } catch {
+            print("[StoreManager] restore threw: \(error)")
             errorMessage = error.localizedDescription
         }
     }
@@ -83,16 +86,41 @@ final class StoreManager: ObservableObject {
     // MARK: - Entitlement
 
     func updateEntitlement() async {
-        var purchased = false
-        for await result in Transaction.currentEntitlements {
-            if case .verified(let tx) = result,
-               tx.productID == Self.syncYearlyID,
-               tx.revocationDate == nil {
-                purchased = true
-                break
+        // Transaction.currentEntitlements was suspected, live (2026-07-30, local StoreKit Testing
+        // on macOS), of returning empty immediately after purchase due to eventual-consistency lag
+        // in the local test daemon — tested with up to 5 retries, which did NOT resolve it (all 5
+        // came back empty), so this is not a timing issue; the actual cause is still unresolved
+        // (suspected local StoreKit Testing daemon corruption, not app code — a full reboot was
+        // being tried next). Kept at 2 attempts rather than removed entirely: cheap, harmless, and
+        // still rules out a few-hundred-ms lag without the ~2s worst case the original 5 had.
+        for attempt in 1...2 {
+            var purchased = false
+            var seenAny = false
+            for await result in Transaction.currentEntitlements {
+                switch result {
+                case .verified(let tx):
+                    seenAny = true
+                    print("[StoreManager] currentEntitlements (attempt \(attempt)): verified id=\(tx.id) originalID=\(tx.originalID) productID=\(tx.productID) revocationDate=\(String(describing: tx.revocationDate)) expirationDate=\(String(describing: tx.expirationDate))")
+                    if tx.productID == Self.syncYearlyID, tx.revocationDate == nil {
+                        purchased = true
+                    }
+                case .unverified(let tx, let verificationError):
+                    seenAny = true
+                    print("[StoreManager] currentEntitlements (attempt \(attempt)): UNVERIFIED id=\(tx.id) productID=\(tx.productID) error=\(verificationError)")
+                }
+            }
+            if !seenAny { print("[StoreManager] currentEntitlements (attempt \(attempt)): empty") }
+            if purchased {
+                print("[StoreManager] updateEntitlement -> isSyncPurchased=true (attempt \(attempt))")
+                isSyncPurchased = true
+                return
+            }
+            if attempt < 2 {
+                try? await Task.sleep(for: .milliseconds(400))
             }
         }
-        isSyncPurchased = purchased
+        print("[StoreManager] updateEntitlement -> isSyncPurchased=false (all 2 attempts empty)")
+        isSyncPurchased = false
     }
 
     // MARK: - Live transaction updates
@@ -100,6 +128,7 @@ final class StoreManager: ObservableObject {
     private func observeTransactionUpdates() async {
         for await result in Transaction.updates {
             if case .verified(let tx) = result {
+                print("[StoreManager] Transaction.updates: id=\(tx.id) productID=\(tx.productID) revocationDate=\(String(describing: tx.revocationDate))")
                 await tx.finish()
                 await updateEntitlement()
             }

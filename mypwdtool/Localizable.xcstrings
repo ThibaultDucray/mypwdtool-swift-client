@@ -263,6 +263,9 @@
         }
       }
     },
+    "0 left" : {
+
+    },
     "1 day" : {
 
     },
@@ -321,6 +324,9 @@
           }
         }
       }
+    },
+    "1 left" : {
+
     },
     "2FA secret" : {
       "localizations" : {
@@ -9635,6 +9641,9 @@
         }
       }
     },
+    "View subscription options" : {
+
+    },
     "Weak" : {
       "localizations" : {
         "de" : {
@@ -9870,6 +9879,9 @@
       }
     },
     "You must first leave the synchronization group (switch to this vault, then Settings › Sync › Leave group) before deleting it — otherwise its other devices will be left thinking it's still part of the group." : {
+
+    },
+    "You've already used this device's one-time invite — subscribe to MyPwdTool sync on iOS/macOS, or use the device with which you subscribed to add more devices." : {
 
     },
     "Your vault is encrypted" : {

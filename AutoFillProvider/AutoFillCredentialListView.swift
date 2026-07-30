@@ -10,7 +10,7 @@ struct AutoFillCredentialListView: View {
     @State private var searchText = ""
 
     private var entries: [Entry] {
-        (try? DatabaseManager.shared.fetchAllEntries()) ?? []
+        (try? DatabaseManager.shared.fetchActiveEntries()) ?? []
     }
 
     private var filtered: [Entry] {

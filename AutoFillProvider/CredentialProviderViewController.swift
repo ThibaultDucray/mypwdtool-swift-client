@@ -107,7 +107,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let key     = MasterPasswordManager.shared.key,
             let idStr   = identity.recordIdentifier,
             let entryId = UUID(uuidString: idStr),
-            let entries = try? DatabaseManager.shared.fetchAllEntries(),
+            let entries = try? DatabaseManager.shared.fetchActiveEntries(),
             let entry   = entries.first(where: { $0.id == entryId }),
             let encPwd  = entry.encryptedPassword,
             let pwd     = decryptPassword(encPwd, entry: entry, key: key)

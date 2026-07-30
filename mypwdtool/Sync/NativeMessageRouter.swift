@@ -74,7 +74,7 @@ enum NativeMessageRouter {
             return ["error": "locked"]
         }
         guard let entryID = UUID(uuidString: idString),
-              let entries = try? DatabaseManager.shared.fetchAllEntries(),
+              let entries = try? DatabaseManager.shared.fetchActiveEntries(),
               let entry = entries.first(where: { $0.id == entryID })
         else {
             return ["error": "not_found"]
@@ -125,7 +125,7 @@ enum NativeMessageRouter {
         do {
             if kind == "update",
                let idString = entryIdString, let entryID = UUID(uuidString: idString),
-               let entries = try? DatabaseManager.shared.fetchAllEntries(),
+               let entries = try? DatabaseManager.shared.fetchActiveEntries(),
                var entry = entries.first(where: { $0.id == entryID }) {
                 // Archive the old password into Password History (matching EntryDetailViewModel's
                 // normal save() flow) rather than encryptedPreviousPassword: that field is a
@@ -181,7 +181,7 @@ enum NativeMessageRouter {
     // MARK: - Helpers
 
     private static func entriesMatching(domain: String) -> [Entry] {
-        guard !domain.isEmpty, let entries = try? DatabaseManager.shared.fetchAllEntries() else { return [] }
+        guard !domain.isEmpty, let entries = try? DatabaseManager.shared.fetchActiveEntries() else { return [] }
         let targetDomain = DuplicateDetector.extractDomain(domain) ?? domain.lowercased()
         return entries.filter { entry in
             entry.websites.contains { DuplicateDetector.extractDomain($0) == targetDomain }

@@ -630,6 +630,16 @@ final class DatabaseManager: ObservableObject {
         return entries
     }
 
+    /// `fetchAllEntries()` minus anything in the Bin. This is the single funnel point every
+    /// autofill/extension surface (Chrome native host, Safari extension, AutoFill credential
+    /// provider, QuickType credential store) must go through for matching, credential reveal, and
+    /// update detection — a binned entry is pending permanent deletion and must never be usable
+    /// from any of those paths. Fixed live (2026-07-30) after each surface independently forgot
+    /// this filter; centralized here so a future caller can't repeat that mistake.
+    func fetchActiveEntries() throws -> [Entry] {
+        try fetchAllEntries().filter { $0.deletedAt == nil }
+    }
+
     // MARK: - Password History
 
     func insertPasswordHistory(_ history: PasswordHistoryEntry) throws {

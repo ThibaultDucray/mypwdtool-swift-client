@@ -143,7 +143,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             return ["error": "locked"]
         }
         guard let entryID = UUID(uuidString: idString),
-              let entries = try? DatabaseManager.shared.fetchAllEntries(),
+              let entries = try? DatabaseManager.shared.fetchActiveEntries(),
               let entry = entries.first(where: { $0.id == entryID })
         else {
             return ["error": "not_found"]
@@ -227,7 +227,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         do {
             if kind == "update",
                let idString = entryIdString, let entryID = UUID(uuidString: idString),
-               let entries = try? DatabaseManager.shared.fetchAllEntries(),
+               let entries = try? DatabaseManager.shared.fetchActiveEntries(),
                var entry = entries.first(where: { $0.id == entryID }) {
                 // Same fix as NativeMessageRouter.swift's handleSavePassword — see its comment
                 // for the full explanation (archives into Password History instead of the
@@ -270,7 +270,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     /// the result down to the small dictionary shape the popup needs.
     @MainActor
     private static func entriesMatching(domain: String) -> [Entry] {
-        guard !domain.isEmpty, let entries = try? DatabaseManager.shared.fetchAllEntries() else {
+        guard !domain.isEmpty, let entries = try? DatabaseManager.shared.fetchActiveEntries() else {
             return []
         }
         let targetDomain = extractDomain(domain) ?? domain.lowercased()

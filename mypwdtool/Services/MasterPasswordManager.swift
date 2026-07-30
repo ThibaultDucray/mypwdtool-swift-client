@@ -214,7 +214,7 @@ final class MasterPasswordManager: ObservableObject {
     }
 
     private func populateCredentialStore() {
-        guard let entries = try? DatabaseManager.shared.fetchAllEntries() else { return }
+        guard let entries = try? DatabaseManager.shared.fetchActiveEntries() else { return }
         var identities: [ASPasswordCredentialIdentity] = []
         for entry in entries where entry.entryType == .login && entry.encryptedPassword != nil {
             guard let website = entry.website, !website.isEmpty else { continue }

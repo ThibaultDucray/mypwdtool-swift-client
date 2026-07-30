@@ -657,6 +657,21 @@ final class SyncManager: ObservableObject {
                     payload.passkeyRelyingPartyId = entry.passkeyRelyingPartyId
                     payload.passkeyCredentialId   = dec(entry.encryptedPasskeyCredentialId, field: "passkey_credential_id")
                     payload.passkeyUserHandle     = dec(entry.encryptedPasskeyUserHandle,   field: "passkey_user_handle")
+
+                    // Send the complete history, not just this change — a device that joins the
+                    // group later, or was offline while several password changes happened, would
+                    // otherwise never learn about any change but the most recent one it happened
+                    // to receive live. Well within the relay's 262144-byte message cap even for a
+                    // long history (each entry is a few hundred bytes at most).
+                    if let history = try? DatabaseManager.shared.fetchPasswordHistory(for: entry.id) {
+                        payload.passwordHistory = history.compactMap { h in
+                            guard let pwd = dec(h.encryptedPassword, field: "password") else { return nil }
+                            return SyncPasswordHistoryItem(
+                                id: h.id.uuidString,
+                                changedAt: iso.string(from: h.changedAt),
+                                password: pwd)
+                        }
+                    }
                 }
 
                 let payloadData = try JSONEncoder().encode(payload)
@@ -1035,6 +1050,23 @@ final class SyncManager: ObservableObject {
                     SecurityEventLogger.shared.log(.entryCreated,
                         detail: entry.name, fromDevice: sender)
                     PasswordHealthViewModel.runInBackground()
+                }
+
+                // Merge the sender's full history rather than just this one change, so a device
+                // that joined the group late (or was offline for several password changes) still
+                // ends up with every entry another device already has. INSERT OR IGNORE on the id
+                // (see DatabaseManager.insertPasswordHistory) makes this idempotent against the
+                // same message being re-applied.
+                if let historyItems = payload.passwordHistory {
+                    for item in historyItems {
+                        guard let historyId = UUID(uuidString: item.id),
+                              let encPwd = enc(item.password, field: "password")
+                        else { continue }
+                        let changedAt = iso.date(from: item.changedAt) ?? Date()
+                        try? db.insertPasswordHistory(PasswordHistoryEntry(
+                            id: historyId, entryId: entryId,
+                            encryptedPassword: encPwd, changedAt: changedAt))
+                    }
                 }
             } catch {
                 print("[Sync] upsert failed (DB may be closed): \(error)")

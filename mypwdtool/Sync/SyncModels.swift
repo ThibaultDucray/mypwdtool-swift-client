@@ -75,6 +75,24 @@ enum SyncOp: String, Codable {
     case heartbeat    = "heartbeat"
 }
 
+// MARK: - SyncPasswordHistoryItem
+
+/// One archived past password for an entry, carried inside a `SyncPayload` upsert so a device
+/// that joins the group (or was offline) mid-history gets the full trail, not just whatever it
+/// happened to be connected for. Plaintext in transit like `password`/`previousPassword` — the
+/// whole payload is already sealed under the group's SGK.
+struct SyncPasswordHistoryItem: Codable {
+    var id: String
+    var changedAt: String   // ISO8601
+    var password: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case changedAt = "changed_at"
+        case password
+    }
+}
+
 // MARK: - SyncPayload
 
 /// The payload placed inside the relay ciphertext (plaintext before SGK encryption)
@@ -95,6 +113,10 @@ struct SyncPayload: Codable {
     var websites: [String]?        // multiple URLs; supersedes website when present
     var password: String?
     var previousPassword: String?
+    // Full password history for this entry, so a device joining the group (or catching up after
+    // being offline) gets the complete trail from a single upsert rather than only whatever
+    // individual change messages it happened to receive. See PasswordHistoryEntry.
+    var passwordHistory: [SyncPasswordHistoryItem]?
     var note: String?
     var cardNumber: String?
     var cardExpiry: String?
@@ -137,6 +159,7 @@ struct SyncPayload: Codable {
         case updatedAt      = "updated_at"
         case name, username, website, websites, password, note
         case previousPassword = "previous_password"
+        case passwordHistory  = "password_history"
         case cardNumber     = "card_number"
         case cardExpiry     = "card_expiry"
         case cardCVV        = "card_cvv"

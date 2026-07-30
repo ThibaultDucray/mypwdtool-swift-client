@@ -45,7 +45,8 @@ final class MasterPasswordManager: ObservableObject {
         NotificationCenter.default.addObserver(
             forName: .databaseDidOpen, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.loadSettings() }
+            guard let self else { return }
+            Task { @MainActor in self.loadSettings() }
         }
         loadSettings()
     }
@@ -234,8 +235,12 @@ final class MasterPasswordManager: ObservableObject {
         expiryTimer?.invalidate()
         let interval = TimeInterval(biometricExpiryHours) * 3600
         expiryTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
-            // Same non-isolated-closure friction as the .databaseDidOpen observer in init().
-            Task { @MainActor in self?.lock() }
+            // Same non-isolated-closure friction as the .databaseDidOpen observer in init(). A
+            // weak `self` captured a second time inside the nested Task is a mutable capture
+            // across concurrency domains, which Swift 6 rejects — resolve it once to a strong,
+            // immutable local first (Swift 6 language mode error, reported live 2026-07-30).
+            guard let self else { return }
+            Task { @MainActor in self.lock() }
         }
     }
 

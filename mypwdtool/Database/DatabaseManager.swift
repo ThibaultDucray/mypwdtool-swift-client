@@ -643,8 +643,11 @@ final class DatabaseManager: ObservableObject {
     // MARK: - Password History
 
     func insertPasswordHistory(_ history: PasswordHistoryEntry) throws {
+        // OR IGNORE: sync re-sends the full history on every upsert (see SyncManager.applyPayload)
+        // so the same id can legitimately arrive more than once — a plain INSERT would throw on
+        // the primary-key collision instead of silently no-opping.
         let sql = """
-        INSERT INTO password_history (id, entry_id, encrypted_password, changed_at)
+        INSERT OR IGNORE INTO password_history (id, entry_id, encrypted_password, changed_at)
         VALUES (?,?,?,?);
         """
         var stmt: OpaquePointer?

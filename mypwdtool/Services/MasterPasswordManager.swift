@@ -7,6 +7,10 @@ import LocalAuthentication
 // MARK: - MasterPasswordManager
 
 /// Holds the vault's DEK in memory. Never persists the master password or DEK.
+/// Same reasoning as `DatabaseManager`'s own `@MainActor` (2026-07-29) — this class touches
+/// `DatabaseManager.shared` directly in several places, so the same compiler-enforced guarantee
+/// applies here.
+@MainActor
 final class MasterPasswordManager: ObservableObject {
 
     static let shared = MasterPasswordManager()
@@ -34,10 +38,14 @@ final class MasterPasswordManager: ObservableObject {
         // singleton construction (the line below, before this fix) `DatabaseManager` isn't open
         // yet, so `loadSettings()` always silently fell back to defaults and nothing ever
         // reloaded it afterward on an ordinary launch.
+        // NotificationCenter's callback closure isn't itself @MainActor-isolated as far as the
+        // compiler is concerned, even with queue: .main guaranteeing it actually runs on the
+        // main thread at runtime — a known friction point with this kind of legacy,
+        // concurrency-unaware callback API. Hop explicitly rather than fight it.
         NotificationCenter.default.addObserver(
             forName: .databaseDidOpen, object: nil, queue: .main
         ) { [weak self] _ in
-            self?.loadSettings()
+            Task { @MainActor in self?.loadSettings() }
         }
         loadSettings()
     }
@@ -226,7 +234,8 @@ final class MasterPasswordManager: ObservableObject {
         expiryTimer?.invalidate()
         let interval = TimeInterval(biometricExpiryHours) * 3600
         expiryTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
-            self?.lock()
+            // Same non-isolated-closure friction as the .databaseDidOpen observer in init().
+            Task { @MainActor in self?.lock() }
         }
     }
 

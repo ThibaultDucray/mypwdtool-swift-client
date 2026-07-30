@@ -229,7 +229,15 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                let idString = entryIdString, let entryID = UUID(uuidString: idString),
                let entries = try? DatabaseManager.shared.fetchAllEntries(),
                var entry = entries.first(where: { $0.id == entryID }) {
-                entry.encryptedPreviousPassword = entry.encryptedPassword
+                // Same fix as NativeMessageRouter.swift's handleSavePassword — see its comment
+                // for the full explanation (archives into Password History instead of the
+                // ephemeral encryptedPreviousPassword slot, which was both a UX bug — a synced
+                // password change showed up as a spurious "Previous" row instead of a normal
+                // Password History entry — and a correctness bug, since AAD is field-name-bound).
+                if let oldEncrypted = entry.encryptedPassword {
+                    let hist = PasswordHistoryEntry(entryId: entry.id, encryptedPassword: oldEncrypted)
+                    try? DatabaseManager.shared.insertPasswordHistory(hist)
+                }
                 entry.encryptedPassword = try CryptoManager.encrypt(password, key: key,
                     aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
                 entry.updatedAt = Date()
@@ -350,6 +358,7 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         return parts.suffix(2).joined(separator: ".")
     }
 
+    @MainActor
     private static func decryptPassword(_ blob: String, entry: Entry, key: SymmetricKey) -> String? {
         guard let vaultID = DatabaseManager.shared.vaultID else { return nil }
         return try? CryptoManager.decrypt(blob, key: key,

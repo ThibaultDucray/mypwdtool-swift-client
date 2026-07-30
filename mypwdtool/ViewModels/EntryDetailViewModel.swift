@@ -22,7 +22,6 @@ final class EntryDetailViewModel: ObservableObject {
     @Published var username: String = ""
     @Published var websites: [String] = [""]       // at least one row, can be empty string
     @Published var password: String = ""
-    @Published var previousPassword: String = ""   // password-change helper
     @Published var note: String = ""
     @Published var entryType: EntryType = .login
 
@@ -45,7 +44,6 @@ final class EntryDetailViewModel: ObservableObject {
 
     // UI State
     @Published var showPassword: Bool = false
-    @Published var showPreviousPassword: Bool = false
     @Published var showCVV: Bool = false
     @Published var showCardPin: Bool = false
     @Published var generatedPassword: String = ""
@@ -147,11 +145,7 @@ final class EntryDetailViewModel: ObservableObject {
         entryType = entry.entryType
 
         password         = (try? entry.encryptedPassword.flatMap         { try decryptField($0, entry: entry, field: "password",          key: key) }) ?? ""
-        let rawPreviousPassword = (try? entry.encryptedPreviousPassword.flatMap { try decryptField($0, entry: entry, field: "previous_password", key: key) }) ?? ""
-        // Auto-expire previous password after 24 hours
-        let expired = Date().timeIntervalSince(entry.updatedAt) > 86_400
-        previousPassword = (expired && !rawPreviousPassword.isEmpty) ? "" : rawPreviousPassword
-        if expired { showPreviousPassword = false }
+        migrateLegacyPreviousPassword(entry, key: key)
         note             = (try? entry.encryptedNote.flatMap             { try decryptField($0, entry: entry, field: "note",              key: key) }) ?? ""
         cardNumber       = (try? entry.encryptedCardNumber.flatMap       { try decryptField($0, entry: entry, field: "card_number",       key: key) }) ?? ""
         cardExpiry       = (try? entry.encryptedCardExpiry.flatMap       { try decryptField($0, entry: entry, field: "card_expiry",       key: key) }) ?? ""
@@ -175,6 +169,34 @@ final class EntryDetailViewModel: ObservableObject {
         if !totpSecret.isEmpty { startTOTPTimer() }
     }
 
+    /// One-time cleanup for the now-removed "Previous password" quick-change feature (2026-07-30)
+    /// — `encryptedPreviousPassword` used to be a short-lived, interactive undo helper; Password
+    /// History replaces its purpose more robustly (multiple entries, not just one ephemeral
+    /// slot), so the whole UI around it is gone. Any entry that still carries a legacy value here
+    /// (from before this removal, or from a not-yet-updated device that pre-dates the extension
+    /// fix — see NativeMessageRouter.swift's own history) gets that value migrated into Password
+    /// History instead of just silently discarded, then the field is cleared so this only runs
+    /// once per entry.
+    private func migrateLegacyPreviousPassword(_ entry: Entry, key: SymmetricKey) {
+        guard let encrypted = entry.encryptedPreviousPassword,
+              let decrypted = try? decryptField(encrypted, entry: entry, field: "previous_password", key: key),
+              !decrypted.isEmpty,
+              let vaultID = db.vaultID
+        else { return }
+        // password_history rows are always decrypted under field "password" (see
+        // loadPasswordHistory) — re-encrypt under that AAD rather than carrying over the
+        // "previous_password"-AAD ciphertext as-is, which would just recreate the exact
+        // AAD-mismatch bug this whole cleanup exists to get rid of.
+        guard let reEncrypted = try? CryptoManager.encrypt(decrypted, key: key,
+            aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
+        else { return }
+        let hist = PasswordHistoryEntry(entryId: entry.id, encryptedPassword: reEncrypted)
+        try? db.insertPasswordHistory(hist)
+        var cleared = entry
+        cleared.encryptedPreviousPassword = nil
+        try? db.updateEntry(cleared)
+    }
+
     // MARK: - Save
 
     func save() {
@@ -196,7 +218,6 @@ final class EntryDetailViewModel: ObservableObject {
             if case .edit(let existing) = mode { targetID = existing.id } else { targetID = UUID() }
 
             let encPassword         = try encryptFieldIfNotEmpty(password,         entryID: targetID, vaultID: vaultID, field: "password",          key: key)
-            let encPreviousPassword = try encryptFieldIfNotEmpty(previousPassword, entryID: targetID, vaultID: vaultID, field: "previous_password",  key: key)
             let encNote             = try encryptFieldIfNotEmpty(note,             entryID: targetID, vaultID: vaultID, field: "note",               key: key)
             let encCardNumber       = try encryptFieldIfNotEmpty(cardNumber,       entryID: targetID, vaultID: vaultID, field: "card_number",        key: key)
             let encCardExpiry       = try encryptFieldIfNotEmpty(cardExpiry,       entryID: targetID, vaultID: vaultID, field: "card_expiry",        key: key)
@@ -221,7 +242,6 @@ final class EntryDetailViewModel: ObservableObject {
                     username: nullIfEmpty(username),
                     websites: cleanWebsites,
                     encryptedPassword: encPassword,
-                    encryptedPreviousPassword: encPreviousPassword,
                     encryptedNote: encNote,
                     encryptedCardNumber: encCardNumber,
                     encryptedCardExpiry: encCardExpiry,
@@ -255,7 +275,6 @@ final class EntryDetailViewModel: ObservableObject {
                 updated.username                    = nullIfEmpty(username)
                 updated.websites                    = cleanWebsites
                 updated.encryptedPassword           = encPassword
-                updated.encryptedPreviousPassword   = encPreviousPassword
                 updated.encryptedNote               = encNote
                 updated.encryptedCardNumber         = encCardNumber
                 updated.encryptedCardExpiry         = encCardExpiry
@@ -272,6 +291,12 @@ final class EntryDetailViewModel: ObservableObject {
                 SyncManager.shared.enqueueUpsert(updated)
                 SecurityEventLogger.shared.log(.entryUpdated, detail: updated.name)
                 savedEntryID = existing.id
+                // save() itself just inserted a password_history row above (when the password
+                // actually changed) but never refreshed the @Published passwordHistory array
+                // that drives the "Password history" button's visibility — it only picked up
+                // the change later via the external-refresh path (.databaseDidOpen), which
+                // needed navigating away and back to re-trigger. Observed live (2026-07-29).
+                loadPasswordHistory(entryId: existing.id)
             }
 
             isSaved = true
@@ -279,24 +304,6 @@ final class EntryDetailViewModel: ObservableObject {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-
-    // MARK: - Password change helper
-
-    /// Moves the current password into the "previous password" slot and clears
-    /// the password field so the user can type or generate the new one.
-    func initiatePasswordChange() {
-        guard !password.isEmpty else { return }
-        previousPassword = password
-        password = ""
-        showPreviousPassword = false
-    }
-
-    func cancelPasswordChange() {
-        // Restore original password only if the user hasn't typed a new one yet
-        if password.isEmpty { password = previousPassword }
-        previousPassword = ""
-        showPreviousPassword = false
     }
 
     // MARK: - Website helpers

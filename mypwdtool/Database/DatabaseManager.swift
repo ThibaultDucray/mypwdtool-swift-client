@@ -27,6 +27,17 @@ enum DatabaseError: LocalizedError {
 
 // MARK: - DatabaseManager
 
+/// Every method touches the single shared `sqlite3` connection with no internal locking of its
+/// own — safety has always depended on every caller happening to already be on the main actor
+/// (SwiftUI views/view models by default, SyncManager and NativeMessageRouter explicitly
+/// @MainActor, FaviconService/PasswordHealthViewModel's background work hopping back via
+/// `MainActor.run` before touching this). That was convention, not compiler-enforced — nothing
+/// stopped a future `Task.detached`/`DispatchQueue.global` call from reintroducing a genuine
+/// data race. Formalized as `@MainActor` (2026-07-29) after finding and fixing the analogous bug
+/// in the Kotlin port (VaultDatabase, unsynchronized, hit by the new Chrome-extension socket
+/// server's background threads) — this annotation makes the same class of bug a compile error
+/// here instead of a live one.
+@MainActor
 final class DatabaseManager: ObservableObject {
 
     static let shared = DatabaseManager()

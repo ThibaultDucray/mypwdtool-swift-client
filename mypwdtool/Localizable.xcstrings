@@ -1450,6 +1450,7 @@
       }
     },
     "Change" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2473,6 +2474,9 @@
         }
       }
     },
+    "Delete Permanently" : {
+
+    },
     "Delete this entry?" : {
       "localizations" : {
         "de" : {
@@ -3029,6 +3033,7 @@
       }
     },
     "Enter new password" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3294,6 +3299,9 @@
         }
       }
     },
+    "Entry moved to Bin" : {
+
+    },
     "Entry not found in source vault" : {
       "localizations" : {
         "de" : {
@@ -3315,6 +3323,9 @@
           }
         }
       }
+    },
+    "Entry restored from Bin" : {
+
     },
     "Entry updated" : {
       "localizations" : {
@@ -4031,6 +4042,9 @@
           }
         }
       }
+    },
+    "In Bin — deleted %@. Permanently removed after 30 days." : {
+
     },
     "Incorrect password" : {
       "localizations" : {
@@ -6657,6 +6671,9 @@
         }
       }
     },
+    "Permanently delete this entry?" : {
+
+    },
     "Personal" : {
       "localizations" : {
         "de" : {
@@ -6705,6 +6722,7 @@
       }
     },
     "Previous" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7101,6 +7119,9 @@
           }
         }
       }
+    },
+    "Restore" : {
+
     },
     "Restore purchase" : {
       "localizations" : {
@@ -7791,6 +7812,7 @@
       }
     },
     "Start password change: moves current password to 'Previous' slot" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

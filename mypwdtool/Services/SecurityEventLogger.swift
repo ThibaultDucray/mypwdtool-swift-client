@@ -6,7 +6,13 @@ import Foundation
 /// Never syncs, never exports in cleartext.
 /// When the DB is read-only (AutoFill extensions), events are buffered in
 /// AppGroup.defaults and flushed the next time the main app unlocks.
-/// Nonisolated — safe to call from any synchronous context.
+/// `@MainActor` (2026-07-29, following DatabaseManager's own — see its doc comment): every
+/// method here touches `DatabaseManager.shared`, so it inherits the same requirement. This is
+/// each *process's own* main actor, not a cross-process concept — the Safari/AutoFill extension
+/// targets are separate processes with their own main thread, and their own callers (mainly
+/// UI-driven, e.g. CredentialProviderViewController) are expected to already be on it, same as
+/// the main app's SwiftUI views are on theirs.
+@MainActor
 final class SecurityEventLogger {
 
     static let shared = SecurityEventLogger()

@@ -193,7 +193,6 @@ struct EntryDetailView: View {
     private var loginSections: some View {
         FieldSection {
             passwordRow
-            if !viewModel.previousPassword.isEmpty { previousPasswordRow }
             HStack(spacing: 12) {
                 if !showTOTPSection {
                     Button { showTOTPSection = true } label: {
@@ -213,18 +212,7 @@ struct EntryDetailView: View {
                 }
             }
         } header: {
-            HStack {
-                Text("Password")
-                Spacer()
-                if !viewModel.isNewEntry && !viewModel.password.isEmpty {
-                    Button { viewModel.initiatePasswordChange() } label: {
-                        Label("Change", systemImage: "arrow.trianglehead.clockwise.rotate.90")
-                            .font(.caption).labelStyle(.iconOnly).foregroundStyle(Color.accentColor)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Start password change: moves current password to 'Previous' slot")
-                }
-            }
+            Text("Password")
         }
         if showTOTPSection { totpSection }
         if showPasskeySection { passkeySection }
@@ -245,11 +233,9 @@ struct EntryDetailView: View {
     private var passwordRow: some View {
         valueRow("Password") {
             if viewModel.showPassword {
-                TextField("", text: $viewModel.password,
-                          prompt: Text(viewModel.previousPassword.isEmpty ? "" : "Enter new password"))
+                TextField("", text: $viewModel.password)
             } else {
-                SecureField("", text: $viewModel.password,
-                            prompt: Text(viewModel.previousPassword.isEmpty ? "" : "Enter new password"))
+                SecureField("", text: $viewModel.password)
             }
             Spacer()
             Button {
@@ -267,37 +253,6 @@ struct EntryDetailView: View {
             .buttonStyle(.plain)
             Button { showPasswordGenerator = true } label: {
                 Image(systemName: "dice").foregroundStyle(Color.accentColor)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    @ViewBuilder
-    private var previousPasswordRow: some View {
-        valueRow("Previous") {
-            if viewModel.showPreviousPassword {
-                TextField("", text: $viewModel.previousPassword)
-                    .foregroundStyle(.secondary)
-            } else {
-                SecureField("", text: $viewModel.previousPassword)
-            }
-            Spacer()
-            Button {
-                if !viewModel.showPreviousPassword {
-                    SecurityEventLogger.shared.log(.passwordRevealed, detail: "\(viewModel.name) (previous)")
-                }
-                viewModel.showPreviousPassword.toggle()
-            } label: {
-                Image(systemName: viewModel.showPreviousPassword ? "eye.slash" : "eye")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            Button { triggerCopy(id: "prevPassword") { viewModel.copyToClipboard(viewModel.previousPassword) } } label: {
-                copyButtonIcon(id: "prevPassword")
-            }
-            .buttonStyle(.plain)
-            Button { viewModel.cancelPasswordChange() } label: {
-                Image(systemName: "xmark.circle").foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
         }
@@ -973,7 +928,6 @@ private struct _DirtyTrackingModifier: ViewModifier {
             .onChange(of: viewModel.username)         { _, _ in markDirty() }
             .onChange(of: viewModel.websites)         { _, _ in markDirty() }
             .onChange(of: viewModel.password)         { _, _ in markDirty(); viewModel.passwordFieldChanged() }
-            .onChange(of: viewModel.previousPassword) { _, _ in markDirty() }
             .onChange(of: viewModel.note)             { _, _ in markDirty() }
             .onChange(of: viewModel.cardNumber)       { _, _ in markDirty() }
             .onChange(of: viewModel.cardExpiry)       { _, _ in markDirty() }

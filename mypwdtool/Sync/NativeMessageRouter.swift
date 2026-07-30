@@ -127,7 +127,22 @@ enum NativeMessageRouter {
                let idString = entryIdString, let entryID = UUID(uuidString: idString),
                let entries = try? DatabaseManager.shared.fetchAllEntries(),
                var entry = entries.first(where: { $0.id == entryID }) {
-                entry.encryptedPreviousPassword = entry.encryptedPassword
+                // Archive the old password into Password History (matching EntryDetailViewModel's
+                // normal save() flow) rather than encryptedPreviousPassword: that field is a
+                // short-lived, interactive "start password change" undo helper (auto-expires
+                // after 24h — see MasterPasswordManager/EntryDetailViewModel), not a permanent
+                // record. Using it here made a remote password change show up in the UI as a
+                // spurious "Previous" row indefinitely, instead of a normal Password History
+                // entry like every other edit — reported live (2026-07-29). It was also a
+                // correctness bug on its own: AAD is bound to the field name, so moving ciphertext
+                // into a differently-named field without re-encrypting left it permanently
+                // undecryptable, silently poisoning every future sync attempt for the entry. Not
+                // touching encryptedPreviousPassword at all sidesteps that whole class of bug
+                // rather than just re-encrypting correctly (an earlier, more complicated fix).
+                if let oldEncrypted = entry.encryptedPassword {
+                    let hist = PasswordHistoryEntry(entryId: entry.id, encryptedPassword: oldEncrypted)
+                    try? DatabaseManager.shared.insertPasswordHistory(hist)
+                }
                 entry.encryptedPassword = try CryptoManager.encrypt(password, key: key,
                     aad: CryptoManager.aad(vaultID: vaultID, entryID: entry.id, fieldName: "password"))
                 entry.updatedAt = Date()

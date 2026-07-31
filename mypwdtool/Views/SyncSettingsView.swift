@@ -203,6 +203,13 @@ struct SyncSettingsView: View {
                         peerRow(peer)
                     }
                 }
+            } footer: {
+                // Peer discovery relies on short-polling, not a push notification — a device
+                // that just joined only becomes visible here once this device's own next poll
+                // happens to pick up its announcement, up to a full poll interval away (60s on
+                // macOS, 120s on iOS) worst case. Reported live (2026-07-31) as "didn't appear"
+                // when checked before that window elapsed.
+                Text("A newly added device can take up to a minute to appear here.")
             }
 
             FieldSection {

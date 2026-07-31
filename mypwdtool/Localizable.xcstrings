@@ -3,12 +3,6 @@
   "strings" : {
     "" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ""
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16,6 +10,12 @@
           }
         },
         "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        },
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : ""
@@ -47,12 +47,6 @@
     },
     "\"%@\" hasn't synced in a while — switch to it to catch up" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"%@\" ne s'est pas synchronisé depuis un moment — passez sur ce coffre pour qu'il se remette à jour"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -63,6 +57,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%@\" no se ha sincronizado en un tiempo — cambia a él para que se ponga al día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" ne s'est pas synchronisé depuis un moment — passez sur ce coffre pour qu'il se remette à jour"
           }
         }
       }
@@ -113,16 +113,16 @@
     },
     "%@ is accepted every %lld hours in between." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is accepted every %2$lld hours in between."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ wird zwischendurch alle %2$lld Stunden akzeptiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is accepted every %2$lld hours in between."
           }
         },
         "es" : {
@@ -335,12 +335,6 @@
     },
     "%lld vaults haven't synced in a while — switch to them to catch up" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld coffres ne se sont pas synchronisés depuis un moment — passez dessus pour qu'ils se remettent à jour"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -352,17 +346,17 @@
             "state" : "translated",
             "value" : "%lld cofres no se han sincronizado en un tiempo — cambia a ellos para que se pongan al día"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld coffres ne se sont pas synchronisés depuis un moment — passez dessus pour qu'ils se remettent à jour"
+          }
         }
       }
     },
     "%lld vaults need sync" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld coffres doivent être synchronisés"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -373,6 +367,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld cofres necesitan sincronizarse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld coffres doivent être synchronisés"
           }
         }
       }
@@ -435,12 +435,6 @@
     },
     "0 left" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "0 restant"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -452,17 +446,17 @@
             "state" : "translated",
             "value" : "0 restante"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 restant"
+          }
         }
       }
     },
     "1 day" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 jour"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -473,6 +467,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 jour"
           }
         }
       }
@@ -535,12 +535,6 @@
     },
     "1 left" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 restant"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -551,6 +545,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 restante"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 restant"
           }
         }
       }
@@ -576,6 +576,9 @@
           }
         }
       }
+    },
+    "A newly added device can take up to a minute to appear here." : {
+
     },
     "A revocation message will be sent to all devices. If %@ is online, it will delete its vault contents and leave the sync group. This cannot be undone." : {
       "localizations" : {
@@ -2689,12 +2692,6 @@
     },
     "Delete Permanently" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer définitivement"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2705,6 +2702,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar permanentemente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement"
           }
         }
       }
@@ -2805,12 +2808,6 @@
     },
     "Device left sync group" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'appareil a quitté le groupe de synchronisation"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2821,6 +2818,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dispositivo abandonó el grupo de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'appareil a quitté le groupe de synchronisation"
           }
         }
       }
@@ -3529,12 +3532,6 @@
     },
     "Entry moved to Bin" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrée déplacée vers la Corbeille"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3545,6 +3542,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrada movida a la Papelera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée déplacée vers la Corbeille"
           }
         }
       }
@@ -3573,12 +3576,6 @@
     },
     "Entry restored from Bin" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrée restaurée depuis la Corbeille"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3589,6 +3586,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrada restaurada desde la Papelera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée restaurée depuis la Corbeille"
           }
         }
       }
@@ -3791,12 +3794,6 @@
     },
     "Face ID/Touch ID can unlock the app between master-password prompts, but never later than the master password requirement above — once that period elapses, you must type the password again." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Face ID/Touch ID peut déverrouiller l'application entre les demandes de mot de passe maître, mais jamais au-delà du délai défini ci-dessus — une fois cette période écoulée, vous devez retaper le mot de passe."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3807,6 +3804,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Face ID/Touch ID puede desbloquear la aplicación entre solicitudes de la contraseña maestra, pero nunca más allá del plazo definido arriba — una vez transcurrido ese período, deberá volver a escribir la contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID/Touch ID peut déverrouiller l'application entre les demandes de mot de passe maître, mais jamais au-delà du délai défini ci-dessus — une fois cette période écoulée, vous devez retaper le mot de passe."
           }
         }
       }
@@ -3913,12 +3916,6 @@
     },
     "Force delete (peers won't be notified)" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forcer la suppression (les autres appareils ne seront pas informés)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3929,6 +3926,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forzar eliminación (los demás dispositivos no serán notificados)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forcer la suppression (les autres appareils ne seront pas informés)"
           }
         }
       }
@@ -4125,12 +4128,6 @@
     },
     "Hasn't synced in a while" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas synchronisé depuis un moment"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4141,6 +4138,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No sincronizado en un tiempo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas synchronisé depuis un moment"
           }
         }
       }
@@ -4371,12 +4374,6 @@
     },
     "In Bin — deleted %@. Permanently removed after 30 days." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans la Corbeille — supprimée le %@. Suppression définitive après 30 jours."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4387,6 +4384,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En la Papelera — eliminada el %@. Se elimina permanentemente después de 30 días."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la Corbeille — supprimée le %@. Suppression définitive après 30 jours."
           }
         }
       }
@@ -4753,12 +4756,6 @@
     },
     "Its source code is public and can be reviewed at [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Son code source est public et peut être consulté sur [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4769,6 +4766,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su código fuente es público y puede consultarse en [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son code source est public et peut être consulté sur [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)."
           }
         }
       }
@@ -5249,12 +5252,6 @@
     },
     "Master password is required every %lld days." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le mot de passe maître est requis tous les %lld jours."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5266,17 +5263,17 @@
             "state" : "translated",
             "value" : "Se requiere la contraseña maestra cada %lld días."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe maître est requis tous les %lld jours."
+          }
         }
       }
     },
     "Master password is required every day." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le mot de passe maître est requis chaque jour."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5287,6 +5284,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se requiere la contraseña maestra todos los días."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe maître est requis chaque jour."
           }
         }
       }
@@ -5409,12 +5412,6 @@
     },
     "My iPad" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mon iPad"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5425,6 +5422,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mi iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon iPad"
           }
         }
       }
@@ -5459,12 +5462,6 @@
     },
     "My Mac" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mon Mac"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5475,6 +5472,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mi Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon Mac"
           }
         }
       }
@@ -5547,12 +5550,6 @@
     },
     "MyPwdTool" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MyPwdTool"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5560,6 +5557,12 @@
           }
         },
         "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool"
+          }
+        },
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "MyPwdTool"
@@ -7103,12 +7106,6 @@
     },
     "Permanently delete this entry?" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer définitivement cette entrée ?"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7119,6 +7116,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Eliminar esta entrada permanentemente?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement cette entrée ?"
           }
         }
       }
@@ -7147,12 +7150,6 @@
     },
     "PIN" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PIN"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7160,6 +7157,12 @@
           }
         },
         "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN"
+          }
+        },
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "PIN"
@@ -7219,12 +7222,6 @@
     },
     "Quit" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitter"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7235,6 +7232,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter"
           }
         }
       }
@@ -7501,12 +7504,6 @@
     },
     "Require %@ every" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exiger %@ toutes les"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7518,17 +7515,17 @@
             "state" : "translated",
             "value" : "Requerir %@ cada"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exiger %@ toutes les"
+          }
         }
       }
     },
     "Require master password every" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exiger le mot de passe maître toutes les"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7539,6 +7536,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requerir la contraseña maestra cada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exiger le mot de passe maître toutes les"
           }
         }
       }
@@ -7595,12 +7598,6 @@
     },
     "Restore" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurer"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7611,6 +7608,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restaurar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer"
           }
         }
       }
@@ -8151,12 +8154,6 @@
     },
     "Show MyPwdTool" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher MyPwdTool"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8167,6 +8164,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar MyPwdTool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher MyPwdTool"
           }
         }
       }
@@ -8596,12 +8599,6 @@
     },
     "Switch to this vault so it can catch up on sync traffic from its other devices." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passez sur ce coffre pour qu'il rattrape le trafic de synchronisation de ses autres appareils."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8612,6 +8609,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambia a este cofre para que se ponga al día con el tráfico de sincronización de sus otros dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passez sur ce coffre pour qu'il rattrape le trafic de synchronisation de ses autres appareils."
           }
         }
       }
@@ -8730,12 +8733,6 @@
     },
     "Sync key rotated" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clé de synchronisation renouvelée"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8747,17 +8744,17 @@
             "state" : "translated",
             "value" : "Clave de sincronización renovada"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé de synchronisation renouvelée"
+          }
         }
       }
     },
     "Sync message lost (undecryptable)" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message de synchronisation perdu (indéchiffrable)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8768,6 +8765,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensaje de sincronización perdido (indescifrable)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message de synchronisation perdu (indéchiffrable)"
           }
         }
       }
@@ -8824,28 +8827,28 @@
     },
     "Syncing %lld/%lld entries…" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Syncing %1$lld/%2$lld entries…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisation de %1$lld/%2$lld entrées…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronisiere %1$lld/%2$lld Einträge…"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Syncing %1$lld/%2$lld entries…"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sincronizando %1$lld/%2$lld entradas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisation de %1$lld/%2$lld entrées…"
           }
         }
       }
@@ -9030,12 +9033,6 @@
     },
     "The relay server is [open source](https://github.com/ThibaultDucray/e2eerelay) — the code that routes your encrypted sync traffic can be independently reviewed." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le serveur relais est [open source](https://github.com/ThibaultDucray/e2eerelay) — le code qui achemine votre trafic de synchronisation chiffré peut être vérifié de manière indépendante."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9046,6 +9043,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor de retransmisión es [de código abierto](https://github.com/ThibaultDucray/e2eerelay) — el código que enruta su tráfico de sincronización cifrado puede revisarse de forma independiente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur relais est [open source](https://github.com/ThibaultDucray/e2eerelay) — le code qui achemine votre trafic de synchronisation chiffré peut être vérifié de manière indépendante."
           }
         }
       }
@@ -10213,12 +10216,6 @@
     },
     "View subscription options" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voir les options d'abonnement"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10229,6 +10226,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver opciones de suscripción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les options d'abonnement"
           }
         }
       }
@@ -10469,12 +10472,6 @@
     },
     "You must first leave the synchronization group (switch to this vault, then Settings › Sync › Leave group) before deleting it — otherwise its other devices will be left thinking it's still part of the group." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous devez d'abord quitter le groupe de synchronisation (passez sur ce coffre, puis Réglages › Synchronisation › Quitter le groupe) avant de le supprimer — sinon ses autres appareils continueront de croire qu'il fait toujours partie du groupe."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10486,17 +10483,17 @@
             "state" : "translated",
             "value" : "Primero debe abandonar el grupo de sincronización (cambie a este cofre y luego vaya a Ajustes › Sincronización › Abandonar grupo) antes de eliminarlo — de lo contrario, sus otros dispositivos seguirán pensando que todavía forma parte del grupo."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous devez d'abord quitter le groupe de synchronisation (passez sur ce coffre, puis Réglages › Synchronisation › Quitter le groupe) avant de le supprimer — sinon ses autres appareils continueront de croire qu'il fait toujours partie du groupe."
+          }
         }
       }
     },
     "You've already used this device's one-time invite — subscribe to MyPwdTool sync on iOS/macOS, or use the device with which you subscribed to add more devices." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez déjà utilisé l'invitation unique de cet appareil — abonnez-vous à la synchronisation MyPwdTool sur iOS/macOS, ou utilisez l'appareil avec lequel vous vous êtes abonné pour ajouter d'autres appareils."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10507,6 +10504,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya has utilizado la invitación única de este dispositivo — suscríbete a la sincronización de MyPwdTool en iOS/macOS, o utiliza el dispositivo con el que te suscribiste para añadir más dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez déjà utilisé l'invitation unique de cet appareil — abonnez-vous à la synchronisation MyPwdTool sur iOS/macOS, ou utilisez l'appareil avec lequel vous vous êtes abonné pour ajouter d'autres appareils."
           }
         }
       }

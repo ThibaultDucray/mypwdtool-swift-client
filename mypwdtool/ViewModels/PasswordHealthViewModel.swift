@@ -59,9 +59,13 @@ final class PasswordHealthViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
 
             let db = DatabaseManager.shared
+            // A Bin (soft-deleted) entry is pending permanent deletion and shouldn't be
+            // flagged as weak/reused/breached — same reasoning as excluding it from
+            // extensions/AutoFill (see DatabaseManager.fetchActiveEntries()). Reported live
+            // (2026-07-31).
             guard let key     = MasterPasswordManager.shared.key,
                   let vaultID = db.vaultID,
-                  let entries = try? db.fetchAllEntries().filter({ $0.entryType == .login })
+                  let entries = try? db.fetchActiveEntries().filter({ $0.entryType == .login })
             else { return }
             let rotationDates = db.fetchLatestPasswordChangeDates()
             let capturedVaultID = vaultID   // snapshot — validate before writing
@@ -93,7 +97,7 @@ final class PasswordHealthViewModel: ObservableObject {
         let records = db.fetchAllAuditRecords()
         guard !records.isEmpty else { return }
 
-        let entries  = (try? db.fetchAllEntries()) ?? []
+        let entries  = (try? db.fetchActiveEntries()) ?? []
         let entryMap = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
 
         issues = records.compactMap { record -> PasswordIssue? in
@@ -128,7 +132,7 @@ final class PasswordHealthViewModel: ObservableObject {
         let db = DatabaseManager.shared
         guard let key     = MasterPasswordManager.shared.key,
               let vaultID = db.vaultID,
-              let entries = try? db.fetchAllEntries().filter({ $0.entryType == .login })
+              let entries = try? db.fetchActiveEntries().filter({ $0.entryType == .login })
         else {
             isLoading    = false
             isRefreshing = false
@@ -205,7 +209,7 @@ final class PasswordHealthViewModel: ObservableObject {
         let db = DatabaseManager.shared
         guard let key    = MasterPasswordManager.shared.key,
               let vaultID = db.vaultID,
-              let allEntries = try? db.fetchAllEntries() else { return }
+              let allEntries = try? db.fetchActiveEntries() else { return }
 
         // Build entry lookup once — O(1) per issue
         let entryMap = Dictionary(uniqueKeysWithValues: allEntries.map { ($0.id, $0) })

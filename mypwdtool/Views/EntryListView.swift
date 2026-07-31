@@ -60,6 +60,12 @@ enum SearchScope: String, CaseIterable, Identifiable {
 struct EntryListView: View {
 
     @StateObject private var viewModel = EntryListViewModel()
+    // The cloud icon reads `.isConfigured` directly below — without this subscription, SwiftUI
+    // has no observed @Published dependency telling it to re-render this view when sync is
+    // enabled/disabled, so the icon only updated by coincidence whenever something unrelated
+    // (e.g. selecting a different entry) happened to trigger a re-render. Reported live
+    // (2026-07-31): the icon stayed filled after leaving a sync group / disabling sync.
+    @StateObject private var syncManager = SyncManager.shared
 
     // Two-state selection:
     // listSelection  — what the List visually highlights (may differ briefly during unsaved-changes alert)
@@ -534,7 +540,7 @@ struct EntryListView: View {
             .help("Password Health")
 
             Button { showSyncSettings = true } label: {
-                Image(systemName: SyncManager.shared.isConfigured ? "cloud.fill" : "cloud")
+                Image(systemName: syncManager.isConfigured ? "cloud.fill" : "cloud")
             }
             .help("Sync")
 
@@ -603,7 +609,7 @@ struct EntryListView: View {
             .help("Password Health")
 
             Button { showSyncSettings = true } label: {
-                Image(systemName: SyncManager.shared.isConfigured ? "cloud.fill" : "cloud")
+                Image(systemName: syncManager.isConfigured ? "cloud.fill" : "cloud")
             }
             .help("Sync")
 

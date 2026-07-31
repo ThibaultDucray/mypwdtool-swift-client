@@ -73,6 +73,12 @@ struct FieldSection<Content: View, Header: View, Footer: View>: View {
         self.footer = EmptyView()
     }
 
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) where Header == Text {
+        self.content = content()
+        self.header = Text(titleKey)
+        self.footer = footer()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header

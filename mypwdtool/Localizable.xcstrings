@@ -2,7 +2,26 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        }
+      }
     },
     "·" : {
       "localizations" : {
@@ -27,13 +46,70 @@
       }
     },
     "\"%@\" hasn't synced in a while — switch to it to catch up" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" ne s'est pas synchronisé depuis un moment — passez sur ce coffre pour qu'il se remette à jour"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" wurde seit einiger Zeit nicht synchronisiert — wechseln Sie dazu, damit es aufholen kann"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" no se ha sincronizado en un tiempo — cambia a él para que se ponga al día"
+          }
+        }
+      }
     },
     "\"%@\" is part of a sync group" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" ist Teil einer Synchronisierungsgruppe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" forma parte de un grupo de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" fait partie d'un groupe de synchronisation"
+          }
+        }
+      }
     },
     "\"%@\" needs sync" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" muss synchronisiert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" necesita sincronizarse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" doit être synchronisé"
+          }
+        }
+      }
     },
     "%@ is accepted every %lld hours in between." : {
       "localizations" : {
@@ -42,11 +118,48 @@
             "state" : "new",
             "value" : "%1$@ is accepted every %2$lld hours in between."
           }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wird zwischendurch alle %2$lld Stunden akzeptiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se acepta cada %2$lld horas mientras tanto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est accepté toutes les %2$lld heures."
+          }
         }
       }
     },
     "%@ is accepted every hour in between." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird zwischendurch stündlich akzeptiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se acepta cada hora mientras tanto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est accepté toutes les heures."
+          }
+        }
+      }
     },
     "%lld" : {
       "localizations" : {
@@ -99,7 +212,26 @@
       }
     },
     "%lld days" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Tage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld jours"
+          }
+        }
+      }
     },
     "%lld devices in your sync group" : {
       "localizations" : {
@@ -202,10 +334,48 @@
       }
     },
     "%lld vaults haven't synced in a while — switch to them to catch up" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld coffres ne se sont pas synchronisés depuis un moment — passez dessus pour qu'ils se remettent à jour"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Tresore wurden seit einiger Zeit nicht synchronisiert — wechseln Sie zu ihnen, damit sie aufholen können"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cofres no se han sincronizado en un tiempo — cambia a ellos para que se pongan al día"
+          }
+        }
+      }
     },
     "%lld vaults need sync" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld coffres doivent être synchronisés"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Tresore müssen synchronisiert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cofres necesitan sincronizarse"
+          }
+        }
+      }
     },
     "%lld/%lld" : {
       "localizations" : {
@@ -264,10 +434,48 @@
       }
     },
     "0 left" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 restant"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 übrig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 restante"
+          }
+        }
+      }
     },
     "1 day" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 jour"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Tag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 día"
+          }
+        }
+      }
     },
     "1 device in your sync group" : {
       "localizations" : {
@@ -326,7 +534,26 @@
       }
     },
     "1 left" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 restant"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 übrig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 restante"
+          }
+        }
+      }
     },
     "2FA secret" : {
       "localizations" : {
@@ -1458,29 +1685,6 @@
         }
       }
     },
-    "Change" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ändern"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changer"
-          }
-        }
-      }
-    },
     "Change master password" : {
       "localizations" : {
         "de" : {
@@ -2484,7 +2688,26 @@
       }
     },
     "Delete Permanently" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endgültig löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar permanentemente"
+          }
+        }
+      }
     },
     "Delete this entry?" : {
       "localizations" : {
@@ -2581,7 +2804,26 @@
       }
     },
     "Device left sync group" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'appareil a quitté le groupe de synchronisation"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerät hat die Synchronisierungsgruppe verlassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dispositivo abandonó el grupo de sincronización"
+          }
+        }
+      }
     },
     "Device revoked" : {
       "localizations" : {
@@ -3041,29 +3283,6 @@
         }
       }
     },
-    "Enter new password" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neues Passwort eingeben"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingresar nueva contraseña"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrer un nouveau mot de passe"
-          }
-        }
-      }
-    },
     "Enter the password used when the backup was created." : {
       "localizations" : {
         "de" : {
@@ -3309,7 +3528,26 @@
       }
     },
     "Entry moved to Bin" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée déplacée vers la Corbeille"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag in den Papierkorb verschoben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada movida a la Papelera"
+          }
+        }
+      }
     },
     "Entry not found in source vault" : {
       "localizations" : {
@@ -3334,7 +3572,26 @@
       }
     },
     "Entry restored from Bin" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée restaurée depuis la Corbeille"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag aus dem Papierkorb wiederhergestellt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada restaurada desde la Papelera"
+          }
+        }
+      }
     },
     "Entry updated" : {
       "localizations" : {
@@ -3533,7 +3790,26 @@
       }
     },
     "Face ID/Touch ID can unlock the app between master-password prompts, but never later than the master password requirement above — once that period elapses, you must type the password again." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID/Touch ID peut déverrouiller l'application entre les demandes de mot de passe maître, mais jamais au-delà du délai défini ci-dessus — une fois cette période écoulée, vous devez retaper le mot de passe."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID/Touch ID kann die App zwischen den Aufforderungen zur Eingabe des Master-Passworts entsperren, jedoch nie über die oben festgelegte Anforderung hinaus — sobald dieser Zeitraum abgelaufen ist, müssen Sie das Passwort erneut eingeben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID/Touch ID puede desbloquear la aplicación entre solicitudes de la contraseña maestra, pero nunca más allá del plazo definido arriba — una vez transcurrido ese período, deberá volver a escribir la contraseña."
+          }
+        }
+      }
     },
     "Failed to re-encrypt entry data" : {
       "localizations" : {
@@ -3636,7 +3912,26 @@
       }
     },
     "Force delete (peers won't be notified)" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forcer la suppression (les autres appareils ne seront pas informés)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem löschen (andere Geräte werden nicht benachrichtigt)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forzar eliminación (los demás dispositivos no serán notificados)"
+          }
+        }
+      }
     },
     "Found in %lld breach%@" : {
       "localizations" : {
@@ -3829,7 +4124,26 @@
       }
     },
     "Hasn't synced in a while" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas synchronisé depuis un moment"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit einiger Zeit nicht synchronisiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sincronizado en un tiempo"
+          }
+        }
+      }
     },
     "History" : {
       "localizations" : {
@@ -4056,7 +4370,26 @@
       }
     },
     "In Bin — deleted %@. Permanently removed after 30 days." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la Corbeille — supprimée le %@. Suppression définitive après 30 jours."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Papierkorb — gelöscht am %@. Wird nach 30 Tagen endgültig entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la Papelera — eliminada el %@. Se elimina permanentemente después de 30 días."
+          }
+        }
+      }
     },
     "Incorrect password" : {
       "localizations" : {
@@ -4419,7 +4752,26 @@
       }
     },
     "Its source code is public and can be reviewed at [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son code source est public et peut être consulté sur [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Quellcode ist öffentlich einsehbar unter [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su código fuente es público y puede consultarse en [github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay)."
+          }
+        }
+      }
     },
     "Join" : {
       "localizations" : {
@@ -4896,10 +5248,48 @@
       }
     },
     "Master password is required every %lld days." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe maître est requis tous les %lld jours."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Master-Passwort wird alle %lld Tage benötigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requiere la contraseña maestra cada %lld días."
+          }
+        }
+      }
     },
     "Master password is required every day." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe maître est requis chaque jour."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Master-Passwort wird jeden Tag benötigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requiere la contraseña maestra todos los días."
+          }
+        }
+      }
     },
     "Master password of %@" : {
       "localizations" : {
@@ -5018,7 +5408,26 @@
       }
     },
     "My iPad" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon iPad"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein iPad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi iPad"
+          }
+        }
+      }
     },
     "My iPhone" : {
       "localizations" : {
@@ -5049,33 +5458,23 @@
       }
     },
     "My Mac" : {
-
-    },
-    "My MacBook" : {
-      "extractionState" : "stale",
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon Mac"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mein MacBook"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My MacBook"
+            "value" : "Mein Mac"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mi MacBook"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mon MacBook"
+            "value" : "Mi Mac"
           }
         }
       }
@@ -5147,7 +5546,26 @@
       }
     },
     "MyPwdTool" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool"
+          }
+        }
+      }
     },
     "mypwdtool – %@" : {
       "localizations" : {
@@ -6684,7 +7102,26 @@
       }
     },
     "Permanently delete this entry?" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement cette entrée ?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Eintrag endgültig löschen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar esta entrada permanentemente?"
+          }
+        }
+      }
     },
     "Personal" : {
       "localizations" : {
@@ -6709,7 +7146,26 @@
       }
     },
     "PIN" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN"
+          }
+        }
+      }
     },
     "Plain export (.json)" : {
       "localizations" : {
@@ -6729,29 +7185,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Export simple (.json)"
-          }
-        }
-      }
-    },
-    "Previous" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vorher"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anterior"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Précédent"
           }
         }
       }
@@ -6785,33 +7218,23 @@
       }
     },
     "Quit" : {
-
-    },
-    "Re-prompt password after" : {
-      "extractionState" : "stale",
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passwort erneut anfordern nach"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-prompt password after"
+            "value" : "Beenden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volver a solicitar contraseña después de"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-demander le mot de passe après"
+            "value" : "Salir"
           }
         }
       }
@@ -7077,10 +7500,48 @@
       }
     },
     "Require %@ every" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exiger %@ toutes les"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ erforderlich alle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requerir %@ cada"
+          }
+        }
+      }
     },
     "Require master password every" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exiger le mot de passe maître toutes les"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master-Passwort erforderlich alle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requerir la contraseña maestra cada"
+          }
+        }
+      }
     },
     "Required to re-encrypt the entry for the destination vault." : {
       "localizations" : {
@@ -7133,7 +7594,26 @@
       }
     },
     "Restore" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar"
+          }
+        }
+      }
     },
     "Restore purchase" : {
       "localizations" : {
@@ -7670,7 +8150,26 @@
       }
     },
     "Show MyPwdTool" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher MyPwdTool"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar MyPwdTool"
+          }
+        }
+      }
     },
     "Shows the pairing code to scan on the new device." : {
       "localizations" : {
@@ -7819,29 +8318,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SQLite (local)"
-          }
-        }
-      }
-    },
-    "Start password change: moves current password to 'Previous' slot" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passwortänderung starten: Verschiebt das aktuelle Passwort in den 'Vorheriger'-Slot"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniciar cambio de contraseña: mueve la contraseña actual al slot 'Anterior'"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Démarrer le changement de mot de passe : déplace le mot de passe actuel vers l'emplacement « Précédent »"
           }
         }
       }
@@ -8119,7 +8595,26 @@
       }
     },
     "Switch to this vault so it can catch up on sync traffic from its other devices." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passez sur ce coffre pour qu'il rattrape le trafic de synchronisation de ses autres appareils."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechseln Sie zu diesem Tresor, damit er den Synchronisierungsverkehr seiner anderen Geräte nachholen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia a este cofre para que se ponga al día con el tráfico de sincronización de sus otros dispositivos."
+          }
+        }
+      }
     },
     "Sync" : {
       "localizations" : {
@@ -8234,10 +8729,48 @@
       }
     },
     "Sync key rotated" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé de synchronisation renouvelée"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisierungsschlüssel erneuert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de sincronización renovada"
+          }
+        }
+      }
     },
     "Sync message lost (undecryptable)" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message de synchronisation perdu (indéchiffrable)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisierungsnachricht verloren (nicht entschlüsselbar)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensaje de sincronización perdido (indescifrable)"
+          }
+        }
+      }
     },
     "Sync now" : {
       "localizations" : {
@@ -8295,6 +8828,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Syncing %1$lld/%2$lld entries…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisation de %1$lld/%2$lld entrées…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisiere %1$lld/%2$lld Einträge…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizando %1$lld/%2$lld entradas…"
           }
         }
       }
@@ -8478,7 +9029,26 @@
       }
     },
     "The relay server is [open source](https://github.com/ThibaultDucray/e2eerelay) — the code that routes your encrypted sync traffic can be independently reviewed." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur relais est [open source](https://github.com/ThibaultDucray/e2eerelay) — le code qui achemine votre trafic de synchronisation chiffré peut être vérifié de manière indépendante."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Relay-Server ist [Open Source](https://github.com/ThibaultDucray/e2eerelay) — der Code, der Ihren verschlüsselten Synchronisierungsverkehr weiterleitet, kann unabhängig überprüft werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor de retransmisión es [de código abierto](https://github.com/ThibaultDucray/e2eerelay) — el código que enruta su tráfico de sincronización cifrado puede revisarse de forma independiente."
+          }
+        }
+      }
     },
     "The relay server is a fully independant and cloud agnostic open source software. It is not tied to any specific vendor solution." : {
       "localizations" : {
@@ -9642,7 +10212,26 @@
       }
     },
     "View subscription options" : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les options d'abonnement"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnementoptionen anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver opciones de suscripción"
+          }
+        }
+      }
     },
     "Weak" : {
       "localizations" : {
@@ -9879,10 +10468,48 @@
       }
     },
     "You must first leave the synchronization group (switch to this vault, then Settings › Sync › Leave group) before deleting it — otherwise its other devices will be left thinking it's still part of the group." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous devez d'abord quitter le groupe de synchronisation (passez sur ce coffre, puis Réglages › Synchronisation › Quitter le groupe) avant de le supprimer — sinon ses autres appareils continueront de croire qu'il fait toujours partie du groupe."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie müssen zuerst die Synchronisierungsgruppe verlassen (zu diesem Tresor wechseln, dann Einstellungen › Synchronisierung › Gruppe verlassen), bevor Sie ihn löschen — andernfalls gehen die anderen Geräte weiterhin davon aus, dass er noch Teil der Gruppe ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero debe abandonar el grupo de sincronización (cambie a este cofre y luego vaya a Ajustes › Sincronización › Abandonar grupo) antes de eliminarlo — de lo contrario, sus otros dispositivos seguirán pensando que todavía forma parte del grupo."
+          }
+        }
+      }
     },
     "You've already used this device's one-time invite — subscribe to MyPwdTool sync on iOS/macOS, or use the device with which you subscribed to add more devices." : {
-
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez déjà utilisé l'invitation unique de cet appareil — abonnez-vous à la synchronisation MyPwdTool sur iOS/macOS, ou utilisez l'appareil avec lequel vous vous êtes abonné pour ajouter d'autres appareils."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie haben die einmalige Einladung dieses Geräts bereits verwendet — abonnieren Sie MyPwdTool-Synchronisierung auf iOS/macOS, oder verwenden Sie das Gerät, mit dem Sie abonniert haben, um weitere Geräte hinzuzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya has utilizado la invitación única de este dispositivo — suscríbete a la sincronización de MyPwdTool en iOS/macOS, o utiliza el dispositivo con el que te suscribiste para añadir más dispositivos."
+          }
+        }
+      }
     },
     "Your vault is encrypted" : {
       "localizations" : {

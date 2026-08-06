@@ -21,6 +21,7 @@ struct MasterPasswordView: View {
     @State private var errorMessage:   String?
     @State private var isLoading       = false
     @State private var isBioLoading    = false
+    @State private var showVaultPicker = false
 
     private var isFirstSetup: Bool { !mpManager.hasMasterPassword }
     private var showBiometric: Bool {
@@ -59,9 +60,25 @@ struct MasterPasswordView: View {
             // Vaults can have different master passwords, so on a locked screen it's worth
             // being explicit about which one is being unlocked here.
             if !isFirstSetup, let vaultName = vaultRegistry.activeVault?.name {
-                Text(vaultName)
-                    .font(.subheadline.weight(.semibold))
+                if vaultRegistry.vaults.count > 1 {
+                    // Reported live (2026-08-05): no way to switch vaults from the lock screen —
+                    // previously the only path was unlocking the wrong vault first, then using
+                    // Settings › Manage Vaults. RootView already reacts to
+                    // vaultRegistry.activeVaultID changing (locks + opens the new vault's DB,
+                    // leaving this screen showing for it), so activateVault(_:) alone is enough.
+                    Button {
+                        showVaultPicker = true
+                    } label: {
+                        Label(vaultName, systemImage: "chevron.up.chevron.down")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
                     .foregroundColor(.accentColor)
+                } else {
+                    Text(vaultName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                }
             }
 
             Text(isFirstSetup
@@ -167,6 +184,9 @@ struct MasterPasswordView: View {
                 await triggerBiometricAsync()
             }
         }
+        .sheet(isPresented: $showVaultPicker) {
+            LockedVaultPickerView()
+        }
     }
 
     // MARK: - Biometric
@@ -219,5 +239,54 @@ struct MasterPasswordView: View {
             }
             isLoading = false
         }
+    }
+}
+
+// MARK: - LockedVaultPickerView
+
+/// Minimal "switch vault" list reachable from the lock screen — deliberately not the full
+/// VaultManagerView (rename/delete/create): a locked screen should let you pick which vault to
+/// unlock, not expose vault management, and doesn't need its master password entered first.
+private struct LockedVaultPickerView: View {
+    @EnvironmentObject private var vaultRegistry: VaultRegistry
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(vaultRegistry.vaults) { vault in
+                Button {
+                    vaultRegistry.activateVault(vault)
+                    dismiss()
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(vault.name)
+                                .foregroundColor(.primary)
+                            Text(vault.filename)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        if vault.id == vaultRegistry.activeVaultID {
+                            Image(systemName: "checkmark")
+                                .foregroundColor(.accentColor)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .navigationTitle("Switch Vault")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 360, minHeight: 300)
+        #endif
     }
 }

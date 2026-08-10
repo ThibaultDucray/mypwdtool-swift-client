@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Thibault Ducray
+//
+// This file is part of MyPwdTool's open-source sync/encryption core — see
+// LICENSE-SYNC-CRYPTO.md at the repo root and https://tducray.fr/mypwdtool/open-source/.
+// The rest of this application is proprietary and NOT covered by this license.
+
 import Foundation
 
 // MARK: - SyncOutbox

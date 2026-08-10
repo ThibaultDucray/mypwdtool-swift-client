@@ -60,25 +60,25 @@ struct MasterPasswordView: View {
             // Vaults can have different master passwords, so on a locked screen it's worth
             // being explicit about which one is being unlocked here.
             if !isFirstSetup, let vaultName = vaultRegistry.activeVault?.name {
-                if vaultRegistry.vaults.count > 1 {
-                    // Reported live (2026-08-05): no way to switch vaults from the lock screen —
-                    // previously the only path was unlocking the wrong vault first, then using
-                    // Settings › Manage Vaults. RootView already reacts to
-                    // vaultRegistry.activeVaultID changing (locks + opens the new vault's DB,
-                    // leaving this screen showing for it), so activateVault(_:) alone is enough.
-                    Button {
-                        showVaultPicker = true
-                    } label: {
-                        Label(vaultName, systemImage: "chevron.up.chevron.down")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundColor(.accentColor)
-                } else {
-                    Text(vaultName)
+                // Reported live (2026-08-05): no way to switch vaults from the lock screen —
+                // previously the only path was unlocking the wrong vault first, then using
+                // Settings › Manage Vaults. RootView already reacts to vaultRegistry.activeVaultID
+                // changing (locks + opens the new vault's DB, leaving this screen showing for it),
+                // so activateVault(_:) alone is enough.
+                //
+                // Always shown, not just when a second vault already exists (2026-08-10 follow-up)
+                // — a device with only one vault previously had no way in at all here, which is
+                // exactly the case that matters most: forgetting that one vault's master password
+                // left no escape hatch except reinstalling. LockedVaultPickerView's "Create a new
+                // vault" option covers that; switching only matters once 2+ vaults exist.
+                Button {
+                    showVaultPicker = true
+                } label: {
+                    Label(vaultName, systemImage: "chevron.up.chevron.down")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.accentColor)
                 }
+                .buttonStyle(.plain)
+                .foregroundColor(.accentColor)
             }
 
             Text(isFirstSetup
@@ -245,35 +245,50 @@ struct MasterPasswordView: View {
 // MARK: - LockedVaultPickerView
 
 /// Minimal "switch vault" list reachable from the lock screen — deliberately not the full
-/// VaultManagerView (rename/delete/create): a locked screen should let you pick which vault to
-/// unlock, not expose vault management, and doesn't need its master password entered first.
+/// VaultManagerView (rename/delete): a locked screen should let you pick which vault to unlock
+/// or start a fresh one, not expose renaming/deleting, and doesn't need its master password
+/// entered first. "Create a new vault" is the escape hatch for a device with only one vault
+/// whose master password was forgotten — previously that case had no way in here at all, since
+/// the picker itself only appeared once a second vault already existed (2026-08-10 follow-up).
 private struct LockedVaultPickerView: View {
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     @Environment(\.dismiss) private var dismiss
+    @State private var showCreateVault = false
 
     var body: some View {
         NavigationStack {
-            List(vaultRegistry.vaults) { vault in
-                Button {
-                    vaultRegistry.activateVault(vault)
-                    dismiss()
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(vault.name)
-                                .foregroundColor(.primary)
-                            Text(vault.filename)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+            List {
+                Section {
+                    ForEach(vaultRegistry.vaults) { vault in
+                        Button {
+                            vaultRegistry.activateVault(vault)
+                            dismiss()
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(vault.name)
+                                        .foregroundColor(.primary)
+                                    Text(vault.filename)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if vault.id == vaultRegistry.activeVaultID {
+                                    Image(systemName: "checkmark")
+                                        .foregroundColor(.accentColor)
+                                }
+                            }
                         }
-                        Spacer()
-                        if vault.id == vaultRegistry.activeVaultID {
-                            Image(systemName: "checkmark")
-                                .foregroundColor(.accentColor)
-                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .buttonStyle(.plain)
+                Section {
+                    Button {
+                        showCreateVault = true
+                    } label: {
+                        Label("Create a new vault…", systemImage: "plus.circle")
+                    }
+                }
             }
             .navigationTitle("Switch Vault")
             #if os(iOS)
@@ -283,6 +298,12 @@ private struct LockedVaultPickerView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $showCreateVault) {
+                // VaultCreateView (VaultManagerView.swift) already activates the new vault and
+                // dismisses itself on Create — that activateVault(_:) call is what makes RootView
+                // switch to it, same mechanism as picking an existing vault above.
+                VaultCreateView(onCreated: { dismiss() })
             }
         }
         #if os(macOS)

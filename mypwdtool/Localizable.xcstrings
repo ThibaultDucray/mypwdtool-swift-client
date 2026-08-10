@@ -2172,6 +2172,9 @@
         }
       }
     },
+    "Create a new vault…" : {
+
+    },
     "Create a sync group" : {
       "localizations" : {
         "de" : {

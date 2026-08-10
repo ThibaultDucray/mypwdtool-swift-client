@@ -215,6 +215,13 @@ struct VaultCreateView: View {
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     @Environment(\.dismiss) private var dismiss
 
+    /// Called right after a successful create+activate, before this view's own `dismiss()` —
+    /// lets a caller presenting this as a nested sheet (e.g. LockedVaultPickerView) also close
+    /// its own outer sheet, instead of leaving it stranded open once the vault switch already
+    /// happened underneath it. No-op by default so the existing VaultManagerView call site,
+    /// which only ever needs this sheet to close itself, needs no changes.
+    var onCreated: () -> Void = {}
+
     @State private var name = ""
 
     var body: some View {
@@ -241,6 +248,7 @@ struct VaultCreateView: View {
                     Button("Create") {
                         let vault = vaultRegistry.createVault(name: name.trimmingCharacters(in: .whitespaces))
                         vaultRegistry.activateVault(vault)
+                        onCreated()
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

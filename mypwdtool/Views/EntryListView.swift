@@ -510,8 +510,13 @@ struct EntryListView: View {
     @ToolbarContentBuilder
     private var sidebarToolbar: some ToolbarContent {
         #if os(iOS)
-        // iOS: all four controls in a single .topBarTrailing group so they
-        // always appear in the navigation bar — Sort | + | ⚙ | ⋯
+        // iOS: kept to THREE icon buttons + the "…" menu in a single .topBarTrailing group —
+        // Sort | + | Health | ⋯. iPadOS's NavigationSplitView sidebar column silently drops
+        // ToolbarItemGroup items past a certain count instead of overflowing them into a "More"
+        // menu the way a full-width NavigationStack does (confirmed live 2026-08-18: Sync and
+        // Settings were simply missing, in both orientations, no error). Sync and Settings moved
+        // into the "…" menu below, which already renders reliably — same fix shape as macOS's
+        // .secondaryAction grouping, just via a manual menu instead of the system-provided one.
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
                 ForEach(SortOption.allCases) { option in
@@ -539,16 +544,14 @@ struct EntryListView: View {
             }
             .help("Password Health")
 
-            Button { showSyncSettings = true } label: {
-                Image(systemName: syncManager.isConfigured ? "cloud.fill" : "cloud")
-            }
-            .help("Sync")
-
-            Button { showSettings = true } label: {
-                Image(systemName: "gearshape")
-            }
-
             Menu {
+                Button { showSyncSettings = true } label: {
+                    Label("Sync", systemImage: syncManager.isConfigured ? "cloud.fill" : "cloud")
+                }
+                Button { showSettings = true } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                Divider()
                 Button { showVaultManager = true } label: {
                     if staleVaults.isEmpty {
                         Label("Manage vaults…", systemImage: "lock.doc")

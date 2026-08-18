@@ -20,6 +20,19 @@ enum HealthFilter: String, CaseIterable, Identifiable {
         case .breached: return "shield.slash"
         }
     }
+
+    /// "All" doesn't read as an adjective the way the other cases do — `rawValue.lowercased()`
+    /// alone produces the nonsensical "No all passwords found," so this needs its own wording
+    /// rather than a single interpolated template across every case.
+    var noneFoundDescription: String {
+        switch self {
+        case .all:      return String(localized: "No vulnerable passwords found.")
+        case .weak:     return String(localized: "No weak passwords found.")
+        case .reused:   return String(localized: "No reused passwords found.")
+        case .outdated: return String(localized: "No outdated passwords found.")
+        case .breached: return String(localized: "No breached passwords found.")
+        }
+    }
 }
 
 // MARK: - PasswordHealthView
@@ -58,7 +71,7 @@ struct PasswordHealthView: View {
                             ContentUnavailableView(
                                 "All good",
                                 systemImage: "checkmark.shield.fill",
-                                description: Text("No \(activeFilter.rawValue.lowercased()) passwords found.")
+                                description: Text(activeFilter.noneFoundDescription)
                             )
                             .foregroundStyle(.green)
                         }

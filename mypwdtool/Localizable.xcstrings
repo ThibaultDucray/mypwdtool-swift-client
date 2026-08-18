@@ -578,7 +578,26 @@
       }
     },
     "A newly added device can take up to a minute to appear here." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein neu hinzugefügtes Gerät kann bis zu einer Minute benötigen, um hier zu erscheinen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dispositivo recién añadido puede tardar hasta un minuto en aparecer aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un appareil récemment ajouté peut prendre jusqu'à une minute pour apparaître ici."
+          }
+        }
+      }
     },
     "A revocation message will be sent to all devices. If %@ is online, it will delete its vault contents and leave the sync group. This cannot be undone." : {
       "localizations" : {
@@ -993,7 +1012,26 @@
       }
     },
     "Advanced: use a different extension ID" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert: eine andere Erweiterungs-ID verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avanzado: usar un identificador de extensión diferente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avancé : utiliser un identifiant d'extension différent"
+          }
+        }
+      }
     },
     "All" : {
       "localizations" : {
@@ -1914,10 +1952,48 @@
       }
     },
     "Chrome Extension (macOS)" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chrome-Erweiterung (macOS)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensión de Chrome (macOS)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extension Chrome (macOS)"
+          }
+        }
+      }
     },
     "Chrome extension setup isn't available in this build yet." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einrichtung der Chrome-Erweiterung ist in dieser Version noch nicht verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuración de la extensión de Chrome aún no está disponible en esta versión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuration de l'extension Chrome n'est pas encore disponible dans cette version."
+          }
+        }
+      }
     },
     "Close" : {
       "localizations" : {
@@ -2154,7 +2230,26 @@
       }
     },
     "Couldn't resolve your real home directory." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihr tatsächliches Home-Verzeichnis konnte nicht ermittelt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo determinar tu carpeta personal real."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de déterminer votre véritable dossier personnel."
+          }
+        }
+      }
     },
     "Create" : {
       "localizations" : {
@@ -2185,7 +2280,26 @@
       }
     },
     "Create a new vault…" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Tresor erstellen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un nuevo cofre…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un nouveau coffre…"
+          }
+        }
+      }
     },
     "Create a sync group" : {
       "localizations" : {
@@ -3808,7 +3922,26 @@
       }
     },
     "Extension ID" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungs-ID"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identificador de la extensión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiant de l'extension"
+          }
+        }
+      }
     },
     "Face ID/Touch ID can unlock the app between master-password prompts, but never later than the master password requirement above — once that period elapses, you must type the password again." : {
       "localizations" : {
@@ -3833,7 +3966,26 @@
       }
     },
     "Failed to build the native-messaging manifest." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellung des Native-Messaging-Manifests fehlgeschlagen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error al crear el manifiesto de mensajería nativa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la création du manifeste de messagerie native."
+          }
+        }
+      }
     },
     "Failed to re-encrypt entry data" : {
       "localizations" : {
@@ -3858,7 +4010,26 @@
       }
     },
     "Failed: %@" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlgeschlagen: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec : %@"
+          }
+        }
+      }
     },
     "Fair" : {
       "localizations" : {
@@ -4173,10 +4344,48 @@
       }
     },
     "Help" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aide"
+          }
+        }
+      }
     },
     "Hide advanced" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar opciones avanzadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les options avancées"
+          }
+        }
+      }
     },
     "History" : {
       "localizations" : {
@@ -4258,6 +4467,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je comprends que ce fichier n'est pas chiffré"
+          }
+        }
+      }
+    },
+    "ID: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID: %@"
           }
         }
       }
@@ -4475,7 +4706,26 @@
       }
     },
     "Install MyPwdTool from the Chrome Web Store, then click Register." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installieren Sie MyPwdTool aus dem Chrome Web Store und klicken Sie dann auf Registrieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala MyPwdTool desde la Chrome Web Store y luego haz clic en Registrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installez MyPwdTool depuis le Chrome Web Store, puis cliquez sur Enregistrer."
+          }
+        }
+      }
     },
     "Invalid Base64 data" : {
       "localizations" : {
@@ -5648,7 +5898,26 @@
       }
     },
     "MyPwdToolChromeHost isn't bundled inside this app yet — see ChromeExtensionInstaller.swift." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdToolChromeHost ist noch nicht in dieser App enthalten — siehe ChromeExtensionInstaller.swift."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdToolChromeHost aún no está integrado en esta aplicación — consulta ChromeExtensionInstaller.swift."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdToolChromeHost n'est pas encore intégré à cette application — voir ChromeExtensionInstaller.swift."
+          }
+        }
+      }
     },
     "Name" : {
       "localizations" : {
@@ -5946,28 +6215,6 @@
         }
       }
     },
-    "No %@ passwords found." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine %@-Passwörter gefunden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se encontraron contraseñas %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun mot de passe %@ trouvé."
-          }
-        }
-      }
-    },
     "No activity yet" : {
       "localizations" : {
         "de" : {
@@ -5986,6 +6233,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas d’activité pour l’instant"
+          }
+        }
+      }
+    },
+    "No breached passwords found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine kompromittierten Passwörter gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron contraseñas comprometidas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun mot de passe compromis trouvé."
           }
         }
       }
@@ -6014,6 +6283,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune entrée de connexion avec mot de passe trouvée."
+          }
+        }
+      }
+    },
+    "No outdated passwords found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine veralteten Passwörter gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron contraseñas obsoletas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun mot de passe ancien trouvé."
           }
         }
       }
@@ -6090,6 +6381,28 @@
         }
       }
     },
+    "No reused passwords found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine wiederverwendeten Passwörter gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron contraseñas reutilizadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun mot de passe réutilisé trouvé."
+          }
+        }
+      }
+    },
     "No self-hosting needed. The relay is operated by the developer." : {
       "localizations" : {
         "de" : {
@@ -6114,6 +6427,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun hébergement requis. Le relais est opéré par le développeur."
+          }
+        }
+      }
+    },
+    "No vulnerable passwords found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine gefährdeten Passwörter gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron contraseñas vulnerables."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun mot de passe vulnérable trouvé."
+          }
+        }
+      }
+    },
+    "No weak passwords found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine schwachen Passwörter gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron contraseñas débiles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun mot de passe faible trouvé."
           }
         }
       }
@@ -6493,7 +6850,26 @@
       }
     },
     "Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur erforderlich für eine lokal geladene, nicht gepackte Version (chrome://extensions, Entwicklermodus) — ihre ID unterscheidet sich von der veröffentlichten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo necesario para una versión sin empaquetar cargada localmente (chrome://extensions, modo desarrollador) — su identificador difiere del publicado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessaire uniquement pour une version non empaquetée chargée localement (chrome://extensions, mode développeur) — son identifiant diffère de celui publié."
+          }
+        }
+      }
     },
     "Only the encryption key (KEK) is recalculated. Data remains unchanged." : {
       "localizations" : {
@@ -6569,6 +6945,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autres formats"
+          }
+        }
+      }
+    },
+    "Outdated" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veraltet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outdated"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsoleta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancien"
           }
         }
       }
@@ -7332,10 +7736,48 @@
       }
     },
     "Register" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        }
+      }
     },
     "Registered." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registriert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré."
+          }
+        }
+      }
     },
     "Relay included" : {
       "localizations" : {
@@ -7703,6 +8145,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reprendre %@"
+          }
+        }
+      }
+    },
+    "Reused" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederverwendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reused"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reutilizada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réutilisé"
           }
         }
       }
@@ -8665,7 +9135,26 @@
       }
     },
     "Switch Vault" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tresor wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de cofre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de coffre"
+          }
+        }
+      }
     },
     "Sync" : {
       "localizations" : {

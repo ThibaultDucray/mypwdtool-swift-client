@@ -12,6 +12,7 @@
 		103F92442F77DD8D00B39135 /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 103F92272F77DD1100B39135 /* AuthenticationServices.framework */; };
 		103F924F2F77DD8D00B39135 /* AutoFillProviderMac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		10B1ED4B2FA0843400642877 /* MyPwdTool Extension.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		10CC7AB43029D6EF00517F5E /* MyPwdToolChromeHost in CopyFiles */ = {isa = PBXBuildFile; fileRef = 10FA9F2D30127E3C004B2B08 /* MyPwdToolChromeHost */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -35,6 +36,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 10B1ED432FA0843400642877;
 			remoteInfo = "MyPwdTool Extension";
+		};
+		10CC7AB53029D70700517F5E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1054FF792F76F11900F83A9C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10FA9F2C30127E3C004B2B08;
+			remoteInfo = MyPwdToolChromeHost;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -60,6 +68,16 @@
 				10B1ED4B2FA0843400642877 /* MyPwdTool Extension.appex in Embed ExtensionKit Extensions */,
 			);
 			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10CC7AB33029D4A100517F5E /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				10CC7AB43029D6EF00517F5E /* MyPwdToolChromeHost in CopyFiles */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		10FA9F2B30127E3C004B2B08 /* CopyFiles */ = {
@@ -367,10 +385,12 @@
 				1054FF7F2F76F11900F83A9C /* Resources */,
 				103F92382F77DD1200B39135 /* Embed Foundation Extensions */,
 				10B1ED4C2FA0843400642877 /* Embed ExtensionKit Extensions */,
+				10CC7AB33029D4A100517F5E /* CopyFiles */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				10CC7AB63029D70700517F5E /* PBXTargetDependency */,
 				103F92322F77DD1200B39135 /* PBXTargetDependency */,
 				103F924E2F77DD8D00B39135 /* PBXTargetDependency */,
 				10B1ED4A2FA0843400642877 /* PBXTargetDependency */,
@@ -571,6 +591,11 @@
 			target = 10B1ED432FA0843400642877 /* MyPwdTool Extension */;
 			targetProxy = 10B1ED492FA0843400642877 /* PBXContainerItemProxy */;
 		};
+		10CC7AB63029D70700517F5E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10FA9F2C30127E3C004B2B08 /* MyPwdToolChromeHost */;
+			targetProxy = 10CC7AB53029D70700517F5E /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -656,7 +681,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.AutoFillProviderMac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -690,7 +715,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.AutoFillProviderMac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -969,7 +994,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.SafariExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1003,7 +1028,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.SafariExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1023,7 +1048,7 @@
 			buildSettings = {
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.ChromeHost;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -1038,7 +1063,7 @@
 			buildSettings = {
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.ChromeHost;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

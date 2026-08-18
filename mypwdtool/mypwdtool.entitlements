@@ -12,5 +12,17 @@
 	<array>
 		<string>$(AppIdentifierPrefix)group.fr.tducray.mypwdtool</string>
 	</array>
+	<!-- macOS only — meaningless/ignored on iOS. Lets the sandboxed app write the Chrome
+	     native-messaging-host manifest into ~/Library/Application Support/Google/Chrome/
+	     NativeMessagingHosts/, a location dictated by Chrome itself (not something we can
+	     relocate into our own App Group container the way ChromeHostSocketListener.swift's
+	     Unix socket was). This is the same class of narrowly-scoped sandbox exception several
+	     other password managers use for exactly this purpose; Apple's docs frame temporary
+	     exceptions as something to justify in App Review, not a guaranteed pass — see
+	     ChromeExtensionInstaller.swift's doc comment for the fallback plan if this is rejected. -->
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+	<array>
+		<string>/Library/Application Support/Google/Chrome/NativeMessagingHosts/</string>
+	</array>
 </dict>
 </plist>

@@ -992,6 +992,9 @@
         }
       }
     },
+    "Advanced: use a different extension ID" : {
+
+    },
     "All" : {
       "localizations" : {
         "de" : {
@@ -1910,6 +1913,12 @@
         }
       }
     },
+    "Chrome Extension (macOS)" : {
+
+    },
+    "Chrome extension setup isn't available in this build yet." : {
+
+    },
     "Close" : {
       "localizations" : {
         "de" : {
@@ -2143,6 +2152,9 @@
           }
         }
       }
+    },
+    "Couldn't resolve your real home directory." : {
+
     },
     "Create" : {
       "localizations" : {
@@ -3795,6 +3807,9 @@
         }
       }
     },
+    "Extension ID" : {
+
+    },
     "Face ID/Touch ID can unlock the app between master-password prompts, but never later than the master password requirement above — once that period elapses, you must type the password again." : {
       "localizations" : {
         "de" : {
@@ -3817,6 +3832,9 @@
         }
       }
     },
+    "Failed to build the native-messaging manifest." : {
+
+    },
     "Failed to re-encrypt entry data" : {
       "localizations" : {
         "de" : {
@@ -3838,6 +3856,9 @@
           }
         }
       }
+    },
+    "Failed: %@" : {
+
     },
     "Fair" : {
       "localizations" : {
@@ -4151,6 +4172,12 @@
         }
       }
     },
+    "Help" : {
+
+    },
+    "Hide advanced" : {
+
+    },
     "History" : {
       "localizations" : {
         "de" : {
@@ -4446,6 +4473,9 @@
           }
         }
       }
+    },
+    "Install MyPwdTool from the Chrome Web Store, then click Register." : {
+
     },
     "Invalid Base64 data" : {
       "localizations" : {
@@ -5617,6 +5647,9 @@
         }
       }
     },
+    "MyPwdToolChromeHost isn't bundled inside this app yet — see ChromeExtensionInstaller.swift." : {
+
+    },
     "Name" : {
       "localizations" : {
         "de" : {
@@ -6459,6 +6492,9 @@
         }
       }
     },
+    "Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one." : {
+
+    },
     "Only the encryption key (KEK) is recalculated. Data remains unchanged." : {
       "localizations" : {
         "de" : {
@@ -7294,6 +7330,12 @@
           }
         }
       }
+    },
+    "Register" : {
+
+    },
+    "Registered." : {
+
     },
     "Relay included" : {
       "localizations" : {

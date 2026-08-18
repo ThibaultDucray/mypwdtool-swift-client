@@ -11,6 +11,11 @@ struct SettingsView: View {
     @State private var showChangePassword = false
     @State private var errorMessage: String?
     @State private var successMessage: String?
+    #if os(macOS)
+    @State private var chromeExtensionID = ChromeExtensionInstaller.publishedExtensionID
+    @State private var chromeExtensionStatus: String?
+    @State private var showChromeExtensionAdvanced = false
+    #endif
 
     private static let languages: [(code: String, label: String)] = [
         ("en", "English"),
@@ -103,6 +108,50 @@ struct SettingsView: View {
                     }
                 }
 
+                #if os(macOS)
+                Section {
+                    if ChromeExtensionInstaller.isHostBinaryBundled {
+                        Button("Register") {
+                            switch ChromeExtensionInstaller.install(extensionID: chromeExtensionID) {
+                            case .success:
+                                chromeExtensionStatus = String(localized: "Registered.")
+                            case .failure(let error):
+                                chromeExtensionStatus = String(localized: "Failed: \(error.localizedDescription)")
+                            }
+                        }
+                        if let status = chromeExtensionStatus {
+                            Text(status).font(.caption).foregroundColor(.secondary)
+                        }
+                        Text("ID: \(chromeExtensionID)")
+                            .font(.caption2)
+                            .foregroundColor(.secondary.opacity(0.6))
+                        Button(showChromeExtensionAdvanced ? "Hide advanced" : "Advanced: use a different extension ID") {
+                            showChromeExtensionAdvanced.toggle()
+                        }
+                        .font(.caption)
+                        if showChromeExtensionAdvanced {
+                            Text("Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            TextField("Extension ID", text: $chromeExtensionID)
+                                .textFieldStyle(.roundedBorder)
+                                .autocorrectionDisabled()
+                        }
+                    } else {
+                        // See ChromeExtensionInstaller.swift — the host binary isn't embedded in
+                        // this build yet (needs a Copy Files build phase + target dependency
+                        // added via Xcode, not something safe to hand-edit into project.pbxproj).
+                        Text("Chrome extension setup isn't available in this build yet.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                } header: {
+                    Text("Chrome Extension (macOS)")
+                } footer: {
+                    Text("Install MyPwdTool from the Chrome Web Store, then click Register.")
+                }
+                #endif
+
                 Section("About") {
                     HStack {
                         Spacer()
@@ -121,6 +170,9 @@ struct SettingsView: View {
                     LabeledContent("Key derivation", value: "PBKDF2-SHA256 · 400k iter.")
                     LabeledContent("Associated data", value: "vault - entry - field")
                     LabeledContent("Storage", value: "SQLite (local)")
+                    Link(destination: URL(string: "https://tducray.fr/mypwdtool/")!) {
+                        Label("Help", systemImage: "questionmark.circle")
+                    }
                 }
 
                 if let msg = successMessage {

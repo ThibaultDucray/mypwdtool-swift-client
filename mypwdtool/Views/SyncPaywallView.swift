@@ -98,8 +98,8 @@ struct SyncPaywallView: View {
                        title: "Relay included",
                        detail: "No self-hosting needed. The relay is operated by the developer.")
             featureRow(icon: "laptopcomputer.and.iphone", color: .teal,
-                       title: "iPhone, iPad & Mac",
-                       detail: "One subscription covers all your Apple devices.")
+                       title: "iPhone, iPad, Mac, PC, ...",
+                       detail: "One subscription covers all your devices.")
             featureRow(icon: "checkmark.shield.fill", color: .green,
                        title: "Everything else stays free",
                        detail: "All vault features, health audit, backups — always free.")

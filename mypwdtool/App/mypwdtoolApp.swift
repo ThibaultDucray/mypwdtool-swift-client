@@ -93,6 +93,12 @@ struct mypwdtoolApp: App {
         // The Chrome extension's native host (MyPwdToolChromeHost) is macOS-only.
         ChromeHostSocketListener.shared.start()
         #endif
+        // StoreManager.shared is otherwise a lazy singleton, first touched only when the user
+        // opens Settings → Sync or the paywall — which means its Transaction.updates listener
+        // (renewals, refunds, revocations) wouldn't start until then either. Touching it here
+        // guarantees the listener runs for the whole app session, not just after the user
+        // happens to visit one of those screens.
+        _ = StoreManager.shared
     }
 
     // Sets the language the bundle uses for all localizedString(forKey:) lookups.

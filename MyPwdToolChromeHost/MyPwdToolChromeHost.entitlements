@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- Needed to reach the Unix socket at ~/Library/Group Containers/group.fr.tducray.mypwdtool/
+	     chromehost.sock (see main.swift) — under sandbox, NSHomeDirectory()-relative paths into
+	     the group container are only reachable with this entitlement, matching the main app's
+	     own mypwdtool.entitlements. This process is spawned directly by Chrome (not by
+	     mypwdtool.app), so it needs its own sandbox entitlements rather than inheriting anything
+	     from a sandboxed parent. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.fr.tducray.mypwdtool</string>
+	</array>
+</dict>
+</plist>

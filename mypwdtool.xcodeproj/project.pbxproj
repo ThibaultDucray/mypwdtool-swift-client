@@ -12,7 +12,7 @@
 		103F92442F77DD8D00B39135 /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 103F92272F77DD1100B39135 /* AuthenticationServices.framework */; };
 		103F924F2F77DD8D00B39135 /* AutoFillProviderMac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 103F92432F77DD8D00B39135 /* AutoFillProviderMac.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		10B1ED4B2FA0843400642877 /* MyPwdTool Extension.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 10B1ED442FA0843400642877 /* MyPwdTool Extension.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		10CC7AB43029D6EF00517F5E /* MyPwdToolChromeHost in CopyFiles */ = {isa = PBXBuildFile; fileRef = 10FA9F2D30127E3C004B2B08 /* MyPwdToolChromeHost */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		10CC7AB43029D6EF00517F5E /* MyPwdToolChromeHost in CopyFiles */ = {isa = PBXBuildFile; fileRef = 10FA9F2D30127E3C004B2B08 /* MyPwdToolChromeHost */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1047,11 +1047,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_ENTITLEMENTS = MyPwdToolChromeHost/MyPwdToolChromeHost.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.ChromeHost;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
@@ -1062,11 +1064,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_ENTITLEMENTS = MyPwdToolChromeHost/MyPwdToolChromeHost.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
 				PRODUCT_BUNDLE_IDENTIFIER = fr.tducray.mypwdtool.ChromeHost;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;

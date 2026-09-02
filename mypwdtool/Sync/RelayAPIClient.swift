@@ -264,6 +264,22 @@ final class RelayAPIClient {
         _ = try await performRequest(request)
     }
 
+    // MARK: - PATCH /devices
+
+    /// Updates the relay's own `device_name` record for this device (§4.4 of the API spec) —
+    /// stored server-side for diagnostics only, distinct from the `sender_device_name` field
+    /// gossiped peer-to-peer in the encrypted heartbeat/upsert payloads (see SyncManager's
+    /// `renameDevice`), which is what other paired devices actually display.
+    func renameDevice(sendToken: String, name: String) async throws {
+        let url = baseURL.appendingPathComponent("devices")
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(sendToken)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["device_name": name])
+        _ = try await performRequest(request)
+    }
+
     // MARK: - POST /messages
 
     func sendMessage(_ msg: OutboundRelayMessage, sendToken: String) async throws -> SendResponse {

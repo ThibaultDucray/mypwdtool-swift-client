@@ -47,6 +47,17 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .option])
         }
+
+        // MARK: Help menu — SwiftUI's default entry tries to open a nonexistent AppleHelp
+        // book (no CFBundleHelpBookName/Folder is set), which shows an error. Point it at the
+        // website instead.
+        #if os(macOS)
+        CommandGroup(replacing: .help) {
+            Button("MyPwdTool Help") {
+                NSWorkspace.shared.open(URL(string: "https://tducray.fr/mypwdtool/")!)
+            }
+        }
+        #endif
     }
 }
 
@@ -160,10 +171,13 @@ struct RootView: View {
     @EnvironmentObject private var db: DatabaseManager
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("hasAcceptedTerms") private var hasAcceptedTerms: Bool = false
 
     var body: some View {
         Group {
-            if !mpManager.isUnlocked {
+            if !hasAcceptedTerms {
+                TermsAcceptanceView()
+            } else if !mpManager.isUnlocked {
                 MasterPasswordView()
                     #if os(macOS)
                     .frame(minWidth: 400, minHeight: 500)

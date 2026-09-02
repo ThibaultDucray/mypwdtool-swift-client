@@ -328,6 +328,7 @@ final class EntryDetailViewModel: ObservableObject {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
 #endif
+        ClipboardClearGuard.shared.scheduleClear(for: text)
     }
 
     func copyPassword()  { copyToClipboard(password);  SecurityEventLogger.shared.log(.passwordCopied, detail: name) }
@@ -538,5 +539,25 @@ final class EntryDetailViewModel: ObservableObject {
 
     private func nullIfEmpty(_ text: String) -> String? {
         text.trimmingCharacters(in: .whitespaces).isEmpty ? nil : text.trimmingCharacters(in: .whitespaces)
+    }
+
+    // MARK: - Memory hygiene
+
+    /// Clears decrypted plaintext held only for display/editing. Called on view disappearance
+    /// and on deinit, so a dismissed/deallocated detail view doesn't keep this entry's secrets
+    /// resident in memory for the rest of the unlocked session.
+    func clearSensitiveFields() {
+        password = ""
+        note = ""
+        cardNumber = ""
+        cardExpiry = ""
+        cardCVV = ""
+        cardPin = ""
+        passkeyCredentialId = ""
+        passkeyUserHandle = ""
+        totpSecret = ""
+        totpCode = ""
+        generatedPassword = ""
+        passwordHistory = []
     }
 }

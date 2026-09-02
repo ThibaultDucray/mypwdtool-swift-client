@@ -158,6 +158,33 @@ final class SyncManager: ObservableObject {
         startEngine()
     }
 
+    /// Renames this device: updates the relay's own `device_name` record (§4.4, diagnostics
+    /// only) via PATCH /devices, and separately pushes the new name to paired peers on the
+    /// next heartbeat via the encrypted `sender_device_name` payload field — the two are
+    /// unrelated on the wire (one is a plaintext relay-visible field, the other is inside the
+    /// E2EE payload peers actually display), so both need updating for the rename to be
+    /// visible everywhere. Resetting `lastHeartbeatSentAt` and kicking the engine makes the
+    /// peer-facing heartbeat go out now instead of up to 30 minutes away.
+    func renameDevice(to newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let store = SyncStore.shared
+        store.deviceName = trimmed
+        lastHeartbeatSentAt = nil
+        if let sendToken = store.sendToken, !store.serverURL.isEmpty {
+            Task {
+                do {
+                    try await makeClient(serverURL: store.serverURL).renameDevice(sendToken: sendToken, name: trimmed)
+                } catch {
+                    // Best-effort: the relay's copy is diagnostics-only, so a failed PATCH here
+                    // (offline, transient error) shouldn't block the peer-facing rename below.
+                    print("[Sync] relay device rename failed (non-fatal): \(error)")
+                }
+            }
+        }
+        forceSyncNow()
+    }
+
     /// Restarts the engine only if the poll loop has stopped (e.g. after an iOS
     /// background suspension). Safe to call from scene-activation — no-op if healthy.
     func resumeIfNeeded() {
@@ -864,8 +891,10 @@ final class SyncManager: ObservableObject {
     /// share a display name, which `inboxId` can't, since it's relay-assigned and unique.
     private func updateLastSeen(senderDeviceId: String, senderInboxId: String?, senderDeviceName: String?, store: SyncStore) {
         var peerIdx: Int? = nil
+        var matchedByInboxId = false
         if let inboxId = senderInboxId {
             peerIdx = store.peers.firstIndex(where: { $0.inboxId == inboxId })
+            matchedByInboxId = peerIdx != nil
         }
         if peerIdx == nil {
             peerIdx = store.peers.firstIndex(where: { $0.relayDeviceId == senderDeviceId })
@@ -877,12 +906,50 @@ final class SyncManager: ObservableObject {
             if store.peers[idx].relayDeviceId != senderDeviceId {
                 store.peers[idx].relayDeviceId = senderDeviceId
             }
+            // A device can rename itself locally (see SyncSettingsView) and has no other way
+            // to tell its peers — it just rides along on whatever it next sends, heartbeat
+            // included, in the already-optional `senderDeviceName` field. Older peer builds
+            // that never populate this field send `nil` here, which correctly leaves the
+            // stored name untouched rather than clobbering it with an empty value. Only apply
+            // it when the peer was matched via `inboxId` — the one unique, relay-assigned
+            // identifier that can't collide. Live-tested 2026-09-02: pairing an old Kotlin
+            // build (relayDeviceId not yet reliably populated) caused the `relayDeviceId`
+            // fallback match here to hit the WRONG existing peer, and this then overwrote that
+            // peer's name with the new device's name — exactly the false-match risk the
+            // existing comment above already called out for name overwriting, just not
+            // previously guarded against.
+            if matchedByInboxId, let senderName = senderDeviceName, !senderName.isEmpty,
+               store.peers[idx].deviceName != senderName {
+                store.peers[idx].deviceName = senderName
+            }
             store.peers[idx].lastSeenAt = Date()
         } else {
             // Silent no-op otherwise — logged so a live test can actually show *why* a peer's
             // last-seen isn't advancing.
             print("[Sync] last-seen update skipped: no peer matched senderDeviceId=\(senderDeviceId) senderInboxId=\(senderInboxId ?? "nil") senderDeviceName=\(senderDeviceName ?? "nil") — known peers: \(store.peers.map { ($0.deviceName, $0.inboxId, $0.relayDeviceId ?? "nil") })")
         }
+    }
+
+    private static let isoWithFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let isoPlain = ISO8601DateFormatter()
+
+    /// Parses an ISO-8601 timestamp received from a peer. Peer builds emit these with or
+    /// without fractional seconds — Kotlin's `Instant.toString()` (windows-client) almost
+    /// always includes them (e.g. "…30.123456789Z"), while Swift's own `ISO8601DateFormatter()`
+    /// with default options never does when THIS device is the sender. That formatter's default
+    /// options only parse the no-fractional form, so a Kotlin peer's timestamp silently failed
+    /// to parse here and fell back to `nil`/`Date()` depending on call site. For `deletedAt`
+    /// specifically that meant the field came back `nil` (not deleted) even though the sender
+    /// genuinely set it — a Kotlin "move to Bin" upsert applied every other field but silently
+    /// never actually deleted anything on Swift (found live 2026-09-02). Trying the
+    /// fractional-seconds formatter first, then falling back to the plain one, parses both.
+    private func parseSyncDate(_ string: String?) -> Date? {
+        guard let string else { return nil }
+        return Self.isoWithFractional.date(from: string) ?? Self.isoPlain.date(from: string)
     }
 
     // MARK: - Apply payload to local DB
@@ -1008,9 +1075,8 @@ final class SyncManager: ObservableObject {
                   let key        = MasterPasswordManager.shared.key,
                   let vaultID    = db.vaultID else { return false }
 
-            let iso       = ISO8601DateFormatter()
-            let updatedAt = payload.updatedAt.flatMap { iso.date(from: $0) } ?? Date()
-            let createdAt = payload.createdAt.flatMap { iso.date(from: $0) } ?? Date()
+            let updatedAt = parseSyncDate(payload.updatedAt) ?? Date()
+            let createdAt = parseSyncDate(payload.createdAt) ?? Date()
             let entryType = payload.entryType.flatMap { EntryType(rawValue: $0) } ?? .login
 
             func enc(_ val: String?, field: String) -> String? {
@@ -1046,7 +1112,7 @@ final class SyncManager: ObservableObject {
                     updated.encryptedPasskeyUserHandle   = enc(payload.passkeyUserHandle,    field: "passkey_user_handle")
                     updated.entryType                   = entryType
                     if let fav = payload.isFavorite { updated.isFavorite = fav }
-                    updated.deletedAt                 = payload.deletedAt.flatMap { iso.date(from: $0) }
+                    updated.deletedAt                 = parseSyncDate(payload.deletedAt)
                     updated.updatedAt                 = updatedAt
                     try db.updateEntry(updated)
                     SecurityEventLogger.shared.log(.entryUpdated,
@@ -1073,7 +1139,7 @@ final class SyncManager: ObservableObject {
                         isFavorite: payload.isFavorite ?? false,
                         createdAt: createdAt,
                         updatedAt: updatedAt,
-                        deletedAt: payload.deletedAt.flatMap { iso.date(from: $0) }
+                        deletedAt: parseSyncDate(payload.deletedAt)
                     )
                     try db.insertEntry(entry)
                     SecurityEventLogger.shared.log(.entryCreated,
@@ -1091,7 +1157,7 @@ final class SyncManager: ObservableObject {
                         guard let historyId = UUID(uuidString: item.id),
                               let encPwd = enc(item.password, field: "password")
                         else { continue }
-                        let changedAt = iso.date(from: item.changedAt) ?? Date()
+                        let changedAt = parseSyncDate(item.changedAt) ?? Date()
                         try? db.insertPasswordHistory(PasswordHistoryEntry(
                             id: historyId, entryId: entryId,
                             encryptedPassword: encPwd, changedAt: changedAt))

@@ -161,7 +161,15 @@ struct SyncSettingsView: View {
         let store = SyncStore.shared
         return Group {
             FieldSection {
-                fieldRow("Name") { Text(store.deviceName) }
+                fieldRow("Name") {
+                    // Deliberately NOT a live-typing binding straight to `manager.renameDevice`:
+                    // that called renameDevice() (which resets lastHeartbeatSentAt and restarts
+                    // the sync engine) on every keystroke, so each new keystroke's engine restart
+                    // cancelled the in-flight heartbeat send from the previous one — the rename
+                    // never actually reached the relay. Committing once, on submit/blur, avoids
+                    // that entirely.
+                    DeviceNameField(store: store, manager: manager)
+                }
                 fieldRow("Server") {
                     // Smaller + secondary-colored, unlike the editable-looking fields above —
                     // this is read-only informational text, not something to tap/edit.
@@ -326,6 +334,48 @@ struct SyncSettingsView: View {
             await manager.revokeDevice(peer: peer)
             peerToRevoke = nil
         }
+    }
+}
+
+// MARK: - DeviceNameField
+
+/// Editable "This device" name field. Commits explicitly — via the "OK" button that appears
+/// once `draft` differs from the saved name, or via Return — never implicitly on blur/dismiss:
+/// clicking away with no explicit confirmation was found to silently discard the edit (no save,
+/// no relay update), which is confusing. Committing only once, rather than on every keystroke,
+/// also matters for correctness — `manager.renameDevice(to:)` restarts the sync engine to push
+/// the new name out immediately, and doing that on every keystroke would cancel the previous
+/// keystroke's in-flight heartbeat/relay-PATCH before it ever went out.
+private struct DeviceNameField: View {
+    let store: SyncStore
+    let manager: SyncManager
+    @State private var draft: String = ""
+
+    private var isDirty: Bool {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed != store.deviceName
+    }
+
+    var body: some View {
+        HStack {
+            TextField("Device name", text: $draft)
+                .multilineTextAlignment(.leading)
+                .autocapitalizationNever()
+                .onAppear { draft = store.deviceName }
+                .onSubmit { commit() }
+            if isDirty {
+                Button("OK") { commit() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
+        }
+    }
+
+    private func commit() {
+        guard isDirty else { return }
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        manager.renameDevice(to: trimmed)
+        draft = trimmed
     }
 }
 

@@ -110,7 +110,10 @@ struct EntryDetailView: View {
             .toolbar { entryToolbar }
             .modifier(dirtyTracking)
             .onAppear(perform: onAppear)
-            .onDisappear { viewModel.stopTOTPTimer() }
+            .onDisappear {
+                viewModel.stopTOTPTimer()
+                viewModel.clearSensitiveFields()
+            }
             .modifier(saveDeleteHandlers)
             .modifier(EntryDetailSheets(viewModel: viewModel,
                                         showPasswordGenerator: $showPasswordGenerator,

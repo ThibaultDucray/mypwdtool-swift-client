@@ -36,10 +36,18 @@ enum ChromeExtensionInstaller {
     /// still gets a different, key-less ID — the Settings UI keeps an override field for that case.
     static let publishedExtensionID = "bjiohdihkilmeeonjmniaajdneimfoaj"
 
+    /// Microsoft Edge Add-ons store item's CRX ID — the identifier Edge actually uses in the
+    /// `chrome-extension://<id>/` origin (equivalent to Chrome's extension ID; the store's
+    /// separate "Store ID" is a Microsoft catalog identifier, not this). Submitted for review
+    /// 2026-09-03; the ID itself is fixed regardless of review outcome (matches Kotlin's
+    /// `NativeHostInstaller.PUBLISHED_EDGE_EXTENSION_ID`).
+    static let publishedEdgeExtensionID: String? = "cdnbdaglgchhepajhknfbbhlnglpfokk"
+
     enum InstallError: LocalizedError {
         case missingBinary
         case encodingFailed
         case homeDirectoryUnresolvable
+        case noPublishedExtensionID(Browser)
 
         var errorDescription: String? {
             switch self {
@@ -49,6 +57,8 @@ enum ChromeExtensionInstaller {
                 return String(localized: "Failed to build the native-messaging manifest.")
             case .homeDirectoryUnresolvable:
                 return String(localized: "Couldn't resolve your real home directory.")
+            case .noPublishedExtensionID(let browser):
+                return String(localized: "\(browser.displayName)'s extension isn't published yet — enter its ID manually below.")
             }
         }
     }
@@ -83,8 +93,48 @@ enum ChromeExtensionInstaller {
         return FileManager.default.fileExists(atPath: url.path)
     }
 
-    static func install(extensionID: String = publishedExtensionID) -> Result<Void, Error> {
-        print("[ChromeExtensionInstaller] install(extensionID: \(extensionID)) called")
+    /// Registered independently per browser (not one shared multi-origin manifest) — a user
+    /// running only Chrome shouldn't need Edge's extension ID (or vice versa) just to register
+    /// the one they actually use, and each browser's `allowed_origins` only ever needs to name
+    /// its own extension's ID anyway. Found live 2026-09-04: the combined single-manifest
+    /// approach also collapsed Chrome's and Edge's *custom/unpacked-dev* IDs into one shared
+    /// text field, which is wrong — those two IDs are independently assigned per browser, not a
+    /// single override that applies to both.
+    enum Browser: String, CaseIterable {
+        case chrome, edge
+
+        var displayName: String {
+            switch self {
+            case .chrome: return "Chrome"
+            case .edge:   return "Edge"
+            }
+        }
+
+        var publishedExtensionID: String? {
+            switch self {
+            case .chrome: return ChromeExtensionInstaller.publishedExtensionID
+            case .edge:   return ChromeExtensionInstaller.publishedEdgeExtensionID
+            }
+        }
+
+        /// Relative-to-home folder this browser scans for native-messaging hosts.
+        fileprivate var nativeMessagingHostFolder: String {
+            switch self {
+            case .chrome: return "Library/Application Support/Google/Chrome/NativeMessagingHosts"
+            case .edge:   return "Library/Application Support/Microsoft Edge/NativeMessagingHosts"
+            }
+        }
+    }
+
+    /// Registers `browser`'s native-messaging host with an `allowed_origins` of exactly
+    /// `extensionID` — pass `nil` to fall back to that browser's [Browser.publishedExtensionID].
+    static func install(_ browser: Browser, extensionID: String? = nil) -> Result<Void, Error> {
+        let resolvedID = extensionID?.isEmpty == false ? extensionID! : browser.publishedExtensionID
+        print("[ChromeExtensionInstaller] install(\(browser.displayName), extensionID: \(resolvedID ?? "nil")) called")
+        guard let resolvedID else {
+            print("[ChromeExtensionInstaller] no extension ID available for \(browser.displayName) (not yet published)")
+            return .failure(InstallError.noPublishedExtensionID(browser))
+        }
         guard let hostBinary = bundledHostBinaryURL, FileManager.default.fileExists(atPath: hostBinary.path) else {
             print("[ChromeExtensionInstaller] missing binary — bundledHostBinaryURL=\(String(describing: bundledHostBinaryURL))")
             return .failure(InstallError.missingBinary)
@@ -94,7 +144,7 @@ enum ChromeExtensionInstaller {
             "description": "My Pwd Tool native messaging host",
             "path": hostBinary.path,
             "type": "stdio",
-            "allowed_origins": ["chrome-extension://\(extensionID)/"],
+            "allowed_origins": ["chrome-extension://\(resolvedID)/"],
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted]) else {
             print("[ChromeExtensionInstaller] JSON encoding failed")
@@ -104,8 +154,7 @@ enum ChromeExtensionInstaller {
             print("[ChromeExtensionInstaller] couldn't resolve real home directory via getpwuid")
             return .failure(InstallError.homeDirectoryUnresolvable)
         }
-        let targetDir = home
-            .appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts")
+        let targetDir = home.appendingPathComponent(browser.nativeMessagingHostFolder)
         let targetFile = targetDir.appendingPathComponent("\(hostName).json")
         print("[ChromeExtensionInstaller] writing to \(targetFile.path)")
         do {
@@ -115,7 +164,7 @@ enum ChromeExtensionInstaller {
             print("[ChromeExtensionInstaller] write succeeded, file exists after write: \(wroteOk)")
             return .success(())
         } catch {
-            print("[ChromeExtensionInstaller] write threw: \(error)")
+            print("[ChromeExtensionInstaller] write to \(browser.displayName) threw: \(error)")
             return .failure(error)
         }
     }

@@ -111,6 +111,19 @@
         }
       }
     },
+    "%@ extension ID" : {
+
+    },
+    "%@ ID: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ ID: %2$@"
+          }
+        }
+      }
+    },
     "%@ is accepted every %lld hours in between." : {
       "localizations" : {
         "de" : {
@@ -160,6 +173,9 @@
           }
         }
       }
+    },
+    "%@'s extension isn't published yet — enter its ID manually below." : {
+
     },
     "%lld" : {
       "localizations" : {
@@ -1011,7 +1027,11 @@
         }
       }
     },
+    "Advanced: use a different %@ extension ID" : {
+
+    },
     "Advanced: use a different extension ID" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1954,7 +1974,11 @@
         }
       }
     },
+    "Chrome / Edge Extension (macOS)" : {
+
+    },
     "Chrome Extension (macOS)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3928,6 +3952,7 @@
       }
     },
     "Extension ID" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4481,6 +4506,7 @@
       }
     },
     "ID: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4714,7 +4740,11 @@
         }
       }
     },
+    "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button." : {
+
+    },
     "Install MyPwdTool from the Chrome Web Store, then click Register." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6861,7 +6891,11 @@
         }
       }
     },
+    "Only needed for a locally loaded unpacked build (%@, Developer mode) — its ID differs from the published one. Leave empty to use the published ID." : {
+
+    },
     "Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7751,6 +7785,7 @@
       }
     },
     "Register" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7771,6 +7806,9 @@
           }
         }
       }
+    },
+    "Register %@" : {
+
     },
     "Registered." : {
       "localizations" : {

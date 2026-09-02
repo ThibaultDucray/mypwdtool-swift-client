@@ -12,9 +12,14 @@ struct SettingsView: View {
     @State private var errorMessage: String?
     @State private var successMessage: String?
     #if os(macOS)
-    @State private var chromeExtensionID = ChromeExtensionInstaller.publishedExtensionID
-    @State private var chromeExtensionStatus: String?
-    @State private var showChromeExtensionAdvanced = false
+    // Keyed by ChromeExtensionInstaller.Browser.rawValue rather than one @State per browser, so
+    // adding Firefox later (the UI is laid out to make room for it — see browserExtensionSection)
+    // is just adding a case to the Browser enum, not a new pair of @State vars + view code here.
+    // Empty in `extensionCustomIDs` means "use the published ID" (see
+    // ChromeExtensionInstaller.install's fallback), matching Kotlin's NativeHostInstaller UI.
+    @State private var extensionCustomIDs: [String: String] = [:]
+    @State private var extensionStatuses: [String: String] = [:]
+    @State private var showExtensionAdvanced = false
     #endif
 
     private static let languages: [(code: String, label: String)] = [
@@ -111,32 +116,7 @@ struct SettingsView: View {
                 #if os(macOS)
                 Section {
                     if ChromeExtensionInstaller.isHostBinaryBundled {
-                        Button("Register") {
-                            switch ChromeExtensionInstaller.install(extensionID: chromeExtensionID) {
-                            case .success:
-                                chromeExtensionStatus = String(localized: "Registered.")
-                            case .failure(let error):
-                                chromeExtensionStatus = String(localized: "Failed: \(error.localizedDescription)")
-                            }
-                        }
-                        if let status = chromeExtensionStatus {
-                            Text(status).font(.caption).foregroundColor(.secondary)
-                        }
-                        Text("ID: \(chromeExtensionID)")
-                            .font(.caption2)
-                            .foregroundColor(.secondary.opacity(0.6))
-                        Button(showChromeExtensionAdvanced ? "Hide advanced" : "Advanced: use a different extension ID") {
-                            showChromeExtensionAdvanced.toggle()
-                        }
-                        .font(.caption)
-                        if showChromeExtensionAdvanced {
-                            Text("Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one.")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            TextField("Extension ID", text: $chromeExtensionID)
-                                .textFieldStyle(.roundedBorder)
-                                .autocorrectionDisabled()
-                        }
+                        browserExtensionSection
                     } else {
                         // See ChromeExtensionInstaller.swift — the host binary isn't embedded in
                         // this build yet (needs a Copy Files build phase + target dependency
@@ -146,9 +126,9 @@ struct SettingsView: View {
                             .foregroundColor(.secondary)
                     }
                 } header: {
-                    Text("Chrome Extension (macOS)")
+                    Text("Chrome / Edge Extension (macOS)")
                 } footer: {
-                    Text("Install MyPwdTool from the Chrome Web Store, then click Register.")
+                    Text("Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button.")
                 }
                 #endif
 
@@ -212,6 +192,61 @@ struct SettingsView: View {
         }
     }
 
+    #if os(macOS)
+    /// Register buttons side by side, one shared "Advanced" toggle, statuses grouped right below
+    /// the buttons — laid out over `ChromeExtensionInstaller.Browser.allCases` so a future
+    /// Firefox case (once the installer side supports it) needs no changes here, just one more
+    /// button/status/field falling out of the same loops. Concise by default: a standard user
+    /// sees two buttons and nothing else until they actually need a custom ID.
+    private var browserExtensionSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(ChromeExtensionInstaller.Browser.allCases, id: \.self) { browser in
+                    Button("Register \(browser.displayName)") { register(browser) }
+                }
+            }
+            ForEach(ChromeExtensionInstaller.Browser.allCases, id: \.self) { browser in
+                if let status = extensionStatuses[browser.rawValue] {
+                    Text("\(browser.displayName): \(status)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            Button(showExtensionAdvanced ? "Hide advanced" : "Advanced: use a different extension ID") {
+                showExtensionAdvanced.toggle()
+            }
+            .font(.caption)
+            if showExtensionAdvanced {
+                Text("Only needed for a locally loaded unpacked build (Developer mode) — its ID differs from the published one. Leave empty to use the published ID.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                ForEach(ChromeExtensionInstaller.Browser.allCases, id: \.self) { browser in
+                    TextField("\(browser.displayName) extension ID", text: customIDBinding(browser))
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                }
+            }
+        }
+    }
+
+    private func customIDBinding(_ browser: ChromeExtensionInstaller.Browser) -> Binding<String> {
+        Binding(
+            get: { extensionCustomIDs[browser.rawValue] ?? "" },
+            set: { extensionCustomIDs[browser.rawValue] = $0 }
+        )
+    }
+
+    private func register(_ browser: ChromeExtensionInstaller.Browser) {
+        let customID = extensionCustomIDs[browser.rawValue] ?? ""
+        let id = customID.isEmpty ? nil : customID
+        switch ChromeExtensionInstaller.install(browser, extensionID: id) {
+        case .success:
+            extensionStatuses[browser.rawValue] = String(localized: "Registered.")
+        case .failure(let error):
+            extensionStatuses[browser.rawValue] = String(localized: "Failed: \(error.localizedDescription)")
+        }
+    }
+    #endif
 }
 
 // MARK: - ChangeMasterPasswordView

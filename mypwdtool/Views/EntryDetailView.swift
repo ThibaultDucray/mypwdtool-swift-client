@@ -102,7 +102,8 @@ struct EntryDetailView: View {
     }
 
     var body: some View {
-        FieldForm { formContent }
+        RenderDiag.logBodyEval("EntryDetailView")
+        return FieldForm { formContent }
             #if os(iOS)
             .navigationTitle(viewModel.isNewEntry ? "New" : viewModel.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -977,6 +978,14 @@ private struct _SaveDeleteModifier: ViewModifier {
             .onChange(of: viewModel.isDeleted) { _, deleted in
                 if deleted, let id = viewModel.deletedEntryID {
                     onDeleted?(id)
+                    // Unlike isSaved (reset right below the equivalent onChange above), this was
+                    // never reset — harmless today since a fresh EntryDetailViewModel is created
+                    // per entry, but latent: if this view/view model were ever reused across
+                    // entries (e.g. a NavigationSplitView detail pane recycling instances instead
+                    // of recreating one per selectedEntryID), a stale `true` here would carry over
+                    // silently. Reset for the same reason isSaved already is — defensive hygiene,
+                    // matching the pattern above exactly.
+                    viewModel.isDeleted = false
                     dismiss()
                 }
             }

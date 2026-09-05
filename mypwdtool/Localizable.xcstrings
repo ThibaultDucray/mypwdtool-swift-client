@@ -114,16 +114,6 @@
     "%@ extension ID" : {
 
     },
-    "%@ ID: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ ID: %2$@"
-          }
-        }
-      }
-    },
     "%@ is accepted every %lld hours in between." : {
       "localizations" : {
         "de" : {
@@ -170,6 +160,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ est accepté toutes les heures."
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
           }
         }
       }
@@ -1027,11 +1027,7 @@
         }
       }
     },
-    "Advanced: use a different %@ extension ID" : {
-
-    },
     "Advanced: use a different extension ID" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6891,9 +6887,6 @@
         }
       }
     },
-    "Only needed for a locally loaded unpacked build (%@, Developer mode) — its ID differs from the published one. Leave empty to use the published ID." : {
-
-    },
     "Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6916,6 +6909,9 @@
           }
         }
       }
+    },
+    "Only needed for a locally loaded unpacked build (Developer mode) — its ID differs from the published one. Leave empty to use the published ID." : {
+
     },
     "Only the encryption key (KEK) is recalculated. Data remains unchanged." : {
       "localizations" : {

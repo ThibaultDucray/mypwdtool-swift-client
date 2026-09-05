@@ -58,10 +58,17 @@ struct BackupView: View {
 
         // Single file exporter — SwiftUI silently ignores all but the last
         // .fileExporter modifier, so both export paths share this one.
+        //
+        // contentType: .data (not .json) deliberately — with .json, the save panel force-appends
+        // a ".json" suffix onto any filename that doesn't already end in one it recognizes as
+        // matching that type, so the encrypted export's "*.mptbak" defaultFilename came out as
+        // "*.mptbak.json" (reported live, 2026-09-05). .data has no such enforced extension, so
+        // defaultFilename is used exactly as given for both exports — a clean ".mptbak" for the
+        // encrypted backup, ".json" (already correct) for the plain export.
         .fileExporter(
             isPresented: $showExporter,
             document: exportDoc ?? BackupFileDocument(data: Data()),
-            contentType: .json,
+            contentType: .data,
             defaultFilename: exportFilename
         ) { result in
             if case .failure(let err) = result { errorMessage = err.localizedDescription }
@@ -286,6 +293,10 @@ struct BackupView: View {
             let result = try CSVImporter.importEntries(from: data, key: key, vaultID: vaultID)
             for entry in result.entries {
                 try DatabaseManager.shared.insertEntry(entry)
+                // Was missing entirely — CSV-imported entries never reached other synced
+                // devices (reported live, 2026-09-05). The .mptbak/.json backup import path
+                // already does this (see BackupManager.insertEntries below).
+                SyncManager.shared.enqueueUpsert(entry)
             }
             SecurityEventLogger.shared.log(.csvImported, detail: "\(result.imported)")
             NotificationCenter.default.post(name: .databaseDidOpen, object: nil)

@@ -91,12 +91,20 @@ struct EntryListView: View {
     @State private var showSyncSettings     = false
     @State private var showHealthAudit      = false
     @State private var showVaultManager     = false
-    // Forces periodic re-evaluation of `staleVaults`/`vaultAttentionTooltip` below — those are
-    // plain computed properties comparing against Date(), and SwiftUI only re-runs a view's body
-    // (recomputing them) when some observed @State/@Published value actually changes. Without
-    // this, the sync-attention badge only updates coincidentally, whenever something unrelated
-    // happens to trigger a re-render — not reliably as time passes while the view just sits open.
-    @State private var syncAttentionTick    = Date()
+    // `staleVaults` used to be a plain computed property re-evaluated on every single `body`
+    // pass (not just the intended 60s timer below) — and vaultsNeedingSyncAttention() does
+    // synchronous Keychain reads (a fresh SyncStore(vaultID:) per vault, each hitting Keychain
+    // several times) for every non-active vault, every time it's called. Any *other* reason the
+    // view re-rendered — e.g. the delete confirmation's dismiss animation, which SwiftUI
+    // re-evaluates body for on every animation frame — triggered the same full Keychain-scan
+    // pass again and again, dozens of times a second, each one blocking the main thread. That's
+    // a real, sustained "Not Responding" freeze, reproduced live clicking Delete (2026-09-05),
+    // not a deadlock. Now a real cache: computed once on appear and once per timer tick only.
+    @State private var staleVaultsCache: [VaultRecord] = []
+
+    private func refreshStaleVaults() {
+        staleVaultsCache = vaultRegistry.vaultsNeedingSyncAttention()
+    }
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     /// Entry to select once the health-audit sheet has fully dismissed.
     @State private var pendingHealthEntryID: UUID? = nil
@@ -134,7 +142,8 @@ struct EntryListView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        RenderDiag.logBodyEval("EntryListView")
+        return NavigationSplitView {
             sidebar
         } detail: {
             if let entry = selectedEntry {
@@ -171,9 +180,12 @@ struct EntryListView: View {
         .toolbar(removing: .sidebarToggle)
         .navigationTitle("My Pwd Tool — \(vaultRegistry.activeVault?.name ?? "Vault")")
         #endif
-        .onAppear { if DatabaseManager.shared.isOpen { viewModel.loadEntries() } }
-        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { tick in
-            syncAttentionTick = tick
+        .onAppear {
+            if DatabaseManager.shared.isOpen { viewModel.loadEntries() }
+            refreshStaleVaults()
+        }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+            refreshStaleVaults()
         }
         .onReceive(NotificationCenter.default.publisher(for: .newEntryRequested)) { _ in
             showCreateSheet = true
@@ -325,10 +337,18 @@ struct EntryListView: View {
             VaultManagerView()
                 .environmentObject(vaultRegistry)
         }
-        .confirmationDialog("Delete this entry?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .confirmationDialog(
+            entryToDelete?.deletedAt != nil ? "Permanently delete this entry?" : "Delete this entry?",
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button(entryToDelete?.deletedAt != nil ? "Delete Permanently" : "Delete", role: .destructive) {
                 if let entry = entryToDelete {
-                    viewModel.deleteEntry(entry)
+                    if entry.deletedAt != nil {
+                        viewModel.permanentlyDeleteEntry(entry)
+                    } else {
+                        viewModel.deleteEntry(entry)
+                    }
                     if selectedEntryID == entry.id {
                         selectedEntryID = nil
                         detailIsDirty = false
@@ -458,7 +478,9 @@ struct EntryListView: View {
                             entryToDelete = entry
                             showDeleteConfirm = true
                         } label: {
-                            Label("Delete", systemImage: "trash")
+                            entry.deletedAt != nil
+                                ? Label("Delete Permanently", systemImage: "trash.slash")
+                                : Label("Delete", systemImage: "trash")
                         }
                     }
             }
@@ -481,10 +503,7 @@ struct EntryListView: View {
     /// Non-active vaults that have sync configured and have gone unattended for 7+ days —
     /// see Sync/VaultSyncAttention.swift for why this matters (sync only runs for the
     /// active vault, so an inactive-but-synced vault silently stops catching up).
-    private var staleVaults: [VaultRecord] {
-        _ = syncAttentionTick   // see the @State declaration above for why this is read here
-        return vaultRegistry.vaultsNeedingSyncAttention()
-    }
+    private var staleVaults: [VaultRecord] { staleVaultsCache }
 
     /// Short enough to use as a menu item's own label (iOS) without wrapping/truncating —
     /// the fuller explanation lives in `vaultAttentionTooltip` (macOS .help()) and in the

@@ -47,6 +47,12 @@ struct BackupEntry: Codable {
     let password_history: [BackupPasswordHistoryEntry]?
     let created_at:       String
     let updated_at:       String
+    // Both added 2026-09-05 (favorite/Bin state was silently dropped by every prior backup —
+    // reported live). Optional, not defaulted-via-decoder — Swift's Codable has no built-in
+    // "default when key missing" the way kotlinx.serialization does, so these decode to nil for
+    // backups taken before this change, and callers treat nil as false/not-deleted explicitly.
+    let is_favorite:      Bool?
+    let deleted_at:       String?
 }
 
 // MARK: - BackupImportResult
@@ -108,11 +114,31 @@ enum BackupManager {
     /// Additional authenticated data — binds the ciphertext to this exact use case.
     private static let aad = Data("mypwdtool-backup-v1".utf8)
 
+    /// Used for encoding (this device's own exports never need fractional seconds) and as the
+    /// first decode attempt.
     private static let iso8601: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime]
         return f
     }()
+    private static let iso8601WithFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    /// Parses a timestamp from an imported backup. Same bug already found and fixed for sync
+    /// payloads (see SyncManager.parseSyncDate's doc comment) — a Kotlin-produced backup's
+    /// `Instant.toString()` timestamps almost always include fractional seconds
+    /// ("…30.123456789Z"), which the plain `iso8601` formatter above can't parse, silently
+    /// returning nil. For `deleted_at` specifically that meant an entry backed up from the Bin on
+    /// Windows landed back in the normal (not-deleted) list on import instead — reproduced live
+    /// (2026-09-05): of 4 Bin entries in a Windows backup, only 1 (the one whose deletedAt
+    /// happened to carry zero sub-second precision) actually came back into the Bin on import.
+    private static func parseBackupDate(_ string: String?) -> Date? {
+        guard let string else { return nil }
+        return iso8601WithFractional.date(from: string) ?? iso8601.date(from: string)
+    }
 
     private static let prettyEncoder: JSONEncoder = {
         let e = JSONEncoder()
@@ -237,7 +263,9 @@ enum BackupManager {
                 totp_secret:       dec(entry.encryptedTOTPSecret,        field: "totp_secret"),
                 password_history:  passwordHistory,
                 created_at:        iso8601.string(from: entry.createdAt),
-                updated_at:        iso8601.string(from: entry.updatedAt)
+                updated_at:        iso8601.string(from: entry.updatedAt),
+                is_favorite:       entry.isFavorite,
+                deleted_at:        entry.deletedAt.map { iso8601.string(from: $0) }
             )
         }
         return (result, vaultID)
@@ -324,8 +352,10 @@ enum BackupManager {
                 encryptedCardCVV:          try enc(be.card_cvv,          field: "card_cvv"),
                 encryptedTOTPSecret:       try enc(be.totp_secret,       field: "totp_secret"),
                 entryType:                 type,
-                createdAt:                 iso8601.date(from: be.created_at) ?? Date(),
-                updatedAt:                 iso8601.date(from: be.updated_at) ?? Date()
+                isFavorite:                be.is_favorite ?? false,
+                createdAt:                 parseBackupDate(be.created_at) ?? Date(),
+                updatedAt:                 parseBackupDate(be.updated_at) ?? Date(),
+                deletedAt:                 parseBackupDate(be.deleted_at)
             )
             try db.insertEntry(entry)
             SyncManager.shared.enqueueUpsert(entry)
@@ -334,7 +364,7 @@ enum BackupManager {
             if let history = be.password_history {
                 for h in history {
                     guard let encPwd = try? enc(h.password, field: "password") else { continue }
-                    let changedAt = iso8601.date(from: h.changed_at) ?? Date()
+                    let changedAt = parseBackupDate(h.changed_at) ?? Date()
                     let row = PasswordHistoryEntry(
                         entryId:           entryID,
                         encryptedPassword: encPwd,

@@ -146,6 +146,20 @@ final class EntryListViewModel: ObservableObject {
         toDelete.forEach { deleteEntry($0) }
     }
 
+    /// The real, irreversible removal — matches EntryDetailViewModel.permanentlyDeleteEntry
+    /// exactly. Only meaningful for an entry already in the Bin (deletedAt != nil).
+    func permanentlyDeleteEntry(_ entry: Entry) {
+        do {
+            try db.deleteEntry(id: entry.id)
+            SyncManager.shared.enqueueDelete(entryId: entry.id)
+            entries.removeAll { $0.id == entry.id }
+            SecurityEventLogger.shared.log(.entryDeleted, detail: entry.name)
+            PasswordHealthViewModel.runInBackground()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: - Sort
 
     private func sorted(_ list: [Entry]) -> [Entry] {

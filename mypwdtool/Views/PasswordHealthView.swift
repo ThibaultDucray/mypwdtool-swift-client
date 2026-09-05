@@ -40,6 +40,9 @@ enum HealthFilter: String, CaseIterable, Identifiable {
 struct PasswordHealthView: View {
 
     @StateObject private var viewModel = PasswordHealthViewModel()
+    /// The breach-check scan itself lives on this app-level singleton, not the view model, so
+    /// closing this view no longer cancels an in-progress scan (see BreachCheckService.swift).
+    @ObservedObject private var breachService = BreachCheckService.shared
     /// Called when the user taps an entry row so the caller can navigate to it.
     var onSelectEntry: ((UUID) -> Void)?
 
@@ -53,7 +56,7 @@ struct PasswordHealthView: View {
             } else {
                 List {
                     scoreSection
-                    if viewModel.isCheckingBreaches { breachProgressRow }
+                    if breachService.isChecking { breachProgressRow }
                     if showSection(.weak)     { weakSection     }
                     if showSection(.reused)   { reusedSection   }
                     if showSection(.outdated) { outdatedSection }
@@ -104,7 +107,7 @@ struct PasswordHealthView: View {
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button { viewModel.checkAllBreaches() } label: {
-                    if viewModel.isCheckingBreaches {
+                    if breachService.isChecking {
                         Label("Stop breach check", systemImage: "stop.circle")
                     } else {
                         Label("Check all breaches", systemImage: "shield.slash")
@@ -123,13 +126,13 @@ struct PasswordHealthView: View {
                     .help("Refresh audit")
                 }
                 Button { viewModel.checkAllBreaches() } label: {
-                    if viewModel.isCheckingBreaches {
+                    if breachService.isChecking {
                         Label("Stop breach check", systemImage: "stop.circle")
                     } else {
                         Label("Check all breaches", systemImage: "shield.slash")
                     }
                 }
-                .help(viewModel.isCheckingBreaches ? "Stop breach check" : "Check all passwords against HaveIBeenPwned")
+                .help(breachService.isChecking ? "Stop breach check" : "Check all passwords against HaveIBeenPwned")
                 .disabled(viewModel.isLoading)
             }
             #endif
@@ -464,10 +467,10 @@ struct PasswordHealthView: View {
     private var breachProgressRow: some View {
         Section {
             HStack(spacing: 12) {
-                ProgressView(value: Double(viewModel.breachCheckProgress),
-                             total: Double(max(viewModel.breachCheckTotal, 1)))
+                ProgressView(value: Double(breachService.progress),
+                             total: Double(max(breachService.total, 1)))
                     .progressViewStyle(.linear)
-                Text("\(viewModel.breachCheckProgress)/\(viewModel.breachCheckTotal)")
+                Text("\(breachService.progress)/\(breachService.total)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                 Button {

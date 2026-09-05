@@ -21,17 +21,20 @@ struct VaultManagerView: View {
     // device in the group is left with a permanently stale, undeleteable "ghost" peer.
     @State private var vaultBlockedFromDelete: VaultRecord? = nil
     @State private var errorMessage:   String?
-    // See EntryListView's identical property for why this exists: staleVaultIDs below is a
-    // plain Date()-comparing computed property with nothing to trigger periodic re-evaluation
-    // on its own.
-    @State private var syncAttentionTick = Date()
-
     /// See Sync/VaultSyncAttention.swift — non-active vaults with sync configured that
     /// haven't been switched to in 7+ days, and so have silently stopped catching up with
     /// their own sync group.
-    private var staleVaultIDs: Set<UUID> {
-        _ = syncAttentionTick
-        return Set(vaultRegistry.vaultsNeedingSyncAttention().map(\.id))
+    ///
+    /// A real cache, not a plain computed property — this used to recompute from scratch (a
+    /// fresh SyncStore(vaultID:) + several synchronous Keychain reads *per vault*) on every
+    /// access, and it's read once per row inside the ForEach below, so a full registry rescan
+    /// ran again for *every single row on every render* (O(vaults²) Keychain I/O per render).
+    /// Found chasing the identical, worse-in-practice bug in EntryListView.staleVaults
+    /// (reproduced live as a sustained "Not Responding" freeze, 2026-09-05) — same fix here.
+    @State private var staleVaultIDs: Set<UUID> = []
+
+    private func refreshStaleVaultIDs() {
+        staleVaultIDs = Set(vaultRegistry.vaultsNeedingSyncAttention().map(\.id))
     }
 
     var body: some View {
@@ -110,8 +113,9 @@ struct VaultManagerView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { tick in
-                syncAttentionTick = tick
+            .onAppear { refreshStaleVaultIDs() }
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+                refreshStaleVaultIDs()
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

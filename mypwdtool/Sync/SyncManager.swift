@@ -564,6 +564,16 @@ final class SyncManager: ObservableObject {
                     try? await sendHeartbeat(client: client, store: store)
                 }
 
+                // Safety-net retry: without this, an outbox item whose very first drain attempt
+                // failed its guards in sendOutboxItems() (e.g. no peers yet right after a fresh
+                // join) sat stuck forever — nothing else periodically retries it, since draining
+                // otherwise only ever happens in direct response to enqueueUpsert/enqueueDelete.
+                // Reproduced live (2026-09-05): importing a backup immediately after joining a
+                // sync group, the imported entries never reached the other device.
+                if !SyncOutbox.shared.isEmpty {
+                    await sendOutboxItems()
+                }
+
                 let interval = isInFastPollMode ? fastPollInterval : pollInterval
                 try await Task.sleep(for: interval)
 
@@ -589,8 +599,19 @@ final class SyncManager: ObservableObject {
     private func kickDrain() {
         drainTask?.cancel()
         drainTask = Task { [weak self] in
-            // Small debounce so rapid consecutive saves are batched
-            try? await Task.sleep(for: .milliseconds(100))
+            // Small debounce so rapid consecutive saves are batched. `Task.sleep` returns
+            // almost immediately (throwing CancellationError) once this task is cancelled
+            // rather than actually sleeping out the delay — `try?` alone would swallow that
+            // and fall through to sendOutboxItems() anyway. For a *cancelled* predecessor
+            // task, that race let it drain the outbox (removing the items) just before its
+            // own `Task.isCancelled` check inside sendItems() correctly aborted before
+            // sending — silently discarding a whole batch. Reproduced live (2026-09-05):
+            // every rapid multi-enqueue burst (a multi-entry backup import, or several
+            // deletes in a row) lost its entries this way, while single, well-spaced saves
+            // always worked (only one Task was ever created, never cancelled). Bailing out
+            // here on cancellation, instead of falling through, leaves the items in the
+            // outbox for the newest (non-cancelled) kickDrain() task to actually send.
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             await self?.sendOutboxItems()
         }
     }
@@ -599,17 +620,19 @@ final class SyncManager: ObservableObject {
     /// respecting the relay's 20 req/s rate limit.
     private func sendOutboxItems() async {
         let store = SyncStore.shared
+        // Recipients checked *before* draining — this used to drain first and check recipients
+        // after, so "no non-suspended peers" (all currently suspended) discarded the drained
+        // items instead of leaving them queued. Reordered so nothing is ever removed from the
+        // outbox unless a send is actually about to be attempted.
+        let recipients = store.peers.filter { !$0.isSuspended }.map { $0.inboxId }
         guard let sendToken = store.sendToken,
               let sgk = store.sgk,
-              !store.peers.isEmpty else { return }
+              !recipients.isEmpty else { return }
 
         let items = SyncOutbox.shared.drain()
         guard !items.isEmpty else { return }
 
-        let client     = makeClient(serverURL: store.serverURL)
-        let recipients = store.peers.filter { !$0.isSuspended }.map { $0.inboxId }
-        guard !recipients.isEmpty else { return }
-
+        let client = makeClient(serverURL: store.serverURL)
         await sendItems(items, toInboxIds: recipients,
                         client: client, store: store,
                         sendToken: sendToken, sgk: sgk)

@@ -112,7 +112,26 @@
       }
     },
     "%@ extension ID" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Erweiterungs-ID"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID de la extensión %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ID d’extension"
+          }
+        }
+      }
     },
     "%@ is accepted every %lld hours in between." : {
       "localizations" : {
@@ -166,16 +185,53 @@
     },
     "%@: %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "%1$@: %2$@"
           }
         }
       }
     },
     "%@'s extension isn't published yet — enter its ID manually below." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Erweiterung für %@ ist noch nicht veröffentlicht — geben Sie die ID unten manuell ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La extensión de %@ aún no está publicada — introduce su ID manualmente a continuación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’extension de %@ n’est pas encore publiée — saisissez son ID manuellement ci-dessous."
+          }
+        }
+      }
     },
     "%lld" : {
       "localizations" : {
@@ -1480,7 +1536,26 @@
       }
     },
     "Before using MyPwdTool, please review and accept our Terms and Conditions. MyPwdTool encrypts your data on your device, but no security system is infallible — the Terms explain what MyPwdTool does and does not guarantee." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor Sie MyPwdTool verwenden, lesen und akzeptieren Sie bitte unsere Allgemeinen Geschäftsbedingungen. MyPwdTool verschlüsselt Ihre Daten auf Ihrem Gerät, aber kein Sicherheitssystem ist unfehlbar — die Bedingungen erklären, was MyPwdTool garantiert und was nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de usar MyPwdTool, revisa y acepta nuestros Términos y Condiciones. MyPwdTool cifra tus datos en tu dispositivo, pero ningún sistema de seguridad es infalible — los Términos explican qué garantiza MyPwdTool y qué no."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant d’utiliser MyPwdTool, veuillez consulter et accepter nos Conditions Générales. MyPwdTool chiffre vos données sur votre appareil, mais aucun système de sécurité n’est infaillible — les Conditions expliquent ce que MyPwdTool garantit et ne garantit pas."
+          }
+        }
+      }
     },
     "Biometric data (Face ID / Touch ID) is stored only in the device's Secure Enclave and cannot be extracted." : {
       "localizations" : {
@@ -1971,27 +2046,23 @@
       }
     },
     "Chrome / Edge Extension (macOS)" : {
-
-    },
-    "Chrome Extension (macOS)" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chrome-Erweiterung (macOS)"
+            "value" : "Chrome-/Edge-Erweiterung (macOS)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extensión de Chrome (macOS)"
+            "value" : "Extensión de Chrome / Edge (macOS)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extension Chrome (macOS)"
+            "value" : "Extension Chrome / Edge (macOS)"
           }
         }
       }
@@ -2981,7 +3052,26 @@
       }
     },
     "Device name" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerätename"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de l’appareil"
+          }
+        }
+      }
     },
     "Device revoked" : {
       "localizations" : {
@@ -3947,29 +4037,6 @@
         }
       }
     },
-    "Extension ID" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erweiterungs-ID"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Identificador de la extensión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Identifiant de l'extension"
-          }
-        }
-      }
-    },
     "Face ID/Touch ID can unlock the app between master-password prompts, but never later than the master password requirement above — once that period elapses, you must type the password again." : {
       "localizations" : {
         "de" : {
@@ -4471,7 +4538,26 @@
       }
     },
     "I Accept" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich stimme zu"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acepto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’accepte"
+          }
+        }
+      }
     },
     "I understand this is an unencrypted file" : {
       "localizations" : {
@@ -4497,29 +4583,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je comprends que ce fichier n'est pas chiffré"
-          }
-        }
-      }
-    },
-    "ID: %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ID: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ID: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ID: %@"
           }
         }
       }
@@ -4737,27 +4800,23 @@
       }
     },
     "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button." : {
-
-    },
-    "Install MyPwdTool from the Chrome Web Store, then click Register." : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installieren Sie MyPwdTool aus dem Chrome Web Store und klicken Sie dann auf Registrieren."
+            "value" : "Installieren Sie MyPwdTool aus dem Chrome Web Store oder den Edge Add-ons und klicken Sie dann auf die entsprechende Schaltfläche „Registrieren“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Instala MyPwdTool desde la Chrome Web Store y luego haz clic en Registrar."
+            "value" : "Instala MyPwdTool desde Chrome Web Store o Edge Add-ons y luego haz clic en el botón Registrar correspondiente."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installez MyPwdTool depuis le Chrome Web Store, puis cliquez sur Enregistrer."
+            "value" : "Installez MyPwdTool depuis le Chrome Web Store ou Edge Add-ons, puis cliquez sur le bouton Enregistrer correspondant."
           }
         }
       }
@@ -5911,7 +5970,26 @@
       }
     },
     "MyPwdTool Help" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MyPwdTool-Hilfe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda de MyPwdTool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aide MyPwdTool"
+          }
+        }
+      }
     },
     "MyPwdTool Sync" : {
       "localizations" : {
@@ -6887,31 +6965,27 @@
         }
       }
     },
-    "Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one." : {
-      "extractionState" : "stale",
+    "Only needed for a locally loaded unpacked build (Developer mode) — its ID differs from the published one. Leave empty to use the published ID." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur erforderlich für eine lokal geladene, nicht gepackte Version (chrome://extensions, Entwicklermodus) — ihre ID unterscheidet sich von der veröffentlichten."
+            "value" : "Nur erforderlich für einen lokal geladenen, ungepackten Build (Entwicklermodus) — dessen ID unterscheidet sich von der veröffentlichten. Leer lassen, um die veröffentlichte ID zu verwenden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo necesario para una versión sin empaquetar cargada localmente (chrome://extensions, modo desarrollador) — su identificador difiere del publicado."
+            "value" : "Solo es necesario para una compilación sin empaquetar cargada localmente (modo desarrollador) — su ID difiere del publicado. Déjalo vacío para usar el ID publicado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nécessaire uniquement pour une version non empaquetée chargée localement (chrome://extensions, mode développeur) — son identifiant diffère de celui publié."
+            "value" : "Utile uniquement pour une version non empaquetée chargée localement (mode développeur) — son ID diffère de celui publié. Laissez vide pour utiliser l’ID publié."
           }
         }
       }
-    },
-    "Only needed for a locally loaded unpacked build (Developer mode) — its ID differs from the published one. Leave empty to use the published ID." : {
-
     },
     "Only the encryption key (KEK) is recalculated. Data remains unchanged." : {
       "localizations" : {
@@ -7728,7 +7802,26 @@
       }
     },
     "Read the Terms and Conditions" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemeine Geschäftsbedingungen lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer los Términos y Condiciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire les Conditions Générales"
+          }
+        }
+      }
     },
     "Refresh" : {
       "localizations" : {
@@ -7780,31 +7873,27 @@
         }
       }
     },
-    "Register" : {
-      "extractionState" : "stale",
+    "Register %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registrieren"
+            "value" : "%@ registrieren"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registrar"
+            "value" : "Registrar %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer"
+            "value" : "Enregistrer %@"
           }
         }
       }
-    },
-    "Register %@" : {
-
     },
     "Registered." : {
       "localizations" : {
@@ -9490,7 +9579,26 @@
       }
     },
     "Terms and Conditions" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemeine Geschäftsbedingungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Términos y Condiciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conditions Générales"
+          }
+        }
+      }
     },
     "The current 2FA secret will be permanently removed." : {
       "localizations" : {

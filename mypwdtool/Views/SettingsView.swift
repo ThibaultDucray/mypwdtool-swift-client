@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
 
     @ObservedObject private var mpManager = MasterPasswordManager.shared
+    @ObservedObject private var syncManager = SyncManager.shared
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appLanguage") private var appLanguage: String = ""
 
@@ -103,7 +104,7 @@ struct SettingsView: View {
                         Label("How your data is protected", systemImage: "lock.shield")
                     }
                     NavigationLink(destination: SyncSettingsView()) {
-                        Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Sync", systemImage: syncManager.isConfigured ? "cloud.fill" : "cloud")
                     }
                 }
 

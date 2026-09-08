@@ -7,6 +7,11 @@ private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.sel
 
 extension Notification.Name {
     static let databaseDidOpen = Notification.Name("databaseDidOpen")
+    /// Posted after `password_audit` rows are written (background re-audit, manual health-check
+    /// run) — lets `EntryListViewModel` refresh its cheap `breachedEntryIDs` cache without a full
+    /// `loadEntries()`, now that `EntryRowView` no longer queries the audit table itself per row
+    /// (see `EntryListViewModel.breachedEntryIDs`'s own doc comment for why that changed).
+    static let passwordAuditDidUpdate = Notification.Name("passwordAuditDidUpdate")
 }
 
 // MARK: - DatabaseError

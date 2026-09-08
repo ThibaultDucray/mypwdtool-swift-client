@@ -102,8 +102,7 @@ struct EntryDetailView: View {
     }
 
     var body: some View {
-        RenderDiag.logBodyEval("EntryDetailView")
-        return FieldForm { formContent }
+        FieldForm { formContent }
             #if os(iOS)
             .navigationTitle(viewModel.isNewEntry ? "New" : viewModel.name)
             .navigationBarTitleDisplayMode(.inline)

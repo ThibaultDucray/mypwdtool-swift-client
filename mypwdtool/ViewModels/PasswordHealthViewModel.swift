@@ -188,6 +188,7 @@ final class PasswordHealthViewModel: ObservableObject {
             )
         }
         try? DatabaseManager.shared.upsertAuditRecords(records)
+        NotificationCenter.default.post(name: .passwordAuditDidUpdate, object: nil)
     }
 
     func persistAuditRecords(_ issues: [PasswordIssue]) {

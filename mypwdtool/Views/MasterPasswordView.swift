@@ -1,5 +1,8 @@
 import SwiftUI
 import LocalAuthentication
+#if os(macOS)
+import AppKit
+#endif
 
 // MARK: - MasterPasswordView
 // Shown on launch when vault is locked, or when setting up for the first time.
@@ -22,6 +25,10 @@ struct MasterPasswordView: View {
     @State private var isLoading       = false
     @State private var isBioLoading    = false
     @State private var showVaultPicker = false
+    // Guards the auto-biometric-on-appear/on-activate flow so it fires at most once per lock
+    // cycle — without it, repeatedly activating/deactivating the window (e.g. clicking away and
+    // back while typing) would re-pop the system prompt every time.
+    @State private var didAutoTriggerBiometric = false
 
     private var isFirstSetup: Bool { !mpManager.hasMasterPassword }
     private var showBiometric: Bool {
@@ -176,14 +183,26 @@ struct MasterPasswordView: View {
         }
         .frame(maxWidth: 400)
         .padding()
-        // Auto-trigger biometrics on appear (after a short delay so the view settles).
-        // On cancel/failure the user sees the password field ready to type.
+        // Auto-trigger biometrics on appear (after a short delay so the view settles) — but only
+        // while the app window is actually frontmost. Without this guard, the auto-lock timer
+        // firing while the app sits open-but-inactive (working in another app, watching a movie,
+        // screen-sharing) popped the system Touch ID sheet over whatever the user was actually
+        // doing. Reported live 2026-09-08. On cancel/failure the user sees the password field
+        // ready to type.
         .task {
             if showBiometric {
                 try? await Task.sleep(for: .milliseconds(400))
-                await triggerBiometricAsync()
+                await triggerIfAppActive()
             }
         }
+        #if os(macOS)
+        // Covers the case the `.task` above skipped (app was inactive at lock time): fires once
+        // the very next time the window is actually brought to the front, rather than never
+        // prompting again until the app is relaunched.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await triggerIfAppActive() }
+        }
+        #endif
         .sheet(isPresented: $showVaultPicker) {
             LockedVaultPickerView()
         }
@@ -193,6 +212,16 @@ struct MasterPasswordView: View {
 
     private func triggerBiometric() {
         Task { await triggerBiometricAsync() }
+    }
+
+    @MainActor
+    private func triggerIfAppActive() async {
+        guard showBiometric, !didAutoTriggerBiometric, !isBioLoading else { return }
+        #if os(macOS)
+        guard NSApp.isActive else { return }
+        #endif
+        didAutoTriggerBiometric = true
+        await triggerBiometricAsync()
     }
 
     @MainActor

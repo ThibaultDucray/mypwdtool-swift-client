@@ -171,11 +171,18 @@ struct RootView: View {
     @EnvironmentObject private var db: DatabaseManager
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("hasAcceptedTerms") private var hasAcceptedTerms: Bool = false
+    // Versioned (not a plain Bool) so an app update re-prompts automatically — matches the
+    // Kotlin clients' own acceptedTermsVersion gate (added 2026-09-08): terms may have changed
+    // between versions, so acceptance under an older version shouldn't silently carry forward.
+    @AppStorage("acceptedTermsVersion") private var acceptedTermsVersion: String = ""
+
+    private var currentAppVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
 
     var body: some View {
         Group {
-            if !hasAcceptedTerms {
+            if acceptedTermsVersion != currentAppVersion {
                 TermsAcceptanceView()
             } else if !mpManager.isUnlocked {
                 MasterPasswordView()

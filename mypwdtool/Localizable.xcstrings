@@ -2785,6 +2785,9 @@
         }
       }
     },
+    "Decline" : {
+
+    },
     "Decrypt with Python" : {
       "localizations" : {
         "de" : {
@@ -5969,6 +5972,9 @@
         }
       }
     },
+    "MyPwdTool cannot be used without accepting the Terms and Conditions. The app will now close." : {
+
+    },
     "MyPwdTool Help" : {
       "localizations" : {
         "de" : {
@@ -7800,6 +7806,9 @@
           }
         }
       }
+    },
+    "Quit without accepting?" : {
+
     },
     "Read the Terms and Conditions" : {
       "localizations" : {

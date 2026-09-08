@@ -11,6 +11,15 @@ final class EntryListViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isLoading: Bool = false
     @Published var loadVersion: Int = 0
+    /// Precomputed once per `loadEntries()` so `EntryRowView` never runs a synchronous SQLite
+    /// query from inside `body` — it used to call `DatabaseManager.fetchAuditRecord(for:)`
+    /// directly per row, on every re-render of every visible row. That's cheap for one row, but
+    /// a List-wide re-render (e.g. every row's body re-evaluating during the animated layout
+    /// pass a delete triggers) multiplied it by the row count, all synchronously on the main
+    /// thread — reproduced live as a multi-second "Not Responding" hang on Delete (2026-09-08,
+    /// `sample` showed ~1.8s inside SwiftUI's GraphHost/AttributeGraph layout machinery, not a
+    /// deadlock — genuine CPU-bound work).
+    @Published var breachedEntryIDs: Set<UUID> = []
 
     /// IDs of entries that appear in at least one duplicate group.
     var duplicateEntryIDs: Set<UUID> {
@@ -42,6 +51,18 @@ final class EntryListViewModel: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
+        // Keeps the row-level breach badge current after a background re-audit finishes,
+        // without a full loadEntries() — see breachedEntryIDs's own doc comment.
+        NotificationCenter.default
+            .publisher(for: .passwordAuditDidUpdate)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.breachedEntryIDs = Set(
+                    self.db.fetchAllAuditRecords().filter { $0.isBreached }.map { $0.entryID }
+                )
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Computed: filtered + sorted entries
@@ -71,6 +92,7 @@ final class EntryListViewModel: ObservableObject {
             entries = try db.fetchAllEntries()
             let pairs = try db.fetchDuplicatePairs()
             duplicateGroups = DuplicateDetector.groupsFromPairs(pairs, entries: entries)
+            breachedEntryIDs = Set(db.fetchAllAuditRecords().filter { $0.isBreached }.map { $0.entryID })
             loadVersion += 1
         } catch {
             errorMessage = error.localizedDescription

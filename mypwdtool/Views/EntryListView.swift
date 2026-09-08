@@ -142,8 +142,7 @@ struct EntryListView: View {
     }
 
     var body: some View {
-        RenderDiag.logBodyEval("EntryListView")
-        return NavigationSplitView {
+        NavigationSplitView {
             sidebar
         } detail: {
             if let entry = selectedEntry {
@@ -470,7 +469,7 @@ struct EntryListView: View {
     private var entryList: some View {
         List(selection: $listSelection) {
             ForEach(displayedEntries) { entry in
-                EntryRowView(entry: entry)
+                EntryRowView(entry: entry, isBreached: viewModel.breachedEntryIDs.contains(entry.id))
                     .tag(entry.id)
                     .listRowSeparator(.visible)
                     .contextMenu {
@@ -663,16 +662,17 @@ struct EntryListView: View {
 
 struct EntryRowView: View {
     let entry: Entry
+    // Passed in from EntryListViewModel.breachedEntryIDs (precomputed once per load) rather than
+    // querying `password_audit` directly here — this used to run a synchronous SQLite prepare/
+    // step/finalize per row on every body re-evaluation, which multiplied across every visible
+    // row during a List-wide animated re-render (e.g. the layout pass a Delete triggers) into a
+    // multi-second main-thread hang. Reproduced live 2026-09-08 via `sample`.
+    let isBreached: Bool
 
     private var iconColors: (Color, Color) {
         entry.entryType == .login
             ? (Color(red: 0.33, green: 0.34, blue: 0.98), Color(red: 0.18, green: 0.55, blue: 0.98))
             : (Color(red: 0.98, green: 0.55, blue: 0.18), Color(red: 0.98, green: 0.80, blue: 0.10))
-    }
-
-    private var isBreached: Bool {
-        guard let record = DatabaseManager.shared.fetchAuditRecord(for: entry.id) else { return false }
-        return record.isBreached
     }
 
     private var firstDomain: String? {

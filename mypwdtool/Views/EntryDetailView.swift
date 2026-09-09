@@ -723,16 +723,19 @@ struct EntryDetailView: View {
                 .labelsHidden()
 
                 // Favicon / icon + name field
-                HStack(spacing: 12) {
-                    FaviconView(
-                        domain: firstDomain,
-                        fallbackSystemImage: viewModel.entryType == .login ? "key.fill" : "creditcard.fill",
-                        gradientColors: entryTypeColors,
-                        size: 32
-                    )
-                    TextField("", text: $viewModel.name)
-                        .font(.title3.weight(.semibold))
-                        .fieldBackground()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Entry name").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        FaviconView(
+                            domain: firstDomain,
+                            fallbackSystemImage: viewModel.entryType == .login ? "key.fill" : "creditcard.fill",
+                            gradientColors: entryTypeColors,
+                            size: 32
+                        )
+                        TextField("", text: $viewModel.name)
+                            .font(.title3.weight(.semibold))
+                            .fieldBackground()
+                    }
                 }
                 .padding(.vertical, 4)
             }

@@ -180,7 +180,11 @@ enum VaultTransferService {
         let targetEncDetail = try? CryptoManager.encrypt(targetEventDetail, key: targetDEK,
                                                          aad: targetEventAad)
         let targetDeviceName: String? = {
-            let n = UserDefaults.standard.string(forKey: SyncStore(vaultID: targetVaultID).deviceNameKey) ?? ""
+            // SyncStore is scoped by the VaultRegistry's VaultRecord.id (see SyncStore.shared),
+            // not by the vault file's own internal vault_id (targetVaultID, used only for AAD
+            // scoping above) — these are two independently-generated UUIDs. Using targetVaultID
+            // here would silently write/read the wrong UserDefaults key.
+            let n = UserDefaults.standard.string(forKey: SyncStore(vaultID: targetVault.id).deviceNameKey) ?? ""
             return n.isEmpty ? nil : n
         }()
         let targetEvent = SecurityEvent(id: targetEventID, type: .entryImportedFromVault,
@@ -190,7 +194,13 @@ enum VaultTransferService {
         try? targetDB.insertSecurityEvent(targetEvent)
 
         // MARK: 8 — Enqueue target vault sync upsert (picked up when user switches to that vault)
-        let targetStore = SyncStore(vaultID: targetVaultID)
+        // Scoped by targetVault.id (the VaultRegistry entry), not targetVaultID (the vault
+        // file's own internal id) — see the targetDeviceName comment above for why these must
+        // not be confused. Previously used targetVaultID here, which silently broke this whole
+        // mechanism: the pending-transfer marker was written under a UserDefaults key that
+        // SyncStore.shared (scoped by the registry id) never reads, so a copied entry never
+        // synced to the group, before or after switching into the target vault.
+        let targetStore = SyncStore(vaultID: targetVault.id)
         if targetStore.isConfigured {
             targetStore.addPendingTransferEntryID(entryID)
         }

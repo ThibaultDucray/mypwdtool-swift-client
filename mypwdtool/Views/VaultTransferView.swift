@@ -33,21 +33,19 @@ struct VaultTransferView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            FieldForm {
                 // MARK: Entry info
-                Section {
+                FieldSection("Entry") {
                     HStack {
                         Image(systemName: "key.fill")
                             .foregroundStyle(Color.accentColor)
                         Text(entryName)
                             .font(.body.weight(.semibold))
                     }
-                } header: {
-                    Text("Entry")
                 }
 
                 // MARK: Destination vault picker
-                Section {
+                FieldSection("Destination vault") {
                     ForEach(otherVaults) { vault in
                         Button {
                             selectedVaultID = vault.id
@@ -67,35 +65,31 @@ struct VaultTransferView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                } header: {
-                    Text("Destination vault")
                 }
 
                 // MARK: Target vault password
                 if selectedVaultID != nil {
-                    Section {
+                    FieldSection("Destination vault password") {
                         SecureField("Master password of \(selectedVault?.name ?? "vault")", text: $targetPassword)
-                    } header: {
-                        Text("Destination vault password")
+                            .fieldBackground()
                     } footer: {
                         Text("Required to re-encrypt the entry for the destination vault.")
                     }
 
-                    Section {
+                    FieldSection {
                         Toggle("Move (delete from this vault after copying)", isOn: $isMove)
                     }
                 }
 
                 // MARK: Error
                 if let err = errorMessage {
-                    Section {
+                    FieldSection {
                         Text(err)
                             .foregroundStyle(.red)
                             .font(.callout)
                     }
                 }
             }
-            .formStyle(.grouped)
             .navigationTitle(isMove ? "Move to Vault" : "Copy to Vault")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

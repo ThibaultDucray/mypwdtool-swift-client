@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - FieldForm / FieldSection
 //
@@ -139,7 +142,22 @@ extension View {
             .padding(.vertical, 6)
             .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
         #else
+        // Previously a no-op here, which left the field fully transparent against the
+        // FieldSection card's own gray tint — an editable field became visually
+        // indistinguishable from its own non-editable surroundings ("gray on gray",
+        // reproduced live in both light and dark mode, 2026-09-09). `.textFieldStyle(.plain)`
+        // matches macOS's own reset above; the background is deliberately a fixed white/dark-gray
+        // pair rather than an adaptive system color, since `UIColor.secondarySystemBackground`
+        // (the obvious "give it a background" choice) renders the same shade as the card itself
+        // in dark mode, reproducing the exact bug this fixes.
         self
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.24, alpha: 1) : .white }),
+                in: RoundedRectangle(cornerRadius: 6)
+            )
         #endif
     }
 }

@@ -54,7 +54,7 @@ struct AppCommands: Commands {
         #if os(macOS)
         CommandGroup(replacing: .help) {
             Button("MyPwdTool Help") {
-                NSWorkspace.shared.open(URL(string: "https://tducray.fr/mypwdtool/")!)
+                NSWorkspace.shared.open(URL(string: "https://mypwdtool.com/")!)
             }
         }
         #endif

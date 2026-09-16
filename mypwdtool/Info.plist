@@ -2,10 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSCameraUsageDescription</key>
-	<string>My Pwd Tool utilise l'appareil photo pour scanner le QR code de couplage lors de la synchronisation entre appareils.</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>My Pwd Tool utilise Face ID pour déverrouiller votre vault sans ressaisir votre mot de passe maître.</string>
 	<key>NSPasteboardUsageDescription</key>
 	<string>Copier les mots de passe et identifiants dans le presse‑papiers</string>
 </dict>

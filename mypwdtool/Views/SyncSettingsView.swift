@@ -221,15 +221,16 @@ struct SyncSettingsView: View {
             }
 
             FieldSection {
+                // Always visible/tappable regardless of entitlement (option (c), decided
+                // 2026-09-14) — SyncShowPairingCodeView itself shows the paywall when not
+                // entitled, same pattern as group creation, rather than a disabled control or a
+                // "1 left"/"0 left" label (the old one-shot-per-vault free invite no longer
+                // exists on any platform now that Windows/Linux has Lemon Squeezy too).
                 Button {
                     activeSheet = .addDevice
                 } label: {
-                    HStack {
-                        Label("Add a device…", systemImage: "qrcode")
-                        Spacer()
-                        addDeviceRemainingLabel
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Label("Add a device…", systemImage: "qrcode")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.bordered)
             } footer: {
@@ -246,19 +247,6 @@ struct SyncSettingsView: View {
                 .buttonStyle(.bordered)
                 .disabled(manager.isBusy)
             }
-        }
-    }
-
-    // Surfaces SyncManager.canShowPairingCode's one-shot limit before the user taps through and
-    // hits the error — a device without an active subscription only gets one invite per vault.
-    // Reported live (2026-07-30): the limit existed but was invisible until it was already used
-    // up. Nothing shown once subscribed, since the limit doesn't apply then.
-    @ViewBuilder
-    private var addDeviceRemainingLabel: some View {
-        if !store.isSyncPurchased {
-            Text(manager.canShowPairingCode ? "1 left" : "0 left")
-                .font(.caption)
-                .foregroundColor(.secondary)
         }
     }
 
@@ -388,7 +376,7 @@ struct SyncCreateGroupView: View {
     #if DEVSERVER
     @State private var serverURL   = "http://localhost:8080/relay/v3"
     #else
-    @State private var serverURL   = "https://relay.tducray.fr/relay/v3"
+    @State private var serverURL   = "https://relay.mypwdtool.com/relay/v3"
     #endif
     @State private var deviceName  = defaultDeviceName()
     @State private var pairingCode: String?
@@ -664,10 +652,11 @@ struct SyncShowPairingCodeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pairingCode: String?
     @State private var errorMessage: String?
-    // Only set when the failure was specifically the one-shot invite limit (as opposed to e.g.
-    // a missing SGK) — that's the one case where showing a way to purchase/restore makes sense.
-    @State private var isOneShotError = false
-    @State private var showPaywall = false
+    // Checked upfront now (option (c), decided 2026-09-14), not discovered via a thrown error
+    // after attempting currentPairingCode() — the old one-shot-per-vault free invite no longer
+    // exists, so there's no longer a "try first, catch the limit" case to distinguish; not being
+    // entitled means going straight to the paywall.
+    @State private var showPaywall = !StoreManager.shared.isSyncPurchased
 
     var body: some View {
         // Deliberately a top-level swap, not a nested `.sheet` and not nested inside this view's
@@ -685,10 +674,10 @@ struct SyncShowPairingCodeView: View {
         if showPaywall {
             SyncPaywallView(onPurchased: {
                 showPaywall = false
-                // A purchase/restore just unlocked unlimited invites — pick straight back up
-                // rather than leaving the user staring at the same error they just resolved.
+                // A purchase/restore just unlocked entitlement — pick straight up into fetching
+                // the pairing code rather than leaving the user staring at the paywall they just
+                // resolved.
                 errorMessage = nil
-                isOneShotError = false
                 pairingCode = nil
                 Task {
                     do {
@@ -738,11 +727,10 @@ struct SyncShowPairingCodeView: View {
                         .padding()
                     }
                 } else if let err = errorMessage {
-                    // ContentUnavailableView's default title is large/bold — reads as an alarming
-                    // system-level error for what's actually just "you've used your free invite,"
-                    // an expected/routine state, not a failure. Reported live (2026-07-30) as
-                    // "too bold too big." A plain callout-sized message matches the tone of every
-                    // other error/status text in this screen (e.g. the "paired devices" footer).
+                    // A plain callout-sized message matches the tone of every other error/status
+                    // text in this screen (e.g. the "paired devices" footer) — ContentUnavailable-
+                    // View's default title reads as an alarmingly large/bold system-level error
+                    // for what's normally just a technical hiccup (missing SGK, network failure).
                     VStack(spacing: 16) {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.title)
@@ -751,14 +739,6 @@ struct SyncShowPairingCodeView: View {
                             .font(.callout)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
-                        if isOneShotError {
-                            Button {
-                                showPaywall = true
-                            } label: {
-                                Label("View subscription options", systemImage: "star.circle")
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
                     }
                     .padding()
                 } else {
@@ -777,9 +757,6 @@ struct SyncShowPairingCodeView: View {
             .task {
                 do {
                     pairingCode = try SyncManager.shared.currentPairingCode()
-                } catch SyncError.oneShotInviteAlreadyUsed {
-                    errorMessage = SyncError.oneShotInviteAlreadyUsed.localizedDescription
-                    isOneShotError = true
                 } catch {
                     errorMessage = error.localizedDescription
                 }

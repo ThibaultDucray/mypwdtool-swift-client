@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Thibault Ducray
 //
 // This file is part of MyPwdTool's open-source sync/encryption core — see
-// LICENSE-SYNC-CRYPTO.md at the repo root and https://tducray.fr/mypwdtool/open-source/.
+// LICENSE-SYNC-CRYPTO.md at the repo root and https://mypwdtool.com/open-source/.
 // The rest of this application is proprietary and NOT covered by this license.
 
 import Foundation
@@ -14,14 +14,11 @@ import Combine
 enum SyncError: LocalizedError {
     case invalidServerURL
     case invalidPairingCode
-    case oneShotInviteAlreadyUsed
 
     var errorDescription: String? {
         switch self {
         case .invalidServerURL:   return String(localized: "Invalid server URL")
         case .invalidPairingCode: return String(localized: "Invalid pairing code")
-        case .oneShotInviteAlreadyUsed:
-            return String(localized: "You've already used this device's one-time invite — subscribe to MyPwdTool sync on iOS/macOS, or use the device with which you subscribed to add more devices.")
         }
     }
 }
@@ -264,6 +261,10 @@ final class SyncManager: ObservableObject {
 
         isConfigured = true
         startEngine()
+        // Same reasoning as currentPairingCode(): the pairing code returned below is about to be
+        // displayed to invite the group's first joiner, so this device should fast-poll for it
+        // immediately rather than waiting up to a full normal-interval poll away.
+        enableFastPoll()
         SecurityEventLogger.shared.log(.syncGroupCreated)
 
         return try encodePairingCode(serverURL: trimmedURL, streamId: streamId,
@@ -273,30 +274,35 @@ final class SyncManager: ObservableObject {
 
     // MARK: - Current pairing code (invite another device)
 
-    /// Whether this device may currently mint a pairing code to invite another device. A device
-    /// with an active sync subscription can always show it — inviting more devices is exactly
-    /// what that subscription pays for. A device without one gets exactly one use per vault
-    /// (Kotlin, which has no purchase flow at all, always falls into this branch): otherwise a
-    /// single subscription could propagate a group through an unbounded chain of free devices
-    /// each re-inviting further free devices, with no one but the original subscriber ever
-    /// paying. Enforced client-side only, matching this whole feature's design goal of a blind,
-    /// transparent relay with zero server-side gating — a modified/rebuilt client can bypass
-    /// this, which is an accepted trade-off, not an oversight. Designed live 2026-07-30.
-    var canShowPairingCode: Bool {
-        if StoreManager.shared.isSyncPurchased { return true }
-        return DatabaseManager.shared.getSetting("sync_one_shot_invite_used") != "1"
-    }
-
+    /// Deliberately no entitlement check in here (mirrors `createGroup()`, which never had one
+    /// either) — as of 2026-09-14 every platform has a real purchase flow (Play Billing on
+    /// Android, Lemon Squeezy on Windows/Linux), so the old "one free invite per vault without
+    /// paying" compromise (`sync_one_shot_invite_used`, designed 2026-07-30 specifically for
+    /// Kotlin having no purchase flow at all — see git history for the removed
+    /// `canShowPairingCode`/`SyncError.oneShotInviteAlreadyUsed`) no longer has a reason to
+    /// exist. Policy now lives entirely at the UI layer: the caller checks
+    /// `StoreManager.shared.isSyncPurchased` before ever calling this, and shows the paywall
+    /// instead of calling it at all when not entitled (option (c), decided 2026-09-14: "Add a
+    /// device" stays visible and tappable regardless of entitlement, leading straight to
+    /// `SyncPaywallView` rather than a disabled control or a "1 left"/"0 left" label).
     func currentPairingCode() throws -> String {
-        guard canShowPairingCode else { throw SyncError.oneShotInviteAlreadyUsed }
         let store = SyncStore.shared
         guard let sgk = store.sgk else { throw SyncError.invalidPairingCode }
         let code = try encodePairingCode(serverURL: store.serverURL, streamId: store.streamId,
                                           sgk: sgk, inboxId: store.inboxId,
                                           deviceName: store.deviceName)
-        if !StoreManager.shared.isSyncPurchased {
-            DatabaseManager.shared.setSetting("sync_one_shot_invite_used", value: "1")
-        }
+        // The inviting device otherwise only discovers the new joiner on its next normal-interval
+        // poll (60s macOS / 120s iOS) — the joiner itself gets a fast 10s poll immediately via
+        // joinGroup()'s own enableFastPoll(), but until now the inviter side had no equivalent, so
+        // a fresh join looked "not seen" for up to two minutes. Starts the moment the code is
+        // shown, not whenever the display sheet happens to be dismissed. startEngine() first is
+        // required, not just enableFastPoll() alone: the poll loop only re-checks its fast-poll
+        // deadline once its current sleep finishes, so calling enableFastPoll() mid-sleep wouldn't
+        // take effect until that same up-to-two-minute delay elapsed anyway — same
+        // restart-to-take-effect-now pattern joinGroup() already relies on. Added 2026-09-10
+        // (ported from the Kotlin client, which had the same gap).
+        startEngine()
+        enableFastPoll()
         return code
     }
 

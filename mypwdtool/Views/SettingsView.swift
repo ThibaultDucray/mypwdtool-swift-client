@@ -151,7 +151,7 @@ struct SettingsView: View {
                     LabeledContent("Key derivation", value: "PBKDF2-SHA256 · 400k iter.")
                     LabeledContent("Associated data", value: "vault - entry - field")
                     LabeledContent("Storage", value: "SQLite (local)")
-                    Link(destination: URL(string: "https://tducray.fr/mypwdtool/")!) {
+                    Link(destination: URL(string: "https://mypwdtool.com/")!) {
                         Label("Help", systemImage: "questionmark.circle")
                     }
                 }

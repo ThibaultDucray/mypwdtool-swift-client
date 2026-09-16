@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Thibault Ducray
 //
 // This file is part of MyPwdTool's open-source sync/encryption core — see
-// LICENSE-SYNC-CRYPTO.md at the repo root and https://tducray.fr/mypwdtool/open-source/.
+// LICENSE-SYNC-CRYPTO.md at the repo root and https://mypwdtool.com/open-source/.
 // The rest of this application is proprietary and NOT covered by this license.
 
 import Foundation
@@ -74,7 +74,7 @@ final class SyncStore {
 #if DEVSERVER
             return "http://localhost:8080/relay/v3"
 #else
-            return "https://relay.tducray.fr/relay/v3"
+            return "https://relay.mypwdtool.com/relay/v3"
 #endif
         }
         set { }

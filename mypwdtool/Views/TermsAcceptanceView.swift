@@ -9,7 +9,7 @@ struct TermsAcceptanceView: View {
     @AppStorage("acceptedTermsVersion") private var acceptedTermsVersion: String = ""
     @State private var showDeclineConfirm = false
 
-    private let termsURL = URL(string: "https://tducray.fr/mypwdtool/terms-and-conditions/")!
+    private let termsURL = URL(string: "https://mypwdtool.com/terms-and-conditions/")!
 
     private var currentAppVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"

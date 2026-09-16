@@ -96,6 +96,14 @@ struct MasterPasswordView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
 
+            if isFirstSetup {
+                Text("Choose this password carefully and don't lose it — it's never stored anywhere, so if you forget it, nobody, including us, can recover your vault.")
+                    .font(.caption)
+                    .foregroundColor(.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+            }
+
             if !isFirstSetup {
                 Text(repromptPolicyExplanation)
                     .font(.caption)

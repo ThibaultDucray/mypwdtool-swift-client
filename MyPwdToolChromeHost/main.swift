@@ -1,6 +1,7 @@
 //
 //  main.swift
 //  MyPwdToolChromeHost
+//  (touched 2026-09-16 to force a real relink while diagnosing a stale-binary build issue)
 //
 //  A thin, unsandboxed proxy Chrome launches directly as a native-messaging host (see
 //  Chrome Extension/native-messaging-host/ for the install step referenced from
@@ -26,14 +27,30 @@
 import Foundation
 import Darwin
 
-/// Must match `ChromeHostSocketListener`'s `socketPath` in the main app target. That side can
-/// resolve the App Group container properly via `containerURL(forSecurityApplicationGroupIdentifier:)`
-/// since it's entitled for that group; this process isn't an App Group member and that API would
-/// just return nil for it, so the equivalent path is hardcoded instead — App Group container
-/// paths are deterministic (`~/Library/Group Containers/<group-id>/`), and a plain, unsandboxed
-/// process can still open a file there via normal POSIX permissions (owned by the same user)
-/// without needing the entitlement that gates the *resolving* API itself.
-private let socketPath = NSHomeDirectory() + "/Library/Group Containers/group.fr.tducray.mypwdtool/chromehost.sock"
+/// Must match `ChromeHostSocketListener`'s `socketPath` in the main app target.
+///
+/// This process IS entitled for `group.fr.tducray.mypwdtool` (see
+/// MyPwdToolChromeHost.entitlements), so `containerURL(forSecurityApplicationGroupIdentifier:)`
+/// resolves correctly — confirmed live 2026-09-16, once the separate App Sandbox init crash
+/// (missing embedded CFBundleIdentifier, see build settings' `OTHER_LDFLAGS` comment) was fixed
+/// and this code path actually ran for the first time. The previous assumption that this API
+/// "would just return nil" was never actually verified, since the process always crashed at
+/// sandbox init before reaching this line at all.
+///
+/// The prior fallback — `NSHomeDirectory() + "/Library/Group Containers/..."` — is wrong under
+/// real sandboxing: `NSHomeDirectory()` returns this process's own *container* home
+/// (`~/Library/Containers/fr.tducray.mypwdtool.ChromeHost/Data`), not the plain user home, so
+/// the resulting path overflowed `sockaddr_un`'s 104-byte `sun_path` and every connection failed
+/// with `socket_path_too_long` — also only ever exposed once sandbox init stopped crashing first.
+/// `getpwuid`'s `pw_dir` gives the real, non-container-relative home as a last-resort fallback,
+/// short-circuiting sandbox redirection entirely (POSIX API, not Foundation's sandboxed one).
+private let socketPath: String = {
+    if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.fr.tducray.mypwdtool") {
+        return containerURL.appendingPathComponent("chromehost.sock").path
+    }
+    let realHome = String(cString: getpwuid(getuid())?.pointee.pw_dir ?? strdup("/tmp"))
+    return realHome + "/Library/Group Containers/group.fr.tducray.mypwdtool/chromehost.sock"
+}()
 
 /// Must match `ChromeHostSocketListener`'s own constants. See that file's doc comment for why
 /// this exists (proper code-signing peer verification turned out to be sandbox-blocked too) and

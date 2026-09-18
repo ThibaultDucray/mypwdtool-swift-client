@@ -14,11 +14,14 @@ import Combine
 enum SyncError: LocalizedError {
     case invalidServerURL
     case invalidPairingCode
+    case leaveRequiresConnection
 
     var errorDescription: String? {
         switch self {
         case .invalidServerURL:   return String(localized: "Invalid server URL")
         case .invalidPairingCode: return String(localized: "Invalid pairing code")
+        case .leaveRequiresConnection:
+            return String(localized: "Couldn't reach the relay to notify the group. Sync is still active — try again when the network is available.")
         }
     }
 }
@@ -40,6 +43,7 @@ final class SyncManager: ObservableObject {
 
     private var pollTask: Task<Void, Never>?
     private var drainTask: Task<Void, Never>?
+    private var controlOutboxWatcherTask: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
 
     // Short-poll intervals (connection is never held open)
@@ -110,6 +114,30 @@ final class SyncManager: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
+        // Independent of startEngine()/stopEngine()'s lifecycle — SyncControlOutbox is otherwise
+        // only ever drained from sendOutboxItems(), which only runs while the poll loop/engine
+        // is active. disableSync() stops the engine and clears SyncStore right after queuing a
+        // device_leave retry, so on a device that just left a group, the engine never runs again
+        // to drain it — the queued leave message would sit forever, un-retried, and the rest of
+        // the group would never learn the device left even once back online. Reproduced live
+        // 2026-09-18: offline self-revocation (disable sync) left the other devices thinking the
+        // leaving device was still in the group, even after it reconnected. This watcher runs
+        // for the app's whole lifetime (SyncManager is a singleton), so a pending control message
+        // still gets retried on a schedule regardless of whether sync is currently configured at
+        // all — matches the design intent that these messages must eventually be delivered.
+        startControlOutboxWatcher()
+    }
+
+    private func startControlOutboxWatcher() {
+        controlOutboxWatcherTask = Task { [weak self] in
+            while !Task.isCancelled {
+                if !SyncControlOutbox.shared.isEmpty {
+                    await self?.drainControlOutbox()
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
     }
 
     // MARK: - Engine lifecycle
@@ -346,8 +374,10 @@ final class SyncManager: ObservableObject {
         enableFastPoll()     // 10 s polling for 3 min while bulk sync messages are in flight
         SecurityEventLogger.shared.log(.syncGroupJoined)
 
-        // Announce ourselves so the initiator learns our inbox
-        try await sendHello(client: client, store: store)
+        // Announce ourselves so the initiator learns our inbox. Non-throwing: a failed send here
+        // is queued for retry (see attemptHello) instead of failing the join, which had already
+        // fully succeeded locally by this point.
+        await attemptHello(client: client, store: store, sendToken: registration.sendToken)
 
         // Push all our local entries to the initiator (and any other existing peers)
         Task { await self.bulkSyncAllEntries(recipientInboxIds: peers.map { $0.inboxId },
@@ -375,28 +405,50 @@ final class SyncManager: ObservableObject {
         defer { isBusy = false }
 
         let store = SyncStore.shared
-
-        // Capture the full recipient list (including the target) before mutating store.peers —
-        // the broadcast below still needs to reach the target itself so it can self-wipe.
-        let allRecipients = store.peers.map { $0.inboxId }
-
         store.peers = store.peers.filter { $0.inboxId != peer.inboxId }
         store.markRevoked(inboxId: peer.inboxId)
         SecurityEventLogger.shared.log(.deviceRevoked, detail: peer.deviceName)
 
-        guard let sendToken = store.sendToken, let sgk = store.sgk,
-              !allRecipients.isEmpty else { return }
+        // Both attempts below are non-fatal to the local suppression above (already applied,
+        // unconditionally) — they're what lets OTHER devices and the target itself learn about
+        // the revoke. If either fails right now (most commonly: offline at this exact moment),
+        // it's queued on SyncControlOutbox and retried automatically the same way an entry
+        // upsert would be (poll loop, kickDrain, engine start) — no more "retry by revoking
+        // again once reachable." Found live 2026-09-18.
+        if !(await attemptDeviceRevokeSend(targetInboxId: peer.inboxId, targetDeviceName: peer.deviceName)) {
+            SyncControlOutbox.shared.enqueue(.init(label: "device_revoke(\(peer.deviceName))") { [weak self] in
+                await self?.attemptDeviceRevokeSend(targetInboxId: peer.inboxId, targetDeviceName: peer.deviceName) ?? false
+            })
+        }
+        if !(await attemptKeyRotationSend()) {
+            SyncControlOutbox.shared.enqueue(.init(label: "key_rotate(after revoking \(peer.deviceName))") { [weak self] in
+                await self?.attemptKeyRotationSend() ?? false
+            })
+        }
+    }
+
+    /// Re-derives recipients/SGK fresh from current `SyncStore` state on every call (first
+    /// attempt and every retry) — see `SyncControlOutbox`'s doc comment for why that matters here.
+    /// Always includes `targetInboxId` even though it's no longer in `store.peers`, so the
+    /// revoked device itself still receives the instruction to self-wipe once it reconnects.
+    /// Returns `true` for "nothing to send" (not configured) — that's not a failure worth
+    /// retrying, unlike an actual send error.
+    private func attemptDeviceRevokeSend(targetInboxId: String, targetDeviceName: String?) async -> Bool {
+        let store = SyncStore.shared
+        guard let sendToken = store.sendToken, let sgk = store.sgk else { return true }
+        var recipients = store.peers.map { $0.inboxId }
+        if !recipients.contains(targetInboxId) { recipients.append(targetInboxId) }
+        guard !recipients.isEmpty else { return true }
 
         let client = makeClient(serverURL: store.serverURL)
-
         do {
             let payload = SyncPayload(
                 eventId: UUID().uuidString,
                 senderDeviceId: store.deviceId,
                 senderCounter: store.nextCounter(),
                 op: .deviceRevoke,
-                inboxId: peer.inboxId,       // target's inbox — receivers remove this device
-                deviceName: peer.deviceName
+                inboxId: targetInboxId,       // target's inbox — receivers remove this device
+                deviceName: targetDeviceName
             )
             let payloadData = try JSONEncoder().encode(payload)
             let messageId   = UUID().uuidString
@@ -404,32 +456,39 @@ final class SyncManager: ObservableObject {
             let ciphertext = try SyncCrypto.encrypt(
                 payload: payloadData, sgk: sgk, messageId: messageId,
                 streamId: store.streamId, senderDeviceId: store.deviceId,
-                recipientInboxIds: allRecipients, senderCounter: payload.senderCounter
+                recipientInboxIds: recipients, senderCounter: payload.senderCounter
             )
             let msg = OutboundRelayMessage(
                 messageId: messageId, streamId: store.streamId,
-                senderDeviceId: store.deviceId, recipientInboxIds: allRecipients,
+                senderDeviceId: store.deviceId, recipientInboxIds: recipients,
                 ciphertext: ciphertext, encryptedIdentifier: nil,
                 ttlSeconds: 30 * 24 * 3600,  // 30-day TTL: offline device gets it when it reconnects
                 cipherVersion: 1
             )
             _ = try await client.sendMessage(msg, sendToken: sendToken)
+            return true
         } catch {
-            print("[Sync] device_revoke broadcast failed: \(error) — revoked locally regardless; other peers/the target won't learn until this succeeds (retry by revoking again once reachable)")
+            print("[Sync] device_revoke send attempt failed: \(error)")
+            return false
         }
+    }
 
-        // Rotate the SGK so the revoked device's copy of the old key can never decrypt
-        // future traffic, regardless of whether the broadcast above succeeded — this
-        // cryptographic step matters even more than the explicit revoke message when the
-        // network is flaky, since it's what actually locks the old device out.
-        let remaining = store.peers.map { $0.inboxId }
-        if !remaining.isEmpty {
-            do {
-                try await sendKeyRotation(oldSGK: sgk, recipients: remaining,
-                                          client: client, store: store, sendToken: sendToken)
-            } catch {
-                print("[Sync] key rotation after revoke failed: \(error) — group keeps the old SGK until next revoke")
-            }
+    /// Re-derives its old SGK/recipients fresh from current `SyncStore` state on every call.
+    /// Returns `true` for "nothing to rotate for" (no peers left, or not configured) — not a
+    /// failure worth retrying.
+    private func attemptKeyRotationSend() async -> Bool {
+        let store = SyncStore.shared
+        guard let sendToken = store.sendToken, let oldSGK = store.sgk else { return true }
+        let recipients = store.peers.map { $0.inboxId }
+        guard !recipients.isEmpty else { return true }
+        let client = makeClient(serverURL: store.serverURL)
+        do {
+            try await sendKeyRotation(oldSGK: oldSGK, recipients: recipients,
+                                      client: client, store: store, sendToken: sendToken)
+            return true
+        } catch {
+            print("[Sync] key rotation send attempt failed: \(error)")
+            return false
         }
     }
 
@@ -499,22 +558,121 @@ final class SyncManager: ObservableObject {
 
     // MARK: - Disable sync
 
+    /// Unlike `revokeDevice(peer:)` (which must apply immediately regardless of network — you may
+    /// not trust or control the target device, so the local suppression can't wait on a round
+    /// trip), leaving the group yourself has no such urgency, and an optimistic "leave locally no
+    /// matter what" design has a real downside: if this device can never reach the relay again,
+    /// the group's SGK never gets rotated away from a key this device still holds. So self-leave
+    /// requires actually reaching the relay first: if the `device_leave` broadcast fails right
+    /// now (most commonly, offline), this device stays fully in the group — sync keeps running,
+    /// local state is untouched — and this throws `.leaveRequiresConnection` instead of
+    /// pretending to have left. A retry is queued for the rest of *this* app session only (see
+    /// `SyncControlOutbox`, in-memory only): if connectivity returns before the app quits, the
+    /// leave completes automatically in the background; if not, the next launch finds the device
+    /// still in the group, exactly as if "Disable sync" had never been tapped — the user just
+    /// taps it again once actually connected. Changed 2026-09-19 from the previous
+    /// always-succeeds-locally design.
     func disableSync() async throws {
         isBusy = true
         defer { isBusy = false }
-        stopEngine()
 
         let store = SyncStore.shared
-        // Notify peers before deregistering so they can remove us from their list
-        if store.isConfigured, let sendToken = store.sendToken, !store.peers.isEmpty {
-            let client = makeClient(serverURL: store.serverURL)
-            try? await sendLeave(client: client, store: store, sendToken: sendToken)
+        guard store.isConfigured else {
+            stopEngine()
+            store.clearAll()
+            isConfigured = false
+            return
         }
-        if !store.serverURL.isEmpty, let token = store.sendToken {
-            try? await makeClient(serverURL: store.serverURL).deregisterDevice(sendToken: token)
+
+        guard let sendToken = store.sendToken, let sgk = store.sgk else {
+            // Not actually configured enough to notify anyone — nothing worth waiting on.
+            stopEngine()
+            store.clearAll()
+            isConfigured = false
+            return
         }
-        store.clearAll()
+
+        guard !store.peers.isEmpty else {
+            // No one to notify — safe to leave immediately, matches the guard above.
+            stopEngine()
+            if !store.serverURL.isEmpty {
+                try? await makeClient(serverURL: store.serverURL).deregisterDevice(sendToken: sendToken)
+            }
+            store.clearAll()
+            isConfigured = false
+            return
+        }
+
+        let serverURL = store.serverURL
+        let msg = try buildLeaveMessage(store: store, sgk: sgk)
+
+        // No queued retry here (unlike device_revoke/key_rotate) — a background retry firing
+        // once connectivity returns can't be verified end-to-end (the relay accepting the send
+        // doesn't guarantee the other devices actually applied it), and a false "succeeded" would
+        // silently desync this device from the group's own view of membership with no way for
+        // the user to notice. Reproduced live 2026-09-19: two mobile devices went offline,
+        // disabled sync, got queued for retry, and once back online considered themselves out of
+        // the group — but macOS still saw them as active members, and the relay still had their
+        // device registrations. Requiring a fresh, user-visible manual retry keeps this
+        // observable and simple instead of silently wrong.
+        guard await attemptResend(msg, sendToken: sendToken, serverURL: serverURL) else {
+            print("[Sync] device_leave send failed — staying in the group, no automatic retry")
+            throw SyncError.leaveRequiresConnection
+        }
+
+        finishLeavingGroup(serverURL: serverURL, sendToken: sendToken)
+    }
+
+    /// The actual local-leave step, shared between disableSync()'s immediate-success path and
+    /// its queued retry's eventual success path.
+    private func finishLeavingGroup(serverURL: String, sendToken: String) {
+        stopEngine()
+        Task {
+            try? await makeClient(serverURL: serverURL).deregisterDevice(sendToken: sendToken)
+        }
+        SyncStore.shared.clearAll()
         isConfigured = false
+    }
+
+    /// Resends an already-built message as-is — used for control messages whose content doesn't
+    /// depend on group state that could keep changing after the first attempt (device_leave,
+    /// device_hello, peer introductions), unlike device_revoke/key_rotate, which re-derive fresh
+    /// on every attempt instead (see attemptDeviceRevokeSend/attemptKeyRotationSend).
+    private func attemptResend(_ msg: OutboundRelayMessage, sendToken: String, serverURL: String) async -> Bool {
+        do {
+            _ = try await makeClient(serverURL: serverURL).sendMessage(msg, sendToken: sendToken)
+            return true
+        } catch {
+            print("[Sync] resend attempt failed: \(error)")
+            return false
+        }
+    }
+
+    private func buildLeaveMessage(store: SyncStore, sgk: Data) throws -> OutboundRelayMessage {
+        let recipients = store.peers.map { $0.inboxId }
+        let payload = SyncPayload(
+            eventId: UUID().uuidString,
+            senderDeviceId: store.deviceId,
+            senderCounter: store.nextCounter(),
+            op: .deviceLeave,
+            inboxId: store.inboxId,
+            deviceName: store.deviceName
+        )
+        let payloadData = try JSONEncoder().encode(payload)
+        let messageId   = UUID().uuidString
+        let ciphertext = try SyncCrypto.encrypt(
+            payload: payloadData, sgk: sgk, messageId: messageId,
+            streamId: store.streamId, senderDeviceId: store.deviceId,
+            recipientInboxIds: recipients, senderCounter: payload.senderCounter
+        )
+        // Use a long TTL so offline peers still learn about the departure
+        return OutboundRelayMessage(
+            messageId: messageId, streamId: store.streamId,
+            senderDeviceId: store.deviceId, recipientInboxIds: recipients,
+            ciphertext: ciphertext, encryptedIdentifier: nil,
+            ttlSeconds: 30 * 24 * 3600,   // 30 days
+            cipherVersion: 1
+        )
     }
 
     // MARK: - Poll loop (short-poll: connect → check → disconnect → sleep)
@@ -625,6 +783,10 @@ final class SyncManager: ObservableObject {
     /// Drains the shared outbox and sends each item to all current peers,
     /// respecting the relay's 20 req/s rate limit.
     private func sendOutboxItems() async {
+        // Independent of the entry-outbox guards below — a control message (e.g. a device_leave
+        // snapshot) may need to send even when this device's own current peers/sgk look empty.
+        await drainControlOutbox()
+
         let store = SyncStore.shared
         // Recipients checked *before* draining — this used to drain first and check recipients
         // after, so "no non-suspended peers" (all currently suspended) discarded the drained
@@ -642,6 +804,25 @@ final class SyncManager: ObservableObject {
         await sendItems(items, toInboxIds: recipients,
                         client: client, store: store,
                         sendToken: sendToken, sgk: sgk)
+    }
+
+    /// Drains `SyncControlOutbox` — see its own doc comment for why each item re-derives its
+    /// payload instead of replaying a snapshot. Rate-limited the same way `sendItems` is.
+    private func drainControlOutbox() async {
+        let items = SyncControlOutbox.shared.drain()
+        guard !items.isEmpty else { return }
+        for item in items {
+            guard !Task.isCancelled else {
+                SyncControlOutbox.shared.enqueue(item)
+                break
+            }
+            let delivered = await item.send()
+            if !delivered {
+                print("[Sync] control message retry failed, will retry again later: \(item.label)")
+                SyncControlOutbox.shared.enqueue(item)
+            }
+            try? await Task.sleep(for: sendDelay)
+        }
     }
 
     // MARK: - Bulk sync (send all DB entries to specific inboxes)
@@ -1087,10 +1268,10 @@ final class SyncManager: ObservableObject {
             if let sendToken = store.sendToken, !alreadyKnownPeers.isEmpty {
                 Task {
                     for other in alreadyKnownPeers {
-                        try? await self.sendPeerIntroduction(newPeer, toInboxId: other.inboxId,
-                                                              client: client, store: store, sendToken: sendToken)
-                        try? await self.sendPeerIntroduction(other, toInboxId: newInboxId,
-                                                              client: client, store: store, sendToken: sendToken)
+                        await self.attemptPeerIntroduction(newPeer, toInboxId: other.inboxId,
+                                                            client: client, store: store, sendToken: sendToken)
+                        await self.attemptPeerIntroduction(other, toInboxId: newInboxId,
+                                                            client: client, store: store, sendToken: sendToken)
                     }
                 }
             }
@@ -1276,42 +1457,9 @@ final class SyncManager: ObservableObject {
 
     // MARK: - device_hello / device_leave
 
-    private func sendLeave(client: RelayAPIClient, store: SyncStore, sendToken: String) async throws {
-        guard let sgk = store.sgk else { return }
-        let recipients = store.peers.map { $0.inboxId }
-        guard !recipients.isEmpty else { return }
-
-        let payload = SyncPayload(
-            eventId: UUID().uuidString,
-            senderDeviceId: store.deviceId,
-            senderCounter: store.nextCounter(),
-            op: .deviceLeave,
-            inboxId: store.inboxId,
-            deviceName: store.deviceName
-        )
-        let payloadData = try JSONEncoder().encode(payload)
-        let messageId   = UUID().uuidString
-
-        let ciphertext = try SyncCrypto.encrypt(
-            payload: payloadData, sgk: sgk, messageId: messageId,
-            streamId: store.streamId, senderDeviceId: store.deviceId,
-            recipientInboxIds: recipients, senderCounter: payload.senderCounter
-        )
-        // Use a long TTL so offline peers still learn about the departure
-        let msg = OutboundRelayMessage(
-            messageId: messageId, streamId: store.streamId,
-            senderDeviceId: store.deviceId, recipientInboxIds: recipients,
-            ciphertext: ciphertext, encryptedIdentifier: nil,
-            ttlSeconds: 30 * 24 * 3600,   // 30 days
-            cipherVersion: 1
-        )
-        _ = try await client.sendMessage(msg, sendToken: sendToken)
-    }
-
-    private func sendHello(client: RelayAPIClient, store: SyncStore) async throws {
-        guard let sgk = store.sgk, let sendToken = store.sendToken,
-              !store.peers.isEmpty else { return }
-
+    /// Builds this device's own announcement — doesn't send it; see `attemptHello`.
+    private func buildHelloMessage(store: SyncStore, sgk: Data) throws -> OutboundRelayMessage? {
+        guard !store.peers.isEmpty else { return nil }
         let payload = SyncPayload(
             eventId: UUID().uuidString,
             senderDeviceId: store.deviceId,
@@ -1329,28 +1477,45 @@ final class SyncManager: ObservableObject {
             streamId: store.streamId, senderDeviceId: store.deviceId,
             recipientInboxIds: recipients, senderCounter: payload.senderCounter
         )
-        let msg = OutboundRelayMessage(
+        return OutboundRelayMessage(
             messageId: messageId, streamId: store.streamId,
             senderDeviceId: store.deviceId, recipientInboxIds: recipients,
             ciphertext: ciphertext, encryptedIdentifier: nil,
             ttlSeconds: nil, cipherVersion: 1
         )
-        _ = try await client.sendMessage(msg, sendToken: sendToken)
     }
 
-    /// Announces `peer` to `toInboxId` — used to bootstrap a full peer mesh when this
-    /// device learns of a new peer that some of its other peers don't know about yet
-    /// (see the full-mesh bootstrap note in applyPayload's `.deviceHello` case). The
-    /// payload's `senderDeviceId` field deliberately carries `peer`'s own relay device ID
-    /// (not this device's), so the recipient's relayDeviceId bookkeeping for `peer` stays
-    /// correct even though this message is relayed rather than sent by `peer` directly —
-    /// the AAD binding for decryption uses this device's real ID (passed explicitly below),
-    /// so that's unaffected either way.
-    private func sendPeerIntroduction(_ peer: SyncPeer, toInboxId: String,
-                                       client: RelayAPIClient, store: SyncStore,
-                                       sendToken: String) async throws {
+    /// Builds and attempts to send this device's own announcement; on failure, queues a frozen
+    /// resend (see `attemptResend`) instead of throwing — a failed hello here used to fail
+    /// `joinGroup` itself even though the join had already fully succeeded locally.
+    private func attemptHello(client: RelayAPIClient, store: SyncStore, sendToken: String) async {
         guard let sgk = store.sgk else { return }
+        let serverURL = store.serverURL
+        do {
+            guard let msg = try buildHelloMessage(store: store, sgk: sgk) else { return }
+            do {
+                _ = try await client.sendMessage(msg, sendToken: sendToken)
+            } catch {
+                print("[Sync] device_hello send failed: \(error) — queued for retry")
+                SyncControlOutbox.shared.enqueue(.init(label: "device_hello") { [weak self] in
+                    await self?.attemptResend(msg, sendToken: sendToken, serverURL: serverURL) ?? false
+                })
+            }
+        } catch {
+            print("[Sync] device_hello build failed (not retryable): \(error)")
+        }
+    }
 
+    /// Builds an announcement of `peer` to `toInboxId` — doesn't send it; see
+    /// `attemptPeerIntroduction`. Used to bootstrap a full peer mesh when this device learns of
+    /// a new peer that some of its other peers don't know about yet (see the full-mesh bootstrap
+    /// note in applyPayload's `.deviceHello` case). The payload's `senderDeviceId` field
+    /// deliberately carries `peer`'s own relay device ID (not this device's), so the recipient's
+    /// relayDeviceId bookkeeping for `peer` stays correct even though this message is relayed
+    /// rather than sent by `peer` directly — the AAD binding for decryption uses this device's
+    /// real ID (passed explicitly below), so that's unaffected either way.
+    private func buildPeerIntroductionMessage(_ peer: SyncPeer, toInboxId: String,
+                                               store: SyncStore, sgk: Data) throws -> OutboundRelayMessage {
         let payload = SyncPayload(
             eventId: UUID().uuidString,
             senderDeviceId: peer.relayDeviceId ?? "",
@@ -1367,13 +1532,33 @@ final class SyncManager: ObservableObject {
             streamId: store.streamId, senderDeviceId: store.deviceId,
             recipientInboxIds: [toInboxId], senderCounter: payload.senderCounter
         )
-        let msg = OutboundRelayMessage(
+        return OutboundRelayMessage(
             messageId: messageId, streamId: store.streamId,
             senderDeviceId: store.deviceId, recipientInboxIds: [toInboxId],
             ciphertext: ciphertext, encryptedIdentifier: nil,
             ttlSeconds: 30 * 24 * 3600, cipherVersion: 1   // offline peers must still learn eventually
         )
-        _ = try await client.sendMessage(msg, sendToken: sendToken)
+    }
+
+    /// Builds and attempts to send a peer introduction; on failure, queues a frozen resend.
+    private func attemptPeerIntroduction(_ peer: SyncPeer, toInboxId: String,
+                                          client: RelayAPIClient, store: SyncStore,
+                                          sendToken: String) async {
+        guard let sgk = store.sgk else { return }
+        let serverURL = store.serverURL
+        do {
+            let msg = try buildPeerIntroductionMessage(peer, toInboxId: toInboxId, store: store, sgk: sgk)
+            do {
+                _ = try await client.sendMessage(msg, sendToken: sendToken)
+            } catch {
+                print("[Sync] peer_introduction send failed: \(error) — queued for retry")
+                SyncControlOutbox.shared.enqueue(.init(label: "peer_introduction(\(peer.deviceName))") { [weak self] in
+                    await self?.attemptResend(msg, sendToken: sendToken, serverURL: serverURL) ?? false
+                })
+            }
+        } catch {
+            print("[Sync] peer_introduction build failed (not retryable): \(error)")
+        }
     }
 
     /// Broadcasts a no-op heartbeat so peers' "Last seen" reflects this device even

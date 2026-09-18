@@ -1196,6 +1196,12 @@ final class SyncManager: ObservableObject {
                 print("[Sync] upsert failed (DB may be closed): \(error)")
                 return false
             }
+            // Duplicate-pair detection for synced entries now happens entirely in
+            // EntryListViewModel's debounced full rescan (triggered by the databaseDidOpen post
+            // just below), which recomputes DuplicateDetector.detect(in:) from scratch rather
+            // than reconciling pairs per entry — see its own doc comment for why an inline
+            // per-entry computation here was retired (it used the old detectPairs API, which is
+            // not equivalent to detect(in:)'s two-pass exclusion rule). Found live 2026-09-18.
             NotificationCenter.default.post(name: .databaseDidOpen, object: nil)
             return true
 

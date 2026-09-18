@@ -20,6 +20,11 @@ enum BinPurger {
         for entry in entries {
             guard let deletedAt = entry.deletedAt, deletedAt < cutoff else { continue }
             try? db.deleteEntry(id: entry.id)
+            // Without this, an auto-purged entry's rows in duplicate_pairs linger forever —
+            // groupsFromPairs rebuilds duplicateGroups against the full entry list, not just
+            // active ones, so a stale pair can keep surfacing a now-deleted entry's id in a
+            // "duplicate" group (harmless lookup miss in the UI, but a real leak in the DB).
+            try? db.removeDuplicatePairs(for: entry.id)
             SyncManager.shared.enqueueDelete(entryId: entry.id)
             SecurityEventLogger.shared.log(.entryDeleted, detail: entry.name)
         }

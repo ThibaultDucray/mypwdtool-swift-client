@@ -520,20 +520,14 @@ final class DatabaseManager: ObservableObject {
         return result
     }
 
-    /// Replaces all pairs involving `entryId` with the new set.
-    func upsertDuplicatePairs(for entryId: UUID, pairs: [(UUID, UUID, String)]) throws {
-        let delSQL = "DELETE FROM duplicate_pairs WHERE entry_id_a = ? OR entry_id_b = ?;"
-        var stmt: OpaquePointer?
-        defer { sqlite3_finalize(stmt) }
-        guard sqlite3_prepare_v2(db, delSQL, -1, &stmt, nil) == SQLITE_OK else {
-            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
-        }
-        sqlite3_bind_text(stmt, 1, entryId.uuidString, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 2, entryId.uuidString, -1, SQLITE_TRANSIENT)
-        guard sqlite3_step(stmt) == SQLITE_DONE else {
-            throw DatabaseError.queryFailed(String(cString: sqlite3_errmsg(db)))
-        }
-
+    /// Replaces the *entire* duplicate_pairs table in one transaction — used by
+    /// EntryListViewModel's full rescan, which recomputes `detect(in:)` from scratch every time
+    /// rather than reconciling with whatever was there before. A plain truncate+reinsert is
+    /// correct and simplest here: entries that left the active set (binned, deleted) or stopped
+    /// being similar just don't appear in the new `pairs` and are naturally dropped.
+    func replaceAllDuplicatePairs(_ pairs: [(UUID, UUID, String)]) throws {
+        sqlite3_exec(db, "BEGIN;", nil, nil, nil)
+        execute("DELETE FROM duplicate_pairs;")
         let insSQL = "INSERT OR REPLACE INTO duplicate_pairs (entry_id_a, entry_id_b, reason) VALUES (?, ?, ?);"
         for (a, b, reason) in pairs {
             var ins: OpaquePointer?
@@ -544,6 +538,7 @@ final class DatabaseManager: ObservableObject {
             sqlite3_bind_text(ins, 3, reason, -1, SQLITE_TRANSIENT)
             sqlite3_step(ins)
         }
+        sqlite3_exec(db, "COMMIT;", nil, nil, nil)
     }
 
     /// Removes all pairs that involve `entryId`.

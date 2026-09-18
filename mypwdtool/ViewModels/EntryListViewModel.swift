@@ -36,7 +36,7 @@ final class EntryListViewModel: ObservableObject {
         // sur un db nil (ce qui renvoie "out of memory" via sqlite3_errmsg(nil)).
         if db.isOpen {
             loadEntries()
-            seedDuplicatesIfNeeded()
+            scheduleDuplicateRescan()
         }
 
         // Rechargement à chaque (ré)ouverture du DB — notamment après fallback
@@ -47,7 +47,7 @@ final class EntryListViewModel: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.loadEntries()
-                    self.seedDuplicatesIfNeeded()
+                    self.scheduleDuplicateRescan()
                 }
             }
             .store(in: &cancellables)
@@ -100,47 +100,58 @@ final class EntryListViewModel: ObservableObject {
         isLoading = false
     }
 
-    /// Triggers a full scan if the pairs table is empty (first launch or vault restore).
-    private func seedDuplicatesIfNeeded() {
-        guard duplicateGroups.isEmpty, entries.count > 1 else { return }
-        refreshAllDuplicates()
+    /// All duplicate-pair persistence goes through a single, debounced full rescan using
+    /// `DuplicateDetector.detect(in:)` — the exact same two-pass (URL domain, then
+    /// name-similarity, with URL-grouped entries excluded from the name pass) algorithm
+    /// Android/Windows call directly. This file used to persist an independently-reconstructed
+    /// pairs table instead (each entry's own pairwise similarity computed via `detectPairs`,
+    /// merged via a separate union-find in `groupsFromPairs`) to avoid an O(n²) scan on every
+    /// load — but that reconstruction is NOT equivalent to `detect(in:)`'s exclusion rule, so a
+    /// single borderline name-similarity edge could transitively fuse two otherwise-unrelated
+    /// URL-based groups. That produced wildly different duplicate counts across platforms on the
+    /// same 818-entry test vault: 55 (this file's old algorithm) vs. 305 (Android/Windows'
+    /// `detect(in:)`) vs. 317 (a corrupted intermediate state of this file's old algorithm, from
+    /// a reconciliation attempt that turned out to be irrelevant once this was root-caused).
+    /// Found live 2026-09-18. Persisting `detect(in:)`'s own output (via
+    /// `DuplicateDetector.pairsForGroups`) instead guarantees the cached, displayed result
+    /// matches a fresh `detect(in:)` scan exactly, by construction.
+    private var duplicateRescanTask: Task<Void, Never>?
+
+    /// Debounced (500ms of quiet) so a burst of individual changes — a bulk sync resync, a CSV
+    /// import — coalesces into one O(n²) scan instead of one per entry.
+    private func scheduleDuplicateRescan() {
+        duplicateRescanTask?.cancel()
+        duplicateRescanTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run { [weak self] in self?.runDuplicateRescan() }
+        }
     }
 
-    /// Runs incremental duplicate detection for one entry off the main actor,
-    /// then writes results to DB and reloads on main actor.
+    private func runDuplicateRescan() {
+        let snapshot = entries.filter { $0.deletedAt == nil }
+        Task.detached(priority: .utility) { [weak self] in
+            let groups = DuplicateDetector.detect(in: snapshot)
+            let pairs = DuplicateDetector.pairsForGroups(groups)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                try? self.db.replaceAllDuplicatePairs(pairs)
+                self.loadEntries()
+            }
+        }
+    }
+
+    /// Kept for call-site compatibility (local create/edit in EntryListView, CSV import) — a
+    /// single changed/added entry can't be scored correctly in isolation against `detect(in:)`'s
+    /// two-pass exclusion rule, so this just schedules the same debounced full rescan as
+    /// everything else rather than doing its own narrower computation.
     func refreshDuplicates(for entry: Entry) {
-        // A binned entry shouldn't itself flag other entries as duplicates, or vice versa.
-        guard entry.deletedAt == nil else { return }
-        let snapshot = entries.filter { $0.deletedAt == nil }
-        Task.detached(priority: .utility) { [weak self] in
-            // Pure CPU work — off main actor
-            let pairs = DuplicateDetector.detectPairs(for: entry, in: snapshot)
-            // DB write + reload — back on main actor
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                try? self.db.upsertDuplicatePairs(for: entry.id, pairs: pairs)
-                self.loadEntries()
-            }
-        }
+        scheduleDuplicateRescan()
     }
 
-    /// Full re-scan of all entries off the main actor (first launch / vault restore).
+    /// Also kept for call-site compatibility — same debounced full rescan.
     func refreshAllDuplicates() {
-        let snapshot = entries.filter { $0.deletedAt == nil }
-        Task.detached(priority: .utility) { [weak self] in
-            // Compute all pairs off main actor
-            let allPairs = snapshot.map { entry in
-                (id: entry.id, pairs: DuplicateDetector.detectPairs(for: entry, in: snapshot))
-            }
-            // Write + reload on main actor
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                for item in allPairs {
-                    try? self.db.upsertDuplicatePairs(for: item.id, pairs: item.pairs)
-                }
-                self.loadEntries()
-            }
-        }
+        scheduleDuplicateRescan()
     }
 
     // MARK: - Delete
@@ -173,6 +184,7 @@ final class EntryListViewModel: ObservableObject {
     func permanentlyDeleteEntry(_ entry: Entry) {
         do {
             try db.deleteEntry(id: entry.id)
+            try? db.removeDuplicatePairs(for: entry.id)
             SyncManager.shared.enqueueDelete(entryId: entry.id)
             entries.removeAll { $0.id == entry.id }
             SecurityEventLogger.shared.log(.entryDeleted, detail: entry.name)

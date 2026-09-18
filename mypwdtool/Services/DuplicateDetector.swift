@@ -56,41 +56,15 @@ struct DuplicateDetector {
         return groups
     }
 
-    // MARK: - Incremental (background) API
+    // MARK: - Persisted-cache API
 
-    /// Computes pairs involving `entry` vs all others.
-    /// Returns tuples (idA, idB, reasonString) ready for DB storage.
-    nonisolated static func detectPairs(for entry: Entry, in all: [Entry]) -> [(UUID, UUID, String)] {
-        let others = all.filter { $0.id != entry.id }
-        var pairs: [(UUID, UUID, String)] = []
-
-        let targetDomains = Set(entry.websites.compactMap { extractDomain($0) })
-        var matchedByURL = Set<UUID>()
-
-        if !targetDomains.isEmpty {
-            for other in others {
-                let domains = Set(other.websites.compactMap { extractDomain($0) })
-                let shared = targetDomains.intersection(domains)
-                if let domain = shared.sorted().first {
-                    let (a, b) = ordered(entry.id, other.id)
-                    pairs.append((a, b, "url:\(domain)"))
-                    matchedByURL.insert(other.id)
-                }
-            }
-        }
-
-        let targetNorm = normalize(entry.name)
-        for other in others where !matchedByURL.contains(other.id) {
-            if isSimilar(targetNorm, normalize(other.name)) {
-                let (a, b) = ordered(entry.id, other.id)
-                pairs.append((a, b, "name"))
-            }
-        }
-
-        return pairs
-    }
-
-    /// Reconstructs DuplicateGroups from stored DB pairs + entry lookup.
+    /// Reconstructs DuplicateGroups from stored DB pairs + entry lookup. The pairs table is
+    /// always populated from `pairsForGroups(detect(in:))`'s own output (see
+    /// EntryListViewModel's rescan pipeline) — never from independent per-entry pairwise
+    /// comparisons — so this union-find just needs to recover groups that are already internally
+    /// consistent by construction, not reconcile two different notions of "similar" (that used
+    /// to be possible via the retired `detectPairs` API, and was the root cause of a real
+    /// cross-platform duplicate-count mismatch found live 2026-09-18).
     nonisolated static func groupsFromPairs(_ pairs: [(UUID, UUID, String)],
                                              entries: [Entry]) -> [DuplicateGroup] {
         guard !pairs.isEmpty else { return [] }
@@ -150,6 +124,36 @@ struct DuplicateDetector {
 
     nonisolated private static func ordered(_ a: UUID, _ b: UUID) -> (UUID, UUID) {
         a.uuidString < b.uuidString ? (a, b) : (b, a)
+    }
+
+    /// Converts `detect(in:)`'s own output into a minimal spanning set of pairs — enough for
+    /// `groupsFromPairs`' union-find to reconstruct the exact same groups it came from, tagged
+    /// with the exact same reason. Persisting pairs derived from `detect(in:)` itself (rather
+    /// than reconstructing groups independently from each entry's own pairwise similarity, as
+    /// `detectPairs`/`groupsFromPairs` used to be combined to do) guarantees the persisted,
+    /// cached result matches a fresh `detect(in:)` scan exactly, by construction — see
+    /// EntryListViewModel's rescan pipeline. Found live 2026-09-18: the old independent
+    /// reconstruction was NOT equivalent to `detect(in:)`'s two-pass exclusion rule (an entry
+    /// already grouped by URL is excluded from the name-similarity pass entirely), so a single
+    /// borderline name-similarity edge could transitively fuse two otherwise-unrelated
+    /// URL-based groups — producing wildly different duplicate counts across platforms on the
+    /// same 818-entry vault (55 vs. 305 vs. 317) despite all four running "the same" primitives.
+    nonisolated static func pairsForGroups(_ groups: [DuplicateGroup]) -> [(UUID, UUID, String)] {
+        var pairs: [(UUID, UUID, String)] = []
+        for group in groups {
+            let reasonString: String
+            switch group.reason {
+            case .sameURL(let domain): reasonString = "url:\(domain)"
+            case .similarName: reasonString = "name"
+            }
+            let ids = group.entries.map(\.id)
+            guard ids.count > 1 else { continue }
+            for i in 1..<ids.count {
+                let (a, b) = ordered(ids[0], ids[i])
+                pairs.append((a, b, reasonString))
+            }
+        }
+        return pairs
     }
 
     /// Returns entries similar to a given target, for use in the detail view.
@@ -220,6 +224,16 @@ struct DuplicateDetector {
     }
 
     nonisolated private static func isSimilar(_ a: String, _ b: String) -> Bool {
+        // An empty normalized name carries no signal at all — e.g. "Web Portal" or "Login App
+        // Online" fully dissolve into "" once every noise word is stripped. Without this guard,
+        // `a == b` below would be trivially true for every such pair, silently clustering every
+        // entry whose name is *entirely* made of noise words into one giant false "duplicate"
+        // group. Found live 2026-09-17 via the Kotlin port's full-vault scan (which does a
+        // complete O(n²) rescan every time, unlike this file's incremental pairs cache): an
+        // 817-entry vault reported 303 duplicates instead of the real ~53, traced to exactly
+        // this — the same bug exists here, just masked by the cache never re-scanning everything
+        // at once.
+        guard !a.isEmpty, !b.isEmpty else { return false }
         guard a.count >= 3 && b.count >= 3 else { return a == b }
         if a == b { return true }
         // one is a prefix of the other (e.g. "amazon" / "amazonaws")

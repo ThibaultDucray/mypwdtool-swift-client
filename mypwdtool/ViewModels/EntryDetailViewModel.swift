@@ -377,6 +377,10 @@ final class EntryDetailViewModel: ObservableObject {
         updated.deletedAt = Date()
         updated.updatedAt = Date()
         try? db.updateEntry(updated)
+        // Matches EntryListViewModel.deleteEntry — without this, an entry binned from here (as
+        // opposed to the list's swipe action) keeps its stale duplicate_pairs rows, and can keep
+        // showing up in a "duplicate" group's badge/list even though it's now in the Bin.
+        try? db.removeDuplicatePairs(for: id)
         SyncManager.shared.enqueueUpsert(updated)
         SecurityEventLogger.shared.log(.entryTrashed, detail: name)
         deletedEntryID = id
@@ -407,6 +411,7 @@ final class EntryDetailViewModel: ObservableObject {
     func permanentlyDeleteEntry() {
         guard let id = entryID else { return }
         try? db.deleteEntry(id: id)
+        try? db.removeDuplicatePairs(for: id)
         SyncManager.shared.enqueueDelete(entryId: id)
         SecurityEventLogger.shared.log(.entryDeleted, detail: name)
         deletedEntryID = id

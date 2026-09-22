@@ -21,11 +21,14 @@
 	     rather than Chrome's. This is the same class of exception several other password
 	     managers use for exactly this purpose; Apple's docs frame temporary exceptions as
 	     something to justify in App Review, not a guaranteed pass — see
-	     ChromeExtensionInstaller.swift's doc comment for the fallback plan if this is rejected. -->
+	     ChromeExtensionInstaller.swift's doc comment for the fallback plan if this is rejected.
+	     Firefox's entry added 2026-09-21 for Firefox extension support — same reasoning, Mozilla's
+	     own NativeMessagingHosts folder instead of a Chromium one. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
 	<array>
 		<string>/Library/Application Support/Google/Chrome/NativeMessagingHosts/</string>
 		<string>/Library/Application Support/Microsoft Edge/NativeMessagingHosts/</string>
+		<string>/Library/Application Support/Mozilla/NativeMessagingHosts/</string>
 	</array>
 </dict>
 </plist>

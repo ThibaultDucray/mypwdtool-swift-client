@@ -43,6 +43,13 @@ enum ChromeExtensionInstaller {
     /// `NativeHostInstaller.PUBLISHED_EDGE_EXTENSION_ID`).
     static let publishedEdgeExtensionID: String? = "cdnbdaglgchhepajhknfbbhlnglpfokk"
 
+    /// Firefox's add-on ID, unlike Chrome/Edge's, isn't assigned by the store — it's chosen by
+    /// the developer and baked directly into `Firefox Extension/manifest.json`'s
+    /// `browser_specific_settings.gecko.id`, so this is fixed from day one, no "not yet
+    /// published" fallback ever needed for Firefox the way Chrome/Edge's IDs are (matches
+    /// Kotlin's `NativeHostInstaller.PUBLISHED_FIREFOX_EXTENSION_ID`).
+    static let publishedFirefoxExtensionID: String? = "mypwdtool@mypwdtool.com"
+
     enum InstallError: LocalizedError {
         case missingBinary
         case encodingFailed
@@ -101,29 +108,38 @@ enum ChromeExtensionInstaller {
     /// text field, which is wrong — those two IDs are independently assigned per browser, not a
     /// single override that applies to both.
     enum Browser: String, CaseIterable {
-        case chrome, edge
+        case chrome, edge, firefox
 
         var displayName: String {
             switch self {
-            case .chrome: return "Chrome"
-            case .edge:   return "Edge"
+            case .chrome:  return "Chrome"
+            case .edge:    return "Edge"
+            case .firefox: return "Firefox"
             }
         }
 
         var publishedExtensionID: String? {
             switch self {
-            case .chrome: return ChromeExtensionInstaller.publishedExtensionID
-            case .edge:   return ChromeExtensionInstaller.publishedEdgeExtensionID
+            case .chrome:  return ChromeExtensionInstaller.publishedExtensionID
+            case .edge:    return ChromeExtensionInstaller.publishedEdgeExtensionID
+            case .firefox: return ChromeExtensionInstaller.publishedFirefoxExtensionID
             }
         }
 
         /// Relative-to-home folder this browser scans for native-messaging hosts.
         fileprivate var nativeMessagingHostFolder: String {
             switch self {
-            case .chrome: return "Library/Application Support/Google/Chrome/NativeMessagingHosts"
-            case .edge:   return "Library/Application Support/Microsoft Edge/NativeMessagingHosts"
+            case .chrome:  return "Library/Application Support/Google/Chrome/NativeMessagingHosts"
+            case .edge:    return "Library/Application Support/Microsoft Edge/NativeMessagingHosts"
+            case .firefox: return "Library/Application Support/Mozilla/NativeMessagingHosts"
             }
         }
+
+        /// Firefox's native-messaging host manifest names the caller differently: an
+        /// `allowed_extensions` array of gecko add-on IDs, instead of Chrome/Edge's
+        /// `allowed_origins` array of `chrome-extension://<id>/` origin URLs. Same underlying
+        /// idea (whitelist exactly one caller), different JSON key/value shape.
+        fileprivate var usesGeckoAllowedExtensions: Bool { self == .firefox }
     }
 
     /// Registers `browser`'s native-messaging host with an `allowed_origins` of exactly
@@ -139,13 +155,17 @@ enum ChromeExtensionInstaller {
             print("[ChromeExtensionInstaller] missing binary — bundledHostBinaryURL=\(String(describing: bundledHostBinaryURL))")
             return .failure(InstallError.missingBinary)
         }
-        let manifest: [String: Any] = [
+        var manifest: [String: Any] = [
             "name": hostName,
             "description": "My Pwd Tool native messaging host",
             "path": hostBinary.path,
             "type": "stdio",
-            "allowed_origins": ["chrome-extension://\(resolvedID)/"],
         ]
+        if browser.usesGeckoAllowedExtensions {
+            manifest["allowed_extensions"] = [resolvedID]
+        } else {
+            manifest["allowed_origins"] = ["chrome-extension://\(resolvedID)/"]
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted]) else {
             print("[ChromeExtensionInstaller] JSON encoding failed")
             return .failure(InstallError.encodingFailed)

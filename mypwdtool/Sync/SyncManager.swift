@@ -46,21 +46,30 @@ final class SyncManager: ObservableObject {
     private var controlOutboxWatcherTask: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
 
-    // Short-poll intervals (connection is never held open)
-    #if os(iOS)
-    private let pollInterval: Duration = .seconds(120)   // 2 min while foreground
-    #else
-    private let pollInterval: Duration = .seconds(60)    // 1 min on macOS
-    #endif
-    private let fastPollInterval: Duration = .seconds(10)
+    // Long-poll hold durations, passed as `waitMs` to the relay — the connection is held open
+    // server-side for up to this long, returning the instant a new message arrives, or empty
+    // once the hold expires. 55s leaves a 5s margin under the relay's own MAX_WAIT_MS=60000 so a
+    // slow network doesn't race the server's own timeout. Same value on iOS and macOS — unlike
+    // the old short-poll intervals this replaced, there's no battery-vs-latency tradeoff to tune
+    // per platform: a held idle connection costs about the same as a closed one between Go's
+    // goroutine-per-request relay and a backgrounded client (see 2026-10-01 decision in
+    // project_roadmap.md — short-polling here was carried over from thread-per-connection server
+    // assumptions, like Tomcat, that don't apply to the Go relay).
+    private let longPollWaitMs: Int = 55_000
+    // Short-hold long poll used during known-active bursts (right after joining/pairing, or
+    // while a full 100-message batch suggests more are queued) — still long-polling, just with a
+    // short hold, so a burst feels responsive without the artificial local sleep the old
+    // short-poll design needed.
+    private let fastPollWaitMs: Int = 2_000
 
     /// Deadline-based fast poll: active while Date() < fastPollDeadline.
-    /// Set by enableFastPoll(for:) — e.g. 3 minutes after joining.
+    /// Set by enableFastPoll(for:) — e.g. 30 seconds after joining.
     private var fastPollDeadline: Date? = nil
 
     /// Message-count-based fast poll: true when the last batch was full (100 msgs),
     /// meaning there are likely more messages waiting. Reverts on a non-full batch.
     private var fastPollOnFullBatch = false
+    private var pollFailureCount = 0
 
     private var isInFastPollMode: Bool {
         fastPollOnFullBatch ||
@@ -218,9 +227,11 @@ final class SyncManager: ObservableObject {
         if pollTask == nil { startEngine() }
     }
 
-    /// Switches to 10-second polling for `duration` (default 3 min).
-    /// Cancels any in-progress sleep so the next poll fires immediately.
-    private func enableFastPoll(for duration: TimeInterval = 180) {
+    /// Switches to a short-hold (2s) long poll for `duration` (default 30s), instead of the
+    /// normal 55s hold, so a known-active burst (just joined/paired, or a message mid-flight)
+    /// feels responsive. Cancels the in-progress long poll so the short-hold window starts now
+    /// rather than after the current (possibly 55s-long) hold finishes.
+    private func enableFastPoll(for duration: TimeInterval = 30) {
         fastPollDeadline = Date().addingTimeInterval(duration)
         // Cancel the current poll task (which may be sleeping) and restart it
         // so the first poll of the fast window happens right now.
@@ -319,16 +330,16 @@ final class SyncManager: ObservableObject {
         let code = try encodePairingCode(serverURL: store.serverURL, streamId: store.streamId,
                                           sgk: sgk, inboxId: store.inboxId,
                                           deviceName: store.deviceName)
-        // The inviting device otherwise only discovers the new joiner on its next normal-interval
-        // poll (60s macOS / 120s iOS) — the joiner itself gets a fast 10s poll immediately via
+        // The inviting device otherwise only discovers the new joiner once its current long-poll
+        // hold (up to 55s) expires — the joiner itself gets a fast 2s-hold poll immediately via
         // joinGroup()'s own enableFastPoll(), but until now the inviter side had no equivalent, so
-        // a fresh join looked "not seen" for up to two minutes. Starts the moment the code is
+        // a fresh join looked "not seen" for up to that long. Starts the moment the code is
         // shown, not whenever the display sheet happens to be dismissed. startEngine() first is
         // required, not just enableFastPoll() alone: the poll loop only re-checks its fast-poll
-        // deadline once its current sleep finishes, so calling enableFastPoll() mid-sleep wouldn't
-        // take effect until that same up-to-two-minute delay elapsed anyway — same
-        // restart-to-take-effect-now pattern joinGroup() already relies on. Added 2026-09-10
-        // (ported from the Kotlin client, which had the same gap).
+        // deadline once its current long-poll hold finishes (or is cancelled), so calling
+        // enableFastPoll() mid-hold wouldn't take effect until that hold's own up-to-55s delay
+        // elapsed anyway — same restart-to-take-effect-now pattern joinGroup() already relies on.
+        // Added 2026-09-10 (ported from the Kotlin client, which had the same gap).
         startEngine()
         enableFastPoll()
         return code
@@ -371,7 +382,7 @@ final class SyncManager: ObservableObject {
 
         isConfigured = true
         startEngine()
-        enableFastPoll()     // 10 s polling for 3 min while bulk sync messages are in flight
+        enableFastPoll(for: 180)     // 2s-hold polling for 3 min while bulk sync messages are in flight
         SecurityEventLogger.shared.log(.syncGroupJoined)
 
         // Announce ourselves so the initiator learns our inbox. Non-throwing: a failed send here
@@ -675,11 +686,28 @@ final class SyncManager: ObservableObject {
         )
     }
 
-    // MARK: - Poll loop (short-poll: connect → check → disconnect → sleep)
+    // MARK: - Poll retry backoff
+
+    /// Honours the relay's own Retry-After on 429; otherwise backs off exponentially from 30s to a
+    /// 5-min cap, with ±20% jitter so devices that all lost the relay together don't retry in
+    /// lockstep. Reset by the next successful poll.
+    private func pollRetryDelay(after error: Error) -> Duration {
+        if case RelayError.rateLimited(let seconds) = error {
+            return .seconds(seconds)
+        }
+        pollFailureCount += 1
+        let base = min(30 * (1 << min(pollFailureCount - 1, 4)), 300)
+        return .seconds(Double(base) * Double.random(in: 0.8...1.2))
+    }
+
+    // MARK: - Poll loop (long-poll: the relay holds the connection open and replies the instant
+    // a message arrives, or empty once `waitMs` elapses — no local sleep needed between calls,
+    // the hold itself paces the loop)
     //
-    // wait_ms=0 so the server responds immediately; we sleep locally between
-    // polls. This avoids holding a persistent connection per device open on
-    // the relay server.
+    // Switched from short-polling (wait_ms=0 + a local sleep) 2026-10-01, once the relay (a Go
+    // service, not a thread-per-connection server) added real long-poll support
+    // (MAX_WAIT_MS=60000) — holding an idle connection open costs it about the same as a closed
+    // one, so there was no actual reason left to avoid it.
 
     private func pollLoop() async {
         let store = SyncStore.shared
@@ -688,21 +716,23 @@ final class SyncManager: ObservableObject {
         let client = makeClient(serverURL: store.serverURL)
 
         #if os(iOS)
-        print("[Sync] poll loop started (iOS, interval \(pollInterval))")
+        print("[Sync] poll loop started (iOS, long-poll \(longPollWaitMs)ms)")
         #else
-        print("[Sync] poll loop started (macOS, interval \(pollInterval))")
+        print("[Sync] poll loop started (macOS, long-poll \(longPollWaitMs)ms)")
         #endif
 
         while !Task.isCancelled {
             do {
                 let cursor = store.cursor.isEmpty ? nil : store.cursor
+                let waitMs = isInFastPollMode ? fastPollWaitMs : longPollWaitMs
                 let response = try await client.pollMessages(
                     recvToken: recvToken,
                     inboxId: store.inboxId,
                     after: cursor,
                     limit: 100,
-                    waitMs: 0           // ← no held connection
+                    waitMs: waitMs
                 )
+                pollFailureCount = 0
 
                 if !response.messages.isEmpty {
                     let allApplied = await processMessages(response.messages, store: store, client: client, expectedVaultID: expectedVaultID)
@@ -738,8 +768,9 @@ final class SyncManager: ObservableObject {
                     await sendOutboxItems()
                 }
 
-                let interval = isInFastPollMode ? fastPollInterval : pollInterval
-                try await Task.sleep(for: interval)
+                // No local sleep here: the long poll we just made already held the connection
+                // open for up to `waitMs`, which is what used to pace the short-poll loop — the
+                // next iteration's hold does that job now.
 
             } catch is CancellationError {
                 break
@@ -748,8 +779,9 @@ final class SyncManager: ObservableObject {
                 break
             } catch {
                 guard !Task.isCancelled else { break }
-                print("[Sync] poll error: \(error) — retrying in 30s")
-                try? await Task.sleep(for: .seconds(30))
+                let delay = pollRetryDelay(after: error)
+                print("[Sync] poll error: \(error) — retrying in \(delay)")
+                try? await Task.sleep(for: delay)
             }
         }
     }

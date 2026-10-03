@@ -381,6 +381,7 @@ struct EntryListView: View {
             }
             .padding(.vertical, 6)
             .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
 
             // Advanced search toggle
@@ -394,6 +395,8 @@ struct EntryListView: View {
                       : "line.3.horizontal.decrease.circle")
                     .font(.system(size: 18))
                     .foregroundStyle(showAdvancedSearch ? Color.accentColor : Color.secondary)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Advanced search")
@@ -426,6 +429,8 @@ struct EntryListView: View {
                 Image(systemName: typeFilter.systemImage)
                     .font(.system(size: 16))
                     .foregroundStyle(typeFilter == .all ? Color.secondary : Color.accentColor)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Filter by type")
@@ -485,6 +490,13 @@ struct EntryListView: View {
             }
             .onDelete { offsets in
                 let toDelete = offsets.map { displayedEntries[$0] }
+                // A swipe on a Bin entry must match long-press: permanent delete, behind the same
+                // confirmation. Only the normal-list swipe is a plain move-to-Bin.
+                if let binEntry = toDelete.first(where: { $0.deletedAt != nil }) {
+                    entryToDelete = binEntry
+                    showDeleteConfirm = true
+                    return
+                }
                 toDelete.forEach { entry in
                     viewModel.deleteEntry(entry)
                     if selectedEntryID == entry.id {

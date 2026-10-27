@@ -45,6 +45,7 @@ final class SyncStore {
     private var kIsEnabled:      String { key("sync_enabled") }
     private var kStreamId:       String { key("sync_stream_id") }
     private var kDeviceId:       String { key("sync_device_id") }
+    private var kClientDeviceUid: String { key("sync_client_device_uid") }
     private var kInboxId:        String { key("sync_inbox_id") }
     private var kDeviceName:     String { key("sync_device_name") }
     private var kPeers:          String { key("sync_peers") }
@@ -93,6 +94,21 @@ final class SyncStore {
     var inboxId: String {
         get { defaults.string(forKey: kInboxId) ?? "" }
         set { defaults.set(newValue, forKey: kInboxId) }
+    }
+
+    /// Stable identifier for THIS physical device/install, generated once and persisted —
+    /// unlike `deviceId`/`inboxId` (both relay-assigned, both replaced by SyncManager's
+    /// `selfHealInbox` on re-registration), this never changes for the lifetime of this vault.
+    /// Carried on every device_hello (`attemptHello`/`attemptPeerIntroduction`) so peers can
+    /// recognize "same device, new inbox_id" after a self-heal instead of adding a duplicate
+    /// peer entry — added 2026-10-27 after live testing surfaced duplicate peer rows (e.g. two
+    /// "Samsung real" entries) following a relay-side inbox loss and self-heal. Not cleared by
+    /// `clearAll()`: rejoining the same install should keep announcing the same device identity.
+    var clientDeviceUid: String {
+        if let existing = defaults.string(forKey: kClientDeviceUid) { return existing }
+        let generated = UUID().uuidString
+        defaults.set(generated, forKey: kClientDeviceUid)
+        return generated
     }
 
     var deviceName: String {

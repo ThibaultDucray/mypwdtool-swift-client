@@ -709,9 +709,44 @@ final class SyncManager: ObservableObject {
     // (MAX_WAIT_MS=60000) — holding an idle connection open costs it about the same as a closed
     // one, so there was no actual reason left to avoid it.
 
+    /// Recovers from the relay having lost this device's own registration (inbox/tokens deleted
+    /// or expired server-side — `.notFound`/`.tokenExpired`/`.unauthorized` from a poll). None of
+    /// that touches this device's copy of the group key (`store.sgk`/`streamId`), so there's no
+    /// need to fall back to a manual re-pair: this re-registers as a fresh device on the same
+    /// relay and announces the new inbox_id to the existing peers under the unchanged group key,
+    /// the same way `attemptHello` does right after a normal join.
+    ///
+    /// Returns `false` only when this device was never actually in a group to begin with (no sgk/
+    /// streamId) — the original "needs re-join" case, where the poll loop should still stop.
+    /// Returns `true` otherwise, whether or not the re-registration attempt itself succeeded: on
+    /// failure (e.g. offline) the loop's own backoff naturally retries this same recovery once
+    /// the next poll hits the same error again.
+    private func selfHealInbox(reason: String, client: RelayAPIClient, store: SyncStore) async -> Bool {
+        guard store.sgk != nil, !store.streamId.isEmpty else {
+            print("[Sync] poll stopped: \(reason), but not in a group — needs re-join")
+            return false
+        }
+        let oldInboxId = store.inboxId
+        do {
+            let registration = try await client.registerDevice(name: store.deviceName)
+            print("[Sync] self-healed after \(reason): new device_id=\(registration.deviceId) inbox_id=\(registration.inboxId)")
+            store.deviceId  = registration.deviceId
+            store.inboxId   = registration.inboxId
+            store.sendToken = registration.sendToken
+            store.recvToken = registration.recvToken
+            store.cursor    = ""
+            SecurityEventLogger.shared.log(.syncInboxRecreated, detail: reason)
+            await attemptHello(client: client, store: store, sendToken: registration.sendToken, previousInboxId: oldInboxId)
+        } catch {
+            print("[Sync] self-heal after \(reason) failed, will retry: \(error)")
+            try? await Task.sleep(for: pollRetryDelay(after: error))
+        }
+        return true
+    }
+
     private func pollLoop() async {
         let store = SyncStore.shared
-        guard let recvToken = store.recvToken, !store.inboxId.isEmpty else { return }
+        guard store.recvToken != nil, !store.inboxId.isEmpty else { return }
         let expectedVaultID = store.ownerVaultID   // guard against vault-switch races
         let client = makeClient(serverURL: store.serverURL)
 
@@ -722,6 +757,7 @@ final class SyncManager: ObservableObject {
         #endif
 
         while !Task.isCancelled {
+            guard let recvToken = store.recvToken else { break }
             do {
                 let cursor = store.cursor.isEmpty ? nil : store.cursor
                 let waitMs = isInFastPollMode ? fastPollWaitMs : longPollWaitMs
@@ -774,9 +810,16 @@ final class SyncManager: ObservableObject {
 
             } catch is CancellationError {
                 break
-            } catch RelayError.tokenExpired, RelayError.unauthorized {
-                print("[Sync] poll stopped: token expired or unauthorized — engine will restart on next unlock")
-                break
+            } catch RelayError.notFound {
+                // The relay lost this device's registration (inbox/tokens deleted server-side,
+                // e.g. its idle-expiry cleanup). None of that touches this device's own copy of
+                // the group key, so there's no need to fall back to a manual re-pair: just
+                // re-register fresh and tell the peers.
+                if !(await selfHealInbox(reason: "inbox not found", client: client, store: store)) { break }
+            } catch RelayError.tokenExpired {
+                if !(await selfHealInbox(reason: "token expired", client: client, store: store)) { break }
+            } catch RelayError.unauthorized {
+                if !(await selfHealInbox(reason: "unauthorized", client: client, store: store)) { break }
             } catch {
                 guard !Task.isCancelled else { break }
                 let delay = pollRetryDelay(after: error)
@@ -1262,11 +1305,50 @@ final class SyncManager: ObservableObject {
             if let idx = peers.firstIndex(where: { $0.inboxId == newInboxId }) {
                 // Already known — update relayDeviceId in case it was missing
                 peers[idx].relayDeviceId = payload.senderDeviceId
+                if payload.deviceUid != nil { peers[idx].deviceUid = payload.deviceUid }
                 store.peers = peers
                 return true
             }
+            // A self-healed device names its own previous inbox_id explicitly (see
+            // SyncPayload.previousInboxId's doc comment) — this is the authoritative "replace
+            // this row" signal: unlike matching by deviceUid, it works even on the very first
+            // self-heal after upgrading an existing pairing, where the stale row predates
+            // deviceUid entirely and so has nothing to match against. Only fall back to
+            // deviceUid matching when no previousInboxId was given (e.g. a relayed
+            // introduction that stripped it, or an older build's hello).
+            let renamedFromIdx = payload.previousInboxId.flatMap { old in peers.firstIndex(where: { $0.inboxId == old }) }
+            let staleIdx = renamedFromIdx ?? payload.deviceUid.flatMap { uid in peers.firstIndex(where: { $0.deviceUid == uid }) }
+            if let staleIdx {
+                let preservedAddedAt = peers[staleIdx].addedAt
+                peers.remove(at: staleIdx)
+                peers.append(SyncPeer(inboxId: newInboxId, deviceName: newDeviceName,
+                                       addedAt: preservedAddedAt, relayDeviceId: payload.senderDeviceId,
+                                       deviceUid: payload.deviceUid))
+                store.peers = peers
+                enableFastPoll()
+                if renamedFromIdx != nil {
+                    // Relay the rename to every OTHER peer that still only knows this device
+                    // by its now-stale inbox_id, so the whole mesh converges, not just whoever
+                    // it happened to greet directly.
+                    let otherPeers = peers.filter { $0.inboxId != newInboxId }
+                    if let sendToken = store.sendToken, !otherPeers.isEmpty {
+                        let renamedPeer = SyncPeer(inboxId: newInboxId, deviceName: newDeviceName,
+                                                    addedAt: preservedAddedAt, relayDeviceId: payload.senderDeviceId,
+                                                    deviceUid: payload.deviceUid)
+                        Task {
+                            for other in otherPeers {
+                                await self.attemptPeerIntroduction(renamedPeer, toInboxId: other.inboxId,
+                                                                    client: client, store: store, sendToken: sendToken,
+                                                                    previousInboxId: payload.previousInboxId)
+                            }
+                        }
+                    }
+                }
+                return true
+            }
             let newPeer = SyncPeer(inboxId: newInboxId, deviceName: newDeviceName,
-                                    addedAt: Date(), relayDeviceId: payload.senderDeviceId)
+                                    addedAt: Date(), relayDeviceId: payload.senderDeviceId,
+                                    deviceUid: payload.deviceUid)
             // Snapshot of peers we already knew about, before adding the new one — these
             // are exactly the devices that need introducing to (and from) the newcomer.
             let alreadyKnownPeers = peers
@@ -1490,7 +1572,7 @@ final class SyncManager: ObservableObject {
     // MARK: - device_hello / device_leave
 
     /// Builds this device's own announcement — doesn't send it; see `attemptHello`.
-    private func buildHelloMessage(store: SyncStore, sgk: Data) throws -> OutboundRelayMessage? {
+    private func buildHelloMessage(store: SyncStore, sgk: Data, previousInboxId: String? = nil) throws -> OutboundRelayMessage? {
         guard !store.peers.isEmpty else { return nil }
         let payload = SyncPayload(
             eventId: UUID().uuidString,
@@ -1498,7 +1580,9 @@ final class SyncManager: ObservableObject {
             senderCounter: store.nextCounter(),
             op: .deviceHello,
             inboxId: store.inboxId,
-            deviceName: store.deviceName
+            deviceName: store.deviceName,
+            deviceUid: store.clientDeviceUid,
+            previousInboxId: previousInboxId
         )
         let payloadData = try JSONEncoder().encode(payload)
         let messageId   = UUID().uuidString
@@ -1520,11 +1604,11 @@ final class SyncManager: ObservableObject {
     /// Builds and attempts to send this device's own announcement; on failure, queues a frozen
     /// resend (see `attemptResend`) instead of throwing — a failed hello here used to fail
     /// `joinGroup` itself even though the join had already fully succeeded locally.
-    private func attemptHello(client: RelayAPIClient, store: SyncStore, sendToken: String) async {
+    private func attemptHello(client: RelayAPIClient, store: SyncStore, sendToken: String, previousInboxId: String? = nil) async {
         guard let sgk = store.sgk else { return }
         let serverURL = store.serverURL
         do {
-            guard let msg = try buildHelloMessage(store: store, sgk: sgk) else { return }
+            guard let msg = try buildHelloMessage(store: store, sgk: sgk, previousInboxId: previousInboxId) else { return }
             do {
                 _ = try await client.sendMessage(msg, sendToken: sendToken)
             } catch {
@@ -1547,14 +1631,17 @@ final class SyncManager: ObservableObject {
     /// rather than sent by `peer` directly — the AAD binding for decryption uses this device's
     /// real ID (passed explicitly below), so that's unaffected either way.
     private func buildPeerIntroductionMessage(_ peer: SyncPeer, toInboxId: String,
-                                               store: SyncStore, sgk: Data) throws -> OutboundRelayMessage {
+                                               store: SyncStore, sgk: Data,
+                                               previousInboxId: String? = nil) throws -> OutboundRelayMessage {
         let payload = SyncPayload(
             eventId: UUID().uuidString,
             senderDeviceId: peer.relayDeviceId ?? "",
             senderCounter: store.nextCounter(),
             op: .deviceHello,
             inboxId: peer.inboxId,
-            deviceName: peer.deviceName
+            deviceName: peer.deviceName,
+            deviceUid: peer.deviceUid,
+            previousInboxId: previousInboxId
         )
         let payloadData = try JSONEncoder().encode(payload)
         let messageId    = UUID().uuidString
@@ -1575,11 +1662,11 @@ final class SyncManager: ObservableObject {
     /// Builds and attempts to send a peer introduction; on failure, queues a frozen resend.
     private func attemptPeerIntroduction(_ peer: SyncPeer, toInboxId: String,
                                           client: RelayAPIClient, store: SyncStore,
-                                          sendToken: String) async {
+                                          sendToken: String, previousInboxId: String? = nil) async {
         guard let sgk = store.sgk else { return }
         let serverURL = store.serverURL
         do {
-            let msg = try buildPeerIntroductionMessage(peer, toInboxId: toInboxId, store: store, sgk: sgk)
+            let msg = try buildPeerIntroductionMessage(peer, toInboxId: toInboxId, store: store, sgk: sgk, previousInboxId: previousInboxId)
             do {
                 _ = try await client.sendMessage(msg, sendToken: sendToken)
             } catch {

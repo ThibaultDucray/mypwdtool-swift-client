@@ -59,6 +59,11 @@ struct SyncPeer: Codable, Identifiable {
     var relayDeviceId: String?   // relay-level device ID; set on hello, used for lastSeenAt
     var lastSeenAt: Date?
     var isSuspended: Bool = false
+    // See SyncPayload.deviceUid's doc comment — stored per-peer so a later device_hello that
+    // reuses the same deviceUid under a new inboxId (post self-heal) can be matched to this
+    // existing row instead of creating a duplicate. nil for peers introduced before this field
+    // existed, or whose own build doesn't send it yet.
+    var deviceUid: String?
 
     enum CodingKeys: String, CodingKey {
         case inboxId        = "inbox_id"
@@ -67,6 +72,7 @@ struct SyncPeer: Codable, Identifiable {
         case relayDeviceId  = "relay_device_id"
         case lastSeenAt     = "last_seen_at"
         case isSuspended    = "is_suspended"
+        case deviceUid      = "device_uid"
     }
 }
 
@@ -151,6 +157,24 @@ struct SyncPayload: Codable {
     // revoked), not the sender's own — see SyncManager.revokeDevice.
     var inboxId: String?
     var deviceName: String?
+    // A client-generated identifier that survives SyncManager's self-heal re-registration
+    // (unlike inboxId/senderDeviceId, both relay-assigned and both replaced on self-heal) —
+    // added 2026-10-27 so a device_hello sent after self-healing can tell receivers "this is the
+    // same physical device, just a new inbox_id" instead of looking like a brand-new peer.
+    // Optional for backward compatibility with older builds (and Kotlin, ported in the same
+    // change) that don't populate it yet; nil means receivers fall back to the old
+    // inboxId-only matching.
+    var deviceUid: String?
+    // Set only by a self-healed device's own device_hello (SyncManager.selfHealInbox), and
+    // relayed verbatim by attemptPeerIntroduction — names the inbox_id this SAME device used to
+    // have, before the relay lost its registration and it re-registered fresh. This is the
+    // authoritative "replace this row, don't add a new one" signal: unlike deviceUid matching,
+    // it works correctly even on the very first self-heal after upgrading to a build that knows
+    // about deviceUid, since the sender doesn't need the RECEIVER to already have a
+    // deviceUid-tagged entry for it — it just names the exact stale inbox_id to replace. Added
+    // 2026-10-27 after deviceUid-only matching was found live to still duplicate "Samsung real"
+    // on the first self-heal post-upgrade (pre-existing peer rows had no deviceUid to match).
+    var previousInboxId: String?
     // for key_rotate: the new SGK, base64url-encoded. This whole SyncPayload (including
     // this field) is protected only by the envelope-level AES-GCM, which for a key_rotate
     // message is deliberately sealed under the OLD SGK — see SyncManager.sendKeyRotation.
@@ -181,6 +205,8 @@ struct SyncPayload: Codable {
         case createdAt      = "created_at"
         case inboxId        = "inbox_id"
         case deviceName     = "device_name"
+        case deviceUid      = "device_uid"
+        case previousInboxId = "previous_inbox_id"
         case newSgk         = "new_sgk"
     }
 }

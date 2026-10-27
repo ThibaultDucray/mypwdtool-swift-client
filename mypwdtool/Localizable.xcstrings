@@ -9476,6 +9476,9 @@
         }
       }
     },
+    "Sync inbox recreated after relay error" : {
+
+    },
     "Sync key rotated" : {
       "localizations" : {
         "de" : {

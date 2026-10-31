@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="fastlane.lanes">
+    
+    
+    
+      
+      <testcase classname="fastlane.lanes" name="0: default_platform" time="0.000248">
+        
+      </testcase>
+    
+      
+      <testcase classname="fastlane.lanes" name="1: deliver" time="21.81164">
+        
+      </testcase>
+    
+      
+      <testcase classname="fastlane.lanes" name="2: deliver" time="23.841769">
+        
+      </testcase>
+    
+  </testsuite>
+</testsuites>

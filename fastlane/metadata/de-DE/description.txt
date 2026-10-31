@@ -1,0 +1,24 @@
+MyPwdTool ist ein Passwort-Manager, der auf einer einfachen Idee basiert: Ihre Daten sollten für niemanden außer Ihnen lesbar sein — nicht für MyPwdTool, nicht für einen Cloud-Anbieter, für niemanden.
+
+KOSTENLOS, OHNE KONTO
+Der Tresor, das Browser-AutoFill (Safari), der systemweite AutoFill-Anbieter, die Passwort-Sicherheitsprüfung, die Leak-Prüfung, TOTP-Zwei-Faktor-Codes, die Speicherung von Passkey-Metadaten und verschlüsselte Backups funktionieren vollständig offline und kosten nichts — ohne Funktionseinschränkungen, ohne Zeitlimit, ohne Konto oder Registrierung jeglicher Art, auf jeder Plattform.
+
+GERÄTEÜBERGREIFENDE SYNCHRONISIERUNG, OPTIONAL
+Die einzige kostenpflichtige Funktion ist die geräteübergreifende Synchronisierung, ein günstiges Jahresabonnement, mit dem Ihre Passwörter zwischen all Ihren Macs, iPhones, iPads, PCs synchron bleiben — ganz ohne zentrale Cloud-Datenbank. Geräte kommunizieren direkt miteinander über einen Relay-Server, dessen einzige Aufgabe es ist, verschlüsselte Nachrichten weiterzuleiten; er kennt weder „Tresor" noch „Passwort" noch „Benutzerkonto" und könnte Ihre Daten selbst im Falle einer Kompromittierung niemals lesen. Einer bereits bestehenden Synchronisierungsgruppe beizutreten ist kostenlos — das Abonnement ist nur für das Erstellen einer neuen Gruppe oder das Einladen weiterer Geräte nötig.
+
+RICHTIGE SICHERHEIT
+Jedes sensible Feld — Passwort, Benutzername, Notiz, Kartennummer, TOTP-Secret — wird unabhängig mit AES-256-GCM verschlüsselt. Ihr Master-Passwort wird einmalig, lokal, verwendet, um über PBKDF2-HMAC-SHA256 mit 400.000 Iterationen einen Schlüssel abzuleiten; es wird niemals gespeichert und verlässt niemals Ihr Gerät. Falls Sie es vergessen, kann niemand — auch wir nicht — Ihren Tresor wiederherstellen. Entsperren Sie mit Face ID oder Touch ID zwischen den Master-Passwort-Abfragen, nach Ihrem eigenen Zeitplan.
+
+WAS ENTHALTEN IST
+• Verschlüsselter Tresor für Passwörter, Passkey-Metadaten, TOTP-Codes und Zahlungskarten
+• Mehrere unabhängige Tresore auf macOS/iOS (z. B. privat + beruflich)
+• Funktion zum automatischen Ausfüllen unter iOS / macOS
+• Browser-Erweiterungen zum automatischen Ausfüllen von Passwörtern (macOS – native Unterstützung in Safari, Installation einer zusätzlichen Erweiterung für Firefox, Chrome und Edge)
+• Systemweiter AutoFill-Anbieter, aktiv überall dort, wo das System ein Passwort ausfüllen kann
+• Passwort-Sicherheitsprüfung: schwache, wiederverwendete und alte Passwörter werden lokal erkannt
+• Leak-Prüfung über Have I Been Pwned, mit k-Anonymität, sodass Ihr Passwort niemals Ihr Gerät verlässt
+• Verschlüsselte lokale Backups und CSV-Import/-Export
+• Ein vollständiges lokales Aktivitätsprotokoll
+
+KEINERLEI TRACKING
+Keine Analyse- oder Nutzungsverfolgung, keine Werbung, keine Tracking-SDKs von Drittanbietern, kein Kontosystem, keine serverseitige Speicherung Ihres Tresors oder seiner Inhalte. Der Quellcode des Relays ist öffentlich für eine unabhängige Prüfung einsehbar.

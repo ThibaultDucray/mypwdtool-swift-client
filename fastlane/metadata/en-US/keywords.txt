@@ -1,0 +1,1 @@
+password manager,passwords,vault,autofill,2fa,totp,passkey,security,privacy,encryption,sync,breach

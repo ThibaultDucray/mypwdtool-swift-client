@@ -1,0 +1,24 @@
+MyPwdTool is een wachtwoordmanager gebouwd rond één simpel idee: jouw gegevens mogen nooit leesbaar zijn voor iemand anders dan jij — niet voor MyPwdTool, niet voor een cloudprovider, voor niemand.
+
+GRATIS, ZONDER ACCOUNT
+De kluis, browser-AutoFill (Safari), de systeembrede AutoFill-provider, wachtwoordcontroles, lekcontroles, TOTP-tweefactorcodes, opslag van passkey-metadata en versleutelde back-ups werken volledig offline en kosten niets — geen functiebeperkingen, geen tijdslimiet, geen account of registratie van welke aard dan ook, op elk platform.
+
+SYNCHRONISATIE TUSSEN MEERDERE APPARATEN, OPTIONEEL
+De enige betaalde functie is synchronisatie tussen meerdere apparaten, een betaalbaar jaarabonnement waarmee je wachtwoorden gesynchroniseerd blijven tussen al je Macs, iPhones, iPads en pc's — zonder centrale clouddatabase. Apparaten communiceren rechtstreeks met elkaar via een relayserver die alleen versleutelde berichten doorgeeft; deze heeft geen enkel begrip van een "kluis", een "wachtwoord" of een "gebruikersaccount" en zou je gegevens nooit kunnen lezen, zelfs niet als hij gecompromitteerd zou zijn. Deelnemen aan een synchronisatiegroep die iemand anders al heeft aangemaakt is gratis — het abonnement is alleen nodig om een nieuwe groep aan te maken of extra apparaten uit te nodigen.
+
+BEVEILIGING, GOED GEDAAN
+Elk gevoelig veld — wachtwoord, gebruikersnaam, notitie, kaartnummer, TOTP-geheim — wordt afzonderlijk versleuteld met AES-256-GCM. Je hoofdwachtwoord wordt eenmalig, lokaal, gebruikt om via PBKDF2-HMAC-SHA256 met 400.000 iteraties een sleutel af te leiden; het wordt nooit opgeslagen en verlaat nooit je apparaat. Als je het vergeet, kan niemand — ook wij niet — je kluis herstellen. Ontgrendel met Face ID of Touch ID tussen hoofdwachtwoord-verzoeken door, op jouw eigen schema.
+
+WAT ZIT ERIN
+• Versleutelde kluis voor wachtwoorden, passkey-metadata, TOTP-codes en betaalkaarten
+• Meerdere onafhankelijke kluizen op macOS/iOS (bijv. privé + werk)
+• AutoFill-functie voor iOS / macOS
+• Browserextensies voor het automatisch invullen van wachtwoorden (macOS - native ondersteuning in Safari, extra extensie-installatie vereist voor Firefox, Chrome en Edge)
+• Systeembrede AutoFill-provider, werkt overal waar het besturingssysteem een wachtwoord kan invullen
+• Wachtwoordcontrole: zwakke, hergebruikte en oude wachtwoorden worden lokaal op het apparaat gemarkeerd
+• Lekcontrole via Have I Been Pwned, met k-anonimiteit zodat je wachtwoord nooit je apparaat verlaat
+• Versleutelde lokale back-ups en CSV-import/-export
+• Een volledig lokaal activiteitenlogboek
+
+GEEN TRACKING, OOIT
+Geen analytics, geen advertenties, geen trackingsoftware van derden, geen accountsysteem, geen serverzijdige opslag van je kluis of de inhoud ervan. De broncode van de relay is openbaar voor onafhankelijke controle.

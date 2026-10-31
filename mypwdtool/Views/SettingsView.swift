@@ -28,6 +28,9 @@ struct SettingsView: View {
         ("fr", "Français"),
         ("de", "Deutsch"),
         ("es", "Español"),
+        ("it", "Italiano"),
+        ("nl", "Nederlands"),
+        ("pt", "Português"),
     ]
 
     private let expiryOptions = [1, 2, 4, 8, 12, 24, 48]

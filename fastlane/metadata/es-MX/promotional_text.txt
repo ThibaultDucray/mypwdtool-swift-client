@@ -1,0 +1,1 @@
+Gestor de contraseñas gratis y cifrado de extremo a extremo. Sin cuenta. AutoFill, filtraciones, TOTP y passkeys — todo offline. Sincronización mediante suscripción.

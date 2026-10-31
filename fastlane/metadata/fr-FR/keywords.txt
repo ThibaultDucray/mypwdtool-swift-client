@@ -1,0 +1,1 @@
+gestionnaire mdp,mots de passe,coffre-fort,autofill,2fa,totp,passkey,sécurité,confidentialité,sync

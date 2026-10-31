@@ -1,0 +1,1 @@
+Gratis, end-to-end versleutelde wachtwoordmanager. Geen account nodig. AutoFill, lekcontrole, TOTP-codes & passkeys — alles offline. Sync via een abonnement.

@@ -1,0 +1,1 @@
+gestore password,password,cassaforte,autofill,2fa,totp,passkey,sicurezza,privacy,sync,crittografia

@@ -1,0 +1,4 @@
+app_identifier("fr.tducray.mypwdtool") # matches PRODUCT_BUNDLE_IDENTIFIER in mypwdtool.xcodeproj
+# itc_team_id / team_id are deliberately not hardcoded here — set via the
+# FASTLANE_ITC_TEAM_ID / FASTLANE_TEAM_ID env vars (or answer fastlane's interactive prompt on
+# first run) so this file has nothing account-specific to accidentally commit.

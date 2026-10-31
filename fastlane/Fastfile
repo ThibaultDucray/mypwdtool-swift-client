@@ -1,0 +1,21 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Upload App Store Connect text metadata (description, keywords, promotional text) for every locale under fastlane/metadata/, for both the iOS and macOS platforms of the app (same app record, same bundle ID) — does NOT touch screenshots, builds, or pricing. See fastlane/README.md for one-time API key setup."
+  lane :deliver_metadata do
+    deliver(
+      platform: "ios",
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      skip_app_version_update: true,
+      force: true, # skip the "compare to what's live" interactive diff prompt — safe here since this lane only ever touches fastlane/metadata/ text files, which are themselves the source of truth
+    )
+    deliver(
+      platform: "osx",
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      skip_app_version_update: true,
+      force: true,
+    )
+  end
+end

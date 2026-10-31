@@ -1,0 +1,25 @@
+MyPwdTool es un gestor de contraseñas construido sobre una idea simple: tus datos no deberían ser legibles por nadie más que tú — ni por MyPwdTool, ni por un proveedor en la nube, ni por nadie.
+
+GRATIS, SIN CUENTA
+El cofre, el autocompletado en el navegador (Safari), el proveedor de autocompletado del sistema, el análisis de seguridad de contraseñas, la verificación de filtraciones, los códigos de doble factor TOTP, el almacenamiento de metadatos de passkeys y las copias de seguridad cifradas funcionan completamente sin conexión y no cuestan nada — sin límites de funciones, sin límite de tiempo, sin cuenta ni registro de ningún tipo, en ninguna plataforma.
+
+SINCRONIZACIÓN MULTIDISPOSITIVO, OPCIONAL
+La única función de pago es la sincronización multidispositivo, una suscripción anual asequible que mantiene tus contraseñas sincronizadas entre todos tus Mac, iPhone, iPad, PC — sin una base de datos central en la nube. Los dispositivos se comunican directamente entre sí a través de un servidor de retransmisión cuya única función es transmitir mensajes cifrados; no tiene ningún concepto de "cofre", "contraseña" ni "cuenta de usuario", y nunca podría leer tus datos, incluso si se viera
+comprometido. Unirse a un grupo de sincronización ya creado por otra persona es gratis — la suscripción solo es necesaria para crear un nuevo grupo o invitar a más dispositivos.
+
+SEGURIDAD BIEN HECHA
+Cada campo sensible — contraseña, nombre de usuario, nota, número de tarjeta, secreto TOTP — se cifra de forma independiente con AES-256-GCM. Tu contraseña maestra se usa una sola vez, localmente, para derivar una clave mediante PBKDF2-HMAC-SHA256 con 400.000 iteraciones; nunca se almacena y nunca sale de tu dispositivo. Si la olvidas, nadie — ni siquiera nosotros — puede recuperar tu cofre. Desbloquea con Face ID o Touch ID entre solicitudes de contraseña maestra, según tu propio calendario.
+
+QUÉ INCLUYE
+• Cofre cifrado para contraseñas, metadatos de passkeys, códigos TOTP y tarjetas de pago
+• Varios cofres independientes en macOS/iOS (por ejemplo, personal + trabajo)
+• Función de autocompletado en iOS y macOS
+• Extensiones de navegador para el autocompletado de contraseñas (macOS: compatibilidad nativa con Safari, instalación de una extensión adicional para Firefox, Chrome y Edge)
+• Proveedor de autocompletado a nivel de sistema, activo en cualquier lugar donde el sistema ofrezca completar una contraseña
+• Análisis de seguridad de contraseñas: detecta contraseñas débiles, reutilizadas y antiguas, todo en el dispositivo
+• Verificación de filtraciones mediante Have I Been Pwned, usando k-anonimato para que tu contraseña nunca salga de tu dispositivo
+• Copias de seguridad locales cifradas e importación/exportación CSV
+• Un registro de actividad local completo
+
+SIN SEGUIMIENTO, NUNCA
+Sin análisis ni seguimiento de uso, sin publicidad, sin SDK de terceros para seguimiento, sin sistema de cuentas, sin almacenamiento en servidor de tu cofre ni de su contenido. El código fuente del servidor de retransmisión es público para su revisión independiente.

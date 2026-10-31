@@ -1,0 +1,24 @@
+O MyPwdTool é um gestor de palavras-passe construído em torno de uma ideia simples: os seus dados nunca devem poder ser lidos por mais ninguém além de si — nem pelo MyPwdTool, nem por um fornecedor de cloud, nem por ninguém.
+
+GRATUITO, SEM CONTA
+O cofre, o AutoFill no navegador (Safari), o fornecedor de AutoFill do sistema, as verificações de segurança das palavras-passe, a verificação de fugas de dados, os códigos de dupla autenticação TOTP, o armazenamento de metadados de passkeys e as cópias de segurança encriptadas funcionam totalmente offline e não custam nada — sem limites de funcionalidades, sem limite de tempo, sem conta nem registo de qualquer tipo, em qualquer plataforma.
+
+SINCRONIZAÇÃO ENTRE VÁRIOS DISPOSITIVOS, OPCIONAL
+A única funcionalidade paga é a sincronização entre vários dispositivos, uma subscrição anual acessível que mantém as suas palavras-passe sincronizadas em todos os seus Mac, iPhone, iPad e PC — sem uma base de dados central na cloud. Os dispositivos comunicam diretamente entre si através de um servidor de retransmissão cuja única função é encaminhar mensagens encriptadas; não tem qualquer noção de "cofre", "palavra-passe" ou "conta de utilizador", e nunca poderia ler os seus dados, mesmo que fosse comprometido. Juntar-se a um grupo de sincronização já criado por outra pessoa é gratuito — a subscrição só é necessária para criar um novo grupo ou convidar mais dispositivos.
+
+SEGURANÇA FEITA COMO DEVE SER
+Cada campo sensível — palavra-passe, nome de utilizador, nota, número de cartão, segredo TOTP — é encriptado de forma independente com AES-256-GCM. A sua palavra-passe principal é usada uma única vez, localmente, para derivar uma chave através de PBKDF2-HMAC-SHA256 com 400 000 iterações; nunca é armazenada e nunca sai do seu dispositivo. Se a esquecer, ninguém — nem sequer nós — pode recuperar o seu cofre. Desbloqueie com Face ID ou Touch ID entre pedidos da palavra-passe principal, ao seu próprio ritmo.
+
+O QUE ESTÁ INCLUÍDO
+• Cofre encriptado para palavras-passe, metadados de passkeys, códigos TOTP e cartões de pagamento
+• Vários cofres independentes em macOS/iOS (por exemplo, pessoal + trabalho)
+• Funcionalidade de AutoFill no iOS / macOS
+• Extensões de navegador para preenchimento automático de palavras-passe (macOS - suporte nativo no Safari, requer instalação de extensão adicional para Firefox, Chrome e Edge)
+• Fornecedor de AutoFill ao nível do sistema, ativo em qualquer local onde o sistema operativo ofereça preencher uma palavra-passe
+• Auditoria de segurança de palavras-passe: palavras-passe fracas, reutilizadas e antigas sinalizadas no dispositivo
+• Verificação de fugas de dados através do Have I Been Pwned, usando k-anonimato para que a sua palavra-passe nunca saia do seu dispositivo
+• Cópias de segurança locais encriptadas e importação/exportação CSV
+• Um registo de atividade local completo
+
+SEM RASTREIO, NUNCA
+Sem análises, sem publicidade, sem SDKs de terceiros para rastreio, sem sistema de contas, sem armazenamento do seu cofre ou do seu conteúdo no servidor. O código-fonte do servidor de retransmissão é público para revisão independente.

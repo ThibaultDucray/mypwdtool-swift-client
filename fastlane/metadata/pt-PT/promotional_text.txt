@@ -1,0 +1,1 @@
+Gestor de palavras-passe gratuito, com encriptação ponta a ponta. AutoFill, verificação de fugas, códigos TOTP e passkeys — tudo offline. Sincronização por subscrição.

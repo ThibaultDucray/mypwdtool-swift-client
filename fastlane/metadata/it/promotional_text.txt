@@ -1,0 +1,1 @@
+Gestore di password gratuito, crittografato end-to-end. AutoFill, controllo violazioni, codici TOTP e passkey — tutto offline. Sync con abbonamento.

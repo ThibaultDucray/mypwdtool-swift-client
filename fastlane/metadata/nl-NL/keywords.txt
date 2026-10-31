@@ -1,0 +1,1 @@
+wachtwoordmanager,wachtwoorden,kluis,autofill,2fa,totp,passkey,beveiliging,privacy,versleuteling

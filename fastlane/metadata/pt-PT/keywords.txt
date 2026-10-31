@@ -1,0 +1,1 @@
+gestor palavras-passe,cofre,autofill,2fa,totp,passkey,segurança,privacidade,sync,encriptação

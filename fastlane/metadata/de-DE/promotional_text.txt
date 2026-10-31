@@ -1,0 +1,1 @@
+Kostenloser, Ende-zu-Ende-verschlüsselter Passwort-Manager. Kein Konto nötig. AutoFill, Leak-Prüfung, TOTP-Codes & Passkeys — alles offline. Sync als Abonnement.

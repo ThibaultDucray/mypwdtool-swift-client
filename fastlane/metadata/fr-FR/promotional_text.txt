@@ -1,0 +1,1 @@
+Gestionnaire de mots de passe gratuit, chiffré de bout en bout. Aucun compte requis. Autofill, vérif. des fuites, TOTP et passkeys — hors ligne. Sync par abonnement.

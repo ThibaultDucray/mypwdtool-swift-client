@@ -1,0 +1,24 @@
+MyPwdTool è un gestore di password costruito attorno a un'idea semplice: i tuoi dati non dovrebbero mai essere leggibili da nessuno tranne te — né da MyPwdTool, né da un provider cloud, né da chiunque altro.
+
+GRATUITO, SENZA ACCOUNT
+La cassaforte, l'AutoFill del browser (Safari), il provider di AutoFill del sistema, il controllo di sicurezza delle password, il controllo delle violazioni, i codici a due fattori TOTP, l'archiviazione dei metadati delle passkey e i backup crittografati funzionano completamente offline e non costano nulla — nessun limite di funzionalità, nessun limite di tempo, nessun account o registrazione di alcun tipo, su qualsiasi piattaforma.
+
+SINCRONIZZAZIONE MULTI-DISPOSITIVO, OPZIONALE
+L'unica funzione a pagamento è la sincronizzazione multi-dispositivo, un abbonamento annuale conveniente che mantiene le tue password sincronizzate su tutti i tuoi Mac, iPhone, iPad, PC — senza un database cloud centrale. I dispositivi comunicano direttamente tra loro tramite un server relay il cui unico compito è inoltrare messaggi crittografati; non ha alcun concetto di "cassaforte", "password" o "account utente", e non potrebbe mai leggere i tuoi dati nemmeno se fosse compromesso. Unirsi a un gruppo di sincronizzazione già creato da qualcun altro è gratuito — l'abbonamento è necessario solo per creare un nuovo gruppo o invitare altri dispositivi.
+
+SICUREZZA FATTA BENE
+Ogni campo sensibile — password, nome utente, nota, numero di carta, segreto TOTP — è crittografato in modo indipendente con AES-256-GCM. La tua password principale viene usata una sola volta, localmente, per derivare una chiave tramite PBKDF2-HMAC-SHA256 con 400.000 iterazioni; non viene mai memorizzata e non lascia mai il tuo dispositivo. Se la dimentichi, nessuno — nemmeno noi — può recuperare la tua cassaforte. Sblocca con Face ID o Touch ID tra una richiesta di password principale e l'altra, secondo i tuoi tempi.
+
+COSA CONTIENE
+• Cassaforte crittografata per password, metadati delle passkey, codici TOTP e carte di pagamento
+• Più casseforti indipendenti su macOS/iOS (ad es. personale + lavoro)
+• Funzione di AutoFill su iOS / macOS
+• Estensioni del browser per il riempimento automatico delle password (macOS - supporto nativo su Safari, richiede l'installazione di un'estensione aggiuntiva per Firefox, Chrome ed Edge)
+• Provider di AutoFill a livello di sistema, attivo ovunque il sistema operativo offra di compilare una password
+• Controllo di sicurezza delle password: password deboli, riutilizzate e vecchie segnalate sul dispositivo
+• Controllo violazioni tramite Have I Been Pwned, usando la k-anonimato così la tua password non lascia mai il tuo dispositivo
+• Backup locali crittografati e importazione/esportazione CSV
+• Un registro attività locale completo
+
+NESSUN TRACCIAMENTO, MAI
+Nessuna analisi, nessuna pubblicità, nessun SDK di terze parti per il tracciamento, nessun sistema di account, nessuna memorizzazione lato server della tua cassaforte o del suo contenuto. Il codice sorgente del relay è pubblico per una revisione indipendente.

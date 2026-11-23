@@ -4067,6 +4067,9 @@
         }
       }
     },
+    "Couldn't reach the relay to revoke this device's access. Sync is still active — try again when the network is available." : {
+
+    },
     "Couldn't resolve your real home directory." : {
       "localizations" : {
         "de" : {

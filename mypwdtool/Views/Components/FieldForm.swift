@@ -21,6 +21,9 @@ import UIKit
 /// Drop-in replacement for `Form { content }.formStyle(.grouped)`.
 struct FieldForm<Content: View>: View {
     @ViewBuilder let content: Content
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
 
     var body: some View {
         ScrollView {
@@ -28,7 +31,19 @@ struct FieldForm<Content: View>: View {
                 content
             }
             .padding()
+            // On a regular-width layout (iPad, a wide split-view pane, "iPhone Duo"/foldables
+            // open wide) letting the card stretch to the full available width left a huge empty
+            // gutter down the right edge with the Save button/favorite star floating alone in it
+            // — the inner content never had anything forcing it wider than its intrinsic size, so
+            // it just sat pinned left. Capping and centering only in that size class fixes the
+            // wide layout without touching the compact (iPhone) one, where this frame is already
+            // ~screen-width and the cap never engages.
+            #if os(iOS)
+            .frame(maxWidth: horizontalSizeClass == .regular ? 700 : .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
+            #else
             .frame(maxWidth: .infinity, alignment: .leading)
+            #endif
         }
         #if os(macOS)
         .frame(minWidth: 420)

@@ -44,25 +44,42 @@ document.addEventListener("submit", (event) => {
 }, true);
 
 // Login forms have exactly one password field, so `findPasswordField()` (used for filling) is
-// fine as-is. Change-password forms typically have current + new + confirm (or just new +
-// confirm for signup, no current-password field) — using the *first* password field there would
-// capture the OLD password being replaced, not the new one. Among all filled password fields on
-// the page, require a value that appears at least twice — new and confirm should match, and
-// this naturally skips a current-password field holding a different, unrelated value. If nothing
-// repeats (new/confirm don't actually agree), returns null rather than guessing — see below.
+// fine as-is. Change-password forms vary: current + new + confirm, just new + confirm (signup),
+// or current + new with NO confirm field at all — using the *first* password field there would
+// capture the OLD password being replaced, not the new one.
+//
+// First choice: a field explicitly marked as the new one (autocomplete="new-password", or a
+// name/id containing "new"/"confirm") — this identifies the right field directly and handles the
+// no-confirm current+new shape that value-matching can never resolve, since current and new are
+// different by definition. Falls back to requiring two *matching* values (new/confirm agreeing)
+// only when no field carries such a marker. If multiple fields are marked "new" but their values
+// don't agree, or marked fields disagree with the fallback pair-match, refuse rather than guess —
+// silently saving the wrong one of two differing passwords is worse than not offering to save.
 function resolveRelevantPassword() {
-  const values = Array.from(document.querySelectorAll(
+  const fields = Array.from(document.querySelectorAll(
     'input[type="password"]:not([disabled]):not([readonly])'
-  )).filter(isReallyVisible).map(el => el.value).filter(v => v);
-  if (values.length === 0) return null;
-  if (values.length === 1) return values[0];
+  )).filter(isReallyVisible).filter(el => el.value);
+  if (fields.length === 0) return null;
+  if (fields.length === 1) return fields[0].value;
+
+  const isMarkedNew = (el) => {
+    const autocomplete = (el.autocomplete || "").toLowerCase();
+    if (autocomplete === "new-password") return true;
+    const hints = `${el.name} ${el.id}`.toLowerCase();
+    return /new|confirm|retype|repeat/.test(hints) && !/current|old/.test(hints);
+  };
+  const marked = fields.filter(isMarkedNew);
+  if (marked.length > 0) {
+    const markedValues = new Set(marked.map(el => el.value));
+    // All marked fields agree (one new-password field, or new+confirm matching) — use it.
+    if (markedValues.size === 1) return marked[0].value;
+    return null;
+  }
+
+  const values = fields.map(el => el.value);
   const counts = {};
   for (const v of values) counts[v] = (counts[v] || 0) + 1;
   const repeated = Object.keys(counts).find(v => counts[v] >= 2);
-  // Multiple password fields but none of them agree — almost certainly a "new password" /
-  // "confirm password" pair that doesn't actually match (a typo in one of them). Guessing which
-  // one is "right" and saving it would silently store a password that isn't what the user
-  // actually set, which is worse than not offering to save at all — refuse instead.
   return repeated ?? null;
 }
 

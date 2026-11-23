@@ -108,6 +108,9 @@ struct EntryListView: View {
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     /// Entry to select once the health-audit sheet has fully dismissed.
     @State private var pendingHealthEntryID: UUID? = nil
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
 
     // Computed selection (confirmed UUID → Entry)
     private var selectedEntry: Entry? {
@@ -142,6 +145,96 @@ struct EntryListView: View {
     }
 
     var body: some View {
+        withSheetsAndAlerts(navigationSplitView)
+    }
+
+    @ViewBuilder
+    private func withSheetsAndAlerts<Content: View>(_ content: Content) -> some View {
+        content
+            .sheet(isPresented: $showCreateSheet) {
+                NavigationStack {
+                    EntryDetailView(
+                        mode: .create,
+                        onSaved: { savedID in
+                            viewModel.loadEntries()
+                            selectedEntryID = savedID
+                            showCreateSheet = false
+                            let allEntries: [Entry] = viewModel.entries
+                            if let saved = allEntries.first(where: { (e: Entry) -> Bool in e.id == savedID }) {
+                                viewModel.refreshDuplicates(for: saved)
+                            }
+                        }
+                    )
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+                    #if os(macOS)
+                    .frame(minWidth: 520, minHeight: 580)
+                    #endif
+            }
+            .sheet(isPresented: $showSyncSettings) {
+                NavigationStack {
+                    SyncSettingsView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") { showSyncSettings = false }
+                            }
+                        }
+                }
+                #if os(macOS)
+                .frame(minWidth: 480, minHeight: 520)
+                #endif
+            }
+            .sheet(isPresented: $showHealthAudit, onDismiss: {
+                // Apply deferred navigation AFTER the sheet is fully gone so
+                // SwiftUI's NavigationSplitView state is stable.
+                if let id = pendingHealthEntryID {
+                    selectedEntryID    = id
+                    listSelection      = id
+                    pendingHealthEntryID = nil
+                }
+            }) {
+                NavigationStack {
+                    PasswordHealthView(onSelectEntry: { (entryID: UUID) -> Void in
+                        pendingHealthEntryID = entryID
+                        showHealthAudit = false
+                    })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { showHealthAudit = false }
+                        }
+                    }
+                }
+                #if os(macOS)
+                .frame(minWidth: 480, minHeight: 520)
+                #endif
+            }
+            .alert("Unsaved changes", isPresented: $showUnsavedAlert) {
+                Button("Discard", role: .destructive) {
+                    selectedEntryID = pendingSelectionID
+                    detailIsDirty = false
+                    pendingSelectionID = nil
+                }
+                Button("Cancel", role: .cancel) {
+                    // Revert list highlight back to the confirmed selection
+                    listSelection = selectedEntryID
+                    pendingSelectionID = nil
+                }
+            } message: {
+                Text("You have unsaved changes. Discard them?")
+            }
+            .alert("Error", isPresented: Binding(
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.errorMessage = nil } }
+            )) {
+                Button("OK") { viewModel.errorMessage = nil }
+            } message: {
+                Text(viewModel.errorMessage ?? "")
+            }
+    }
+
+    private var navigationSplitView: some View {
         NavigationSplitView {
             sidebar
         } detail: {
@@ -151,7 +244,8 @@ struct EntryListView: View {
                     onSaved: { savedID in
                         viewModel.loadEntries()
                         selectedEntryID = savedID
-                        if let saved = viewModel.entries.first(where: { $0.id == savedID }) {
+                        let allEntries: [Entry] = viewModel.entries
+                        if let saved = allEntries.first(where: { (e: Entry) -> Bool in e.id == savedID }) {
                             viewModel.refreshDuplicates(for: saved)
                         }
                     },
@@ -234,86 +328,6 @@ struct EntryListView: View {
                 selectedEntryID = first.id
             }
         }
-        .sheet(isPresented: $showCreateSheet) {
-            NavigationStack {
-                EntryDetailView(
-                    mode: .create,
-                    onSaved: { savedID in
-                        viewModel.loadEntries()
-                        selectedEntryID = savedID
-                        showCreateSheet = false
-                        if let saved = viewModel.entries.first(where: { $0.id == savedID }) {
-                            viewModel.refreshDuplicates(for: saved)
-                        }
-                    }
-                )
-            }
-        }
-        .sheet(isPresented: $showSettings) {
-            SettingsView()
-                #if os(macOS)
-                .frame(minWidth: 520, minHeight: 580)
-                #endif
-        }
-        .sheet(isPresented: $showSyncSettings) {
-            NavigationStack {
-                SyncSettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Close") { showSyncSettings = false }
-                        }
-                    }
-            }
-            #if os(macOS)
-            .frame(minWidth: 480, minHeight: 520)
-            #endif
-        }
-        .sheet(isPresented: $showHealthAudit, onDismiss: {
-            // Apply deferred navigation AFTER the sheet is fully gone so
-            // SwiftUI's NavigationSplitView state is stable.
-            if let id = pendingHealthEntryID {
-                selectedEntryID    = id
-                listSelection      = id
-                pendingHealthEntryID = nil
-            }
-        }) {
-            NavigationStack {
-                PasswordHealthView(onSelectEntry: { entryID in
-                    pendingHealthEntryID = entryID
-                    showHealthAudit = false
-                })
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { showHealthAudit = false }
-                    }
-                }
-            }
-            #if os(macOS)
-            .frame(minWidth: 480, minHeight: 520)
-            #endif
-        }
-        .alert("Unsaved changes", isPresented: $showUnsavedAlert) {
-            Button("Discard", role: .destructive) {
-                selectedEntryID = pendingSelectionID
-                detailIsDirty = false
-                pendingSelectionID = nil
-            }
-            Button("Cancel", role: .cancel) {
-                // Revert list highlight back to the confirmed selection
-                listSelection = selectedEntryID
-                pendingSelectionID = nil
-            }
-        } message: {
-            Text("You have unsaved changes. Discard them?")
-        }
-        .alert("Error", isPresented: Binding(
-            get: { viewModel.errorMessage != nil },
-            set: { if !$0 { viewModel.errorMessage = nil } }
-        )) {
-            Button("OK") { viewModel.errorMessage = nil }
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
     }
 
     // MARK: - Sidebar
@@ -332,6 +346,16 @@ struct EntryListView: View {
         .navigationTitle(vaultRegistry.activeVault?.name ?? "Vault")
         #endif
         .toolbar { sidebarToolbar }
+        #if os(iOS)
+        // On a wide split view (iPad, a foldable's unfolded inner screen) the sidebar column had
+        // no width preference at all, so the system picked a fairly narrow default — too narrow
+        // for the vault name plus the toolbar's 4 icons (Sort/+/Health/…) to share one nav-bar row
+        // without truncating the name ("Per…" for "Personal", reported live on an iPhone-class
+        // foldable 2026-11-23). A wider minimum/ideal gives that row the room it needs, instead of
+        // trying to relocate the icons elsewhere — this doesn't affect the compact/iPhone layout,
+        // where the sidebar and detail aren't shown side-by-side at all.
+        .navigationSplitViewColumnWidth(min: 380, ideal: 460, max: 600)
+        #endif
         .sheet(isPresented: $showVaultManager) {
             VaultManagerView()
                 .environmentObject(vaultRegistry)
@@ -537,6 +561,80 @@ struct EntryListView: View {
 
     // MARK: - Toolbar
 
+    #if os(iOS)
+    @ViewBuilder
+    private var sortMenu: some View {
+        Menu {
+            ForEach(SortOption.allCases) { option in
+                Button {
+                    viewModel.sortOption = option
+                } label: {
+                    HStack {
+                        Text(LocalizedStringKey(option.rawValue))
+                        if viewModel.sortOption == option {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+        }
+    }
+
+    @ViewBuilder
+    private var newEntryButton: some View {
+        Button { showCreateSheet = true } label: {
+            Image(systemName: "plus")
+        }
+    }
+
+    @ViewBuilder
+    private var healthButton: some View {
+        Button { showHealthAudit = true } label: {
+            Image(systemName: "checkmark.shield")
+        }
+        .help("Password Health")
+    }
+
+    @ViewBuilder
+    private var moreMenu: some View {
+        Menu {
+            Button { showSyncSettings = true } label: {
+                Label("Sync", systemImage: syncManager.isConfigured ? "cloud.fill" : "cloud")
+            }
+            Button { showSettings = true } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+            Divider()
+            Button { showVaultManager = true } label: {
+                if staleVaults.isEmpty {
+                    Label("Manage vaults…", systemImage: "lock.doc")
+                } else {
+                    Label(vaultAttentionShortLabel, systemImage: "exclamationmark.circle.fill")
+                }
+            }
+            Divider()
+            Button(role: .destructive) {
+                MasterPasswordManager.shared.lock()
+            } label: {
+                Label("Lock", systemImage: "lock")
+            }
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: "ellipsis.circle")
+                if !staleVaults.isEmpty {
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 7, height: 7)
+                        .offset(x: 5, y: -4)
+                }
+            }
+        }
+    }
+
+    #endif
+
     @ToolbarContentBuilder
     private var sidebarToolbar: some ToolbarContent {
         #if os(iOS)
@@ -547,65 +645,14 @@ struct EntryListView: View {
         // Settings were simply missing, in both orientations, no error). Sync and Settings moved
         // into the "…" menu below, which already renders reliably — same fix shape as macOS's
         // .secondaryAction grouping, just via a manual menu instead of the system-provided one.
+        // Rendered the same way at every width, including the regular-width foldable inner
+        // screen — see `sidebar`'s `.navigationSplitViewColumnWidth` comment for why that case
+        // gets a wider column instead of a relocated/custom toolbar.
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Menu {
-                ForEach(SortOption.allCases) { option in
-                    Button {
-                        viewModel.sortOption = option
-                    } label: {
-                        HStack {
-                            Text(LocalizedStringKey(option.rawValue))
-                            if viewModel.sortOption == option {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-            }
-
-            Button { showCreateSheet = true } label: {
-                Image(systemName: "plus")
-            }
-
-            Button { showHealthAudit = true } label: {
-                Image(systemName: "checkmark.shield")
-            }
-            .help("Password Health")
-
-            Menu {
-                Button { showSyncSettings = true } label: {
-                    Label("Sync", systemImage: syncManager.isConfigured ? "cloud.fill" : "cloud")
-                }
-                Button { showSettings = true } label: {
-                    Label("Settings", systemImage: "gearshape")
-                }
-                Divider()
-                Button { showVaultManager = true } label: {
-                    if staleVaults.isEmpty {
-                        Label("Manage vaults…", systemImage: "lock.doc")
-                    } else {
-                        Label(vaultAttentionShortLabel, systemImage: "exclamationmark.circle.fill")
-                    }
-                }
-                Divider()
-                Button(role: .destructive) {
-                    MasterPasswordManager.shared.lock()
-                } label: {
-                    Label("Lock", systemImage: "lock")
-                }
-            } label: {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: "ellipsis.circle")
-                    if !staleVaults.isEmpty {
-                        Circle()
-                            .fill(Color.red)
-                            .frame(width: 7, height: 7)
-                            .offset(x: 5, y: -4)
-                    }
-                }
-            }
+            sortMenu
+            newEntryButton
+            healthButton
+            moreMenu
         }
         #else
         // macOS: all actions in secondaryAction so overflow order is predictable.

@@ -39,6 +39,20 @@ struct EntryDetailView: View {
 
     @ToolbarContentBuilder
     private var entryToolbar: some ToolbarContent {
+        // The favorite star used to sit in its own `.automatic`-placement ToolbarItem, which
+        // SwiftUI/UIKit's unified toolbar renders wherever it decides — on a wide window that put
+        // it visually isolated, floating alone far from Save with nothing connecting the two.
+        // Grouping both under `.confirmationAction` anchors the star right next to Save instead
+        // of leaving it stranded in otherwise-empty toolbar space.
+        if !viewModel.isNewEntry {
+            ToolbarItem(placement: .confirmationAction) {
+                Button { viewModel.toggleFavorite() } label: {
+                    Image(systemName: viewModel.isFavorite ? "star.fill" : "star")
+                        .foregroundStyle(viewModel.isFavorite ? Color.yellow : Color.secondary)
+                }
+                .help(viewModel.isFavorite ? "Remove from favorites" : "Add to favorites")
+            }
+        }
         ToolbarItem(placement: .confirmationAction) {
             Button("Save") {
                 #if os(iOS)
@@ -53,15 +67,6 @@ struct EntryDetailView: View {
         if viewModel.isNewEntry {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { dismiss() }
-            }
-        }
-        if !viewModel.isNewEntry {
-            ToolbarItem(placement: .automatic) {
-                Button { viewModel.toggleFavorite() } label: {
-                    Image(systemName: viewModel.isFavorite ? "star.fill" : "star")
-                        .foregroundStyle(viewModel.isFavorite ? Color.yellow : Color.secondary)
-                }
-                .help(viewModel.isFavorite ? "Remove from favorites" : "Add to favorites")
             }
         }
     }

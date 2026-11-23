@@ -15,6 +15,7 @@ enum SyncError: LocalizedError {
     case invalidServerURL
     case invalidPairingCode
     case leaveRequiresConnection
+    case disableRequiresConnection
 
     var errorDescription: String? {
         switch self {
@@ -22,6 +23,8 @@ enum SyncError: LocalizedError {
         case .invalidPairingCode: return String(localized: "Invalid pairing code")
         case .leaveRequiresConnection:
             return String(localized: "Couldn't reach the relay to notify the group. Sync is still active — try again when the network is available.")
+        case .disableRequiresConnection:
+            return String(localized: "Couldn't reach the relay to revoke this device's access. Sync is still active — try again when the network is available.")
         }
     }
 }
@@ -605,12 +608,7 @@ final class SyncManager: ObservableObject {
 
         guard !store.peers.isEmpty else {
             // No one to notify — safe to leave immediately, matches the guard above.
-            stopEngine()
-            if !store.serverURL.isEmpty {
-                try? await makeClient(serverURL: store.serverURL).deregisterDevice(sendToken: sendToken)
-            }
-            store.clearAll()
-            isConfigured = false
+            try await finishLeavingGroup(serverURL: store.serverURL, sendToken: sendToken)
             return
         }
 
@@ -631,16 +629,30 @@ final class SyncManager: ObservableObject {
             throw SyncError.leaveRequiresConnection
         }
 
-        finishLeavingGroup(serverURL: serverURL, sendToken: sendToken)
+        try await finishLeavingGroup(serverURL: serverURL, sendToken: sendToken)
     }
 
     /// The actual local-leave step, shared between disableSync()'s immediate-success path and
-    /// its queued retry's eventual success path.
-    private func finishLeavingGroup(serverURL: String, sendToken: String) {
-        stopEngine()
-        Task {
-            try? await makeClient(serverURL: serverURL).deregisterDevice(sendToken: sendToken)
+    /// its queued retry's eventual success path. Deregisters this device's credentials with the
+    /// relay (cascade-deletes its inbox and both tokens server-side — see relay's DeleteDevice)
+    /// and ONLY clears local state once that's confirmed, instead of the previous fire-and-forget
+    /// `try?` — otherwise a failed deregister (offline, transient error) would still report
+    /// "disabled" locally while the relay kept honoring this device's sendToken/recvToken and the
+    /// pairing code's sgk/inboxId until their TTL naturally expired, defeating the whole point of
+    /// disabling sync as a stolen-pairing-code mitigation. `.notFound`/`.unauthorized`/
+    /// `.tokenExpired` are treated as already-gone (nothing left to revoke) rather than failures.
+    private func finishLeavingGroup(serverURL: String, sendToken: String) async throws {
+        if !serverURL.isEmpty {
+            do {
+                try await makeClient(serverURL: serverURL).deregisterDevice(sendToken: sendToken)
+            } catch RelayError.notFound, RelayError.unauthorized, RelayError.tokenExpired {
+                // Already gone server-side — fine, proceed with the local leave.
+            } catch {
+                print("[Sync] deregisterDevice failed — staying in the group, no automatic retry: \(error)")
+                throw SyncError.disableRequiresConnection
+            }
         }
+        stopEngine()
         SyncStore.shared.clearAll()
         isConfigured = false
     }

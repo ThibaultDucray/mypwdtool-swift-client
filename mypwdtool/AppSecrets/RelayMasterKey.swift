@@ -22,22 +22,14 @@ import Foundation
 // "this request came from a legitimate app build," not a user identity — it's anti-abuse gating
 // on the registration endpoint, not authentication. The obfuscation here just raises the bar
 // above "grep the binary," nothing more.
+//
+// The actual obfuscated bytes live in RelayMasterKeyData.swift, which is git-ignored (see
+// RelayMasterKeyData.swift.template for the file to copy and fill in locally, using
+// scripts/generate-relay-master-key.py in the windows-client repo). This file stays committed
+// and never carries a real key value.
 enum RelayMasterKey {
 
-    private static let obfuscationByte: UInt8 = 0x5A
-
-    /// XOR-obfuscated UTF-8 bytes of the base64url-encoded master key (must match the relay's
-    /// own RELAY_MASTER_KEY). To regenerate after rotating the key on the server:
-    ///   let raw = Array("<new base64url key>".utf8)
-    ///   raw.map { $0 ^ 0x5A }   // paste the resulting bytes below
-    private static let obfuscatedBytes: [UInt8] = [
-        0x0F, 0x16, 0x62, 0x68, 0x19, 0x38, 0x6A, 0x77, 0x2F, 0x08, 0x6A, 0x08,
-        0x08, 0x1F, 0x08, 0x0E, 0x12, 0x09, 0x31, 0x62, 0x62, 0x0C, 0x29, 0x1E,
-        0x20, 0x1D, 0x31, 0x63, 0x2C, 0x29, 0x0C, 0x09, 0x62, 0x2F, 0x3B, 0x02,
-        0x31, 0x0B, 0x36, 0x3C, 0x12, 0x69, 0x1B,
-    ]
-
     static var base64URL: String {
-        String(decoding: obfuscatedBytes.map { $0 ^ obfuscationByte }, as: UTF8.self)
+        String(decoding: RelayMasterKeyData.obfuscatedBytes.map { $0 ^ RelayMasterKeyData.obfuscationByte }, as: UTF8.self)
     }
 }

@@ -846,34 +846,53 @@ private extension Text {
 struct PasswordGeneratorSheet: View {
     @Binding var password: String
     @State private var generated: String = ""
+    // Persisted so the generator remembers the user's preferred shape (length, special-char
+    // level, passphrase vs. random, …) across uses instead of resetting to the default every
+    // time — same spirit as most password managers' generator settings.
+    @AppStorage("passwordGeneratorOptions") private var storedOptionsData: Data = Data()
+    @State private var options: PasswordGeneratorOptions = .default
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                Text("Password created")
-                    .font(.headline)
-
+            VStack(spacing: 20) {
                 Text(generated.isEmpty ? "—" : generated)
                     .font(.system(.title3, design: .monospaced))
+                    .multilineTextAlignment(.center)
                     .padding()
+                    .frame(maxWidth: .infinity)
                     .background(Color.secondary.opacity(0.15))
                     .cornerRadius(8)
                     .textSelection(.enabled)
 
-                HStack(spacing: 16) {
-                    Button("Create") {
-                        generated = PasswordGenerator.generate()
-                    }
+                Button("Regenerate", systemImage: "arrow.clockwise") { regenerate() }
                     .buttonStyle(.bordered)
 
-                    Button("Use this password") {
-                        password = generated
-                        dismiss()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(generated.isEmpty)
+                Picker("Type", selection: $options.mode) {
+                    Text("Random").tag(PasswordMode.random)
+                    Text("Numeric").tag(PasswordMode.numeric)
+                    Text("Passphrase").tag(PasswordMode.passphrase)
                 }
+                .pickerStyle(.segmented)
+
+                FieldForm {
+                    switch options.mode {
+                    case .random:
+                        randomOptions
+                    case .numeric:
+                        numericOptions
+                    case .passphrase:
+                        passphraseOptions
+                    }
+                }
+
+                Button("Use this password") {
+                    password = generated
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(generated.isEmpty)
             }
             .padding()
             .navigationTitle("Generator")
@@ -885,7 +904,127 @@ struct PasswordGeneratorSheet: View {
                     Button("Close") { dismiss() }
                 }
             }
-            .onAppear { generated = PasswordGenerator.generate() }
+            .onAppear {
+                if let decoded = try? JSONDecoder().decode(PasswordGeneratorOptions.self, from: storedOptionsData) {
+                    options = decoded
+                } else {
+                    // First use: default the passphrase language to the app's current UI
+                    // language (Settings → Language), not always English (feedback 2026-11-24).
+                    let appLanguageCode = UserDefaults.standard.string(forKey: "appLanguage") ?? ""
+                    options.language = PassphraseLanguage.matchingUI(appLanguageCode: appLanguageCode)
+                }
+                regenerate()
+            }
+            .onChange(of: options) { _, newValue in
+                storedOptionsData = (try? JSONEncoder().encode(newValue)) ?? Data()
+                regenerate()
+            }
+        }
+    }
+
+    private func regenerate() {
+        generated = PasswordGenerator.generate(options: options)
+    }
+
+    @ViewBuilder
+    private var randomOptions: some View {
+        fieldRow("Length: \(options.length)") {
+            lengthControl(value: $options.length, range: 4...30)
+        }
+        fieldRow("Characters") {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Uppercase (A-Z)", isOn: $options.includeUppercase)
+                Toggle("Lowercase (a-z)", isOn: $options.includeLowercase)
+                Toggle("Digits (0-9)", isOn: $options.includeDigits)
+                Text("Special characters").font(.caption).foregroundStyle(.secondary)
+                Picker("Special characters", selection: $options.specialLevel) {
+                    Text("None").tag(SpecialCharsLevel.none)
+                    Text("Simple").tag(SpecialCharsLevel.simple)
+                    Text("Complex").tag(SpecialCharsLevel.complex)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                specialCharsLegend
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Spells out the actual character set for the selected level, since the segmented control
+    /// above only has room for "None"/"Simple"/"Complex" (a menu-style picker with the full symbol
+    /// strings as labels was unreadable on iOS — reported live 2026-11-24). Reuses the already
+    /// translated "Simple (…)"/"Complex (adds …)" strings as a caption instead of picker labels.
+    private var specialCharsLegend: Text {
+        switch options.specialLevel {
+        case .none: return Text(" ")
+        case .simple: return Text("Simple (!?.@+-/=_)")
+        case .complex: return Text("Complex (adds #$%^&*()[]{}|;:,<>~`\"'\\)")
+        }
+    }
+
+    @ViewBuilder
+    private var numericOptions: some View {
+        fieldRow("Length: \(options.length)") {
+            lengthControl(value: $options.length, range: 4...32)
+        }
+        Text("Digits only — for sites and card/PIN fields that don't accept letters or symbols.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    /// Horizontal slider + a numeric field for typing an exact value directly — the plain
+    /// Stepper this replaced only moved the value by 1 per tap, which was slow for a 4–64 range
+    /// (reported live 2026-11-24).
+    @ViewBuilder
+    private func lengthControl(value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+        HStack(spacing: 10) {
+            Slider(
+                value: Binding(
+                    get: { Double(value.wrappedValue) },
+                    set: { value.wrappedValue = Int($0.rounded()) }
+                ),
+                in: Double(range.lowerBound)...Double(range.upperBound),
+                step: 1
+            )
+            TextField("", value: value, format: .number)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 44)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+                .onChange(of: value.wrappedValue) { _, newValue in
+                    let clamped = min(max(newValue, range.lowerBound), range.upperBound)
+                    if clamped != newValue { value.wrappedValue = clamped }
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var passphraseOptions: some View {
+        fieldRow("Words: \(options.wordCount)") {
+            lengthControl(value: $options.wordCount, range: 3...8)
+        }
+        fieldRow("Language") {
+            Picker("Language", selection: $options.language) {
+                ForEach(PassphraseLanguage.allCases) { lang in
+                    Text(lang.displayName).tag(lang)
+                }
+            }
+        }
+        fieldRow("Separator") {
+            Picker("Separator", selection: $options.separator) {
+                Text("-").tag("-")
+                Text("_").tag("_")
+                Text(".").tag(".")
+                Text("space").tag(" ")
+            }
+        }
+        fieldRow("Options") {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Capitalize words", isOn: $options.capitalizeWords)
+                Toggle("Add a number", isOn: $options.includeNumber)
+            }
         }
     }
 }

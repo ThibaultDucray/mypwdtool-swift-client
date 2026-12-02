@@ -20,3 +20,8 @@ xcuserdata/
 
 # CocoaPods (unused here, harmless if it stays unused)
 Pods/
+
+# Real relay master key bytes — never committed; copy the .template file next to this path and
+# fill it in locally via scripts/generate-relay-master-key.py (in the windows-client repo) —
+# see RelayMasterKey.swift.
+mypwdtool/AppSecrets/RelayMasterKeyData.swift

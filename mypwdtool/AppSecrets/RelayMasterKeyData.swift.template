@@ -1,0 +1,12 @@
+import Foundation
+
+// Copy this file to RelayMasterKeyData.swift (git-ignored — see .gitignore) and fill in the real
+// values below using scripts/generate-relay-master-key.py in the windows-client repo. Never put
+// real values in this .template file, and never commit RelayMasterKeyData.swift itself.
+enum RelayMasterKeyData {
+    static let obfuscationByte: UInt8 = 0x00
+
+    static let obfuscatedBytes: [UInt8] = [
+        0x00,
+    ]
+}

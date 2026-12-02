@@ -4,6 +4,10 @@ Zero-knowledge password manager: the macOS and iOS client, built in Swift/SwiftU
 encryption, AutoFill, and the end-to-end-encrypted multi-device sync engine all live here — see
 `Crypto/`, `Sync/`, and `AutoFillProvider*` for the core.
 
+## Website
+
+For information, downloads, and the user manual, see **[mypwdtool.com](https://mypwdtool.com)**.
+
 ## Open source
 
 This entire repository is open source under the **MIT license** — see [`LICENSE`](LICENSE). The

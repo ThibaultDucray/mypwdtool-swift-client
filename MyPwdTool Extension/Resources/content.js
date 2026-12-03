@@ -1,5 +1,19 @@
 // Listens for fill commands from the popup and fills the active login form.
 
+// Inline-suggestions dropdown (off by default, see options.html): shows matching entries right
+// under the username/password field on focus, instead of requiring a click on the toolbar icon.
+// Keep this key in sync with options.js's own read/write of it.
+const INLINE_SUGGESTIONS_KEY = "inlineSuggestionsEnabled";
+let inlineSuggestionsEnabled = false;
+browser.storage.local.get(INLINE_SUGGESTIONS_KEY).then((stored) => {
+  inlineSuggestionsEnabled = !!stored[INLINE_SUGGESTIONS_KEY];
+});
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(INLINE_SUGGESTIONS_KEY in changes)) return;
+  inlineSuggestionsEnabled = !!changes[INLINE_SUGGESTIONS_KEY].newValue;
+  if (!inlineSuggestionsEnabled) closeSuggestionDropdown();
+});
+
 browser.runtime.onMessage.addListener((message) => {
   if (message.action === "showSaveBanner") {
     showSaveBanner(message.kind, message.domain, message.username);
@@ -296,3 +310,152 @@ function setNativeValue(el, value) {
   el.dispatchEvent(new Event("input",  { bubbles: true }));
   el.dispatchEvent(new Event("change", { bubbles: true }));
 }
+
+// --- Inline suggestions dropdown ---------------------------------------------------------
+
+let dropdownEl = null;
+let dropdownField = null;
+let dropdownMatches = [];
+// Bumped on every focus so a slow getMatches response from a field the user already left
+// can't clobber a dropdown meant for whatever's focused now.
+let dropdownRequestToken = 0;
+
+function closeSuggestionDropdown() {
+  if (dropdownEl) dropdownEl.remove();
+  dropdownEl = null;
+  dropdownField = null;
+  dropdownMatches = [];
+}
+
+function filterDropdownMatches(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return dropdownMatches;
+  return dropdownMatches.filter(m =>
+    (m.name || "").toLowerCase().includes(q) || (m.username || "").toLowerCase().includes(q)
+  );
+}
+
+async function maybeShowSuggestions(field) {
+  if (!inlineSuggestionsEnabled || !isReallyVisible(field)) return;
+  dropdownField = field;
+  const token = ++dropdownRequestToken;
+
+  let response;
+  try {
+    response = await browser.runtime.sendMessage({ action: "getMatches", domain: location.hostname });
+  } catch {
+    return;
+  }
+  // Focus moved to a different field (or away) while this was in flight — stale, drop it.
+  if (token !== dropdownRequestToken || dropdownField !== field) return;
+
+  if (response?.error) return;
+  if (response?.locked) {
+    renderSuggestionDropdown(field, [], true);
+    return;
+  }
+  dropdownMatches = response?.matches ?? [];
+  renderSuggestionDropdown(field, filterDropdownMatches(field.value), false);
+}
+
+function renderSuggestionDropdown(field, matches, locked) {
+  if (dropdownEl) dropdownEl.remove();
+
+  const rect = field.getBoundingClientRect();
+  const box = document.createElement("div");
+  box.id = "__mypwdtool_suggest_dropdown";
+  box.style.cssText =
+    "all:initial;position:fixed;z-index:2147483647;" +
+    `top:${rect.bottom + 4}px;left:${rect.left}px;width:${Math.max(rect.width, 220)}px;` +
+    "max-height:260px;overflow-y:auto;" +
+    "background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:10px;" +
+    "box-shadow:0 8px 24px rgba(0,0,0,.18);" +
+    "font:13px -apple-system,BlinkMacSystemFont,sans-serif;color:#1c1c1e;";
+
+  function textRow(text) {
+    const row = document.createElement("div");
+    row.style.cssText = "padding:10px 12px;color:#8e8e93;";
+    row.textContent = text;
+    return row;
+  }
+
+  if (locked) {
+    box.appendChild(textRow("My Pwd Tool is locked — click the toolbar icon to unlock."));
+  } else if (matches.length === 0) {
+    box.appendChild(textRow("No saved entries for this site."));
+  } else {
+    for (const m of matches) {
+      const row = document.createElement("div");
+      row.style.cssText = "padding:9px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;";
+      row.addEventListener("mouseenter", () => { row.style.background = "#f2f2f7"; });
+      row.addEventListener("mouseleave", () => { row.style.background = "transparent"; });
+
+      const name = document.createElement("span");
+      name.style.cssText = "font-weight:500;";
+      name.textContent = m.name || "";
+      row.appendChild(name);
+
+      if (m.username) {
+        const user = document.createElement("span");
+        user.style.cssText = "color:#8e8e93;font-size:11px;";
+        user.textContent = m.username;
+        row.appendChild(user);
+      }
+
+      // mousedown (not click), with preventDefault, so this fires and keeps the field focused
+      // before any blur/focusout handler would otherwise tear the dropdown down first.
+      row.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        fillFromSuggestion(m.id);
+      });
+
+      box.appendChild(row);
+    }
+  }
+
+  document.documentElement.appendChild(box);
+  dropdownEl = box;
+}
+
+async function fillFromSuggestion(id) {
+  let cred;
+  try {
+    cred = await browser.runtime.sendMessage({ action: "getCredential", id });
+  } catch {
+    closeSuggestionDropdown();
+    return;
+  }
+  if (!cred?.error) fillForm(cred.username ?? "", cred.password ?? "");
+  closeSuggestionDropdown();
+}
+
+document.addEventListener("focusin", (event) => {
+  if (!inlineSuggestionsEnabled) return;
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) return;
+  if (target !== findUsernameField() && target !== findPasswordField()) return;
+  maybeShowSuggestions(target);
+});
+
+document.addEventListener("input", (event) => {
+  if (!dropdownField || event.target !== dropdownField) return;
+  renderSuggestionDropdown(dropdownField, filterDropdownMatches(dropdownField.value), false);
+});
+
+document.addEventListener("focusout", (event) => {
+  if (event.target !== dropdownField) return;
+  // A dropdown-row mousedown calls preventDefault(), which keeps the field focused — so if
+  // focus is genuinely leaving the field (activeElement no longer matches), it's safe to close.
+  setTimeout(() => {
+    if (document.activeElement !== dropdownField) closeSuggestionDropdown();
+  }, 0);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && dropdownEl) closeSuggestionDropdown();
+});
+
+// A scroll/resize invalidates the dropdown's fixed position relative to the field — simplest
+// correct behavior is to close it rather than track repositioning on every scroll event.
+window.addEventListener("scroll", () => { if (dropdownEl) closeSuggestionDropdown(); }, true);
+window.addEventListener("resize", () => { if (dropdownEl) closeSuggestionDropdown(); });

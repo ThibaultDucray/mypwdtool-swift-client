@@ -1,10 +1,23 @@
 "use strict";
 
 const views = {
-  loading: document.getElementById("view-loading"),
-  locked:  document.getElementById("view-locked"),
-  matches: document.getElementById("view-matches"),
+  loading:    document.getElementById("view-loading"),
+  nativeError: document.getElementById("view-native-error"),
+  locked:     document.getElementById("view-locked"),
+  matches:    document.getElementById("view-matches"),
 };
+
+// A native-messaging connect/send failure (background.js's sendNativeMessage().catch()) comes
+// back as {error: "..."} — previously unchecked here, so it silently fell through to
+// `matches: []`/`renderMatches`, rendering as "No entries for this site." indistinguishable from
+// a genuinely empty vault. That misled troubleshooting straight past the real cause (host not
+// registered, app not running, wrong extension ID in the manifest's allowed_origins, ...) —
+// found live 2026-09-04 testing both Chrome and Edge. Every native-bound call below now checks
+// this first.
+function showNativeError(detail) {
+  show("nativeError");
+  document.getElementById("native-error-detail").textContent = detail ?? "";
+}
 
 function show(name) {
   Object.values(views).forEach(v => v.classList.add("hidden"));
@@ -34,6 +47,7 @@ async function init() {
   show("loading");
   const domain = await currentDomain();
   const response = await sendToNative({ action: "getMatches", domain });
+  if (response?.error) { showNativeError(response.error); return; }
   showVaultName(response?.vaultName);
 
   if (response?.locked) {
@@ -93,7 +107,7 @@ function waitForFillResult(timeoutMs) {
 
 async function fillEntry(id, domain) {
   const cred = await sendToNative({ action: "getCredential", id });
-  if (cred?.error) return;
+  if (cred?.error) { showNativeError(cred.error); return; }
 
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   const message = {
@@ -134,6 +148,7 @@ document.getElementById("unlock-form").addEventListener("submit", async (e) => {
   const password = document.getElementById("password-input").value;
   const domain   = await currentDomain();
   const response = await sendToNative({ action: "unlock", password, domain });
+  if (response?.error && response.error !== "wrong_password") { showNativeError(response.error); return; }
   showVaultName(response?.vaultName);
 
   if (response?.error === "wrong_password") {
@@ -150,5 +165,9 @@ function esc(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+document.getElementById("open-settings")?.addEventListener("click", () => {
+  browser.runtime.openOptionsPage();
+});
 
 init().catch(console.error);

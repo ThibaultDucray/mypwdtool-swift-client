@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Pwd Tool — Settings</title>
+  <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body class="options-body">
+  <header>
+    <img src="icon-32.png" alt="" class="logo" />
+    <span class="title">My Pwd Tool — Settings</span>
+  </header>
+
+  <div class="setting-row">
+    <div class="setting-text">
+      <span class="setting-title">Show suggestions while typing</span>
+      <span class="setting-desc">
+        Shows a dropdown with matching entries right under the username/password field as you
+        focus or type in it, instead of only filling from the toolbar icon.
+      </span>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="inline-suggestions-toggle" />
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

@@ -26,13 +26,28 @@ header {
 .logo { width: 18px; height: 18px; }
 .title { font-weight: 600; font-size: 13px; }
 .vault-name {
-  margin-left: auto;
   font-size: 11px;
   color: #8e8e93;
   max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.settings-btn {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  color: #8e8e93;
+  padding: 4px;
+  border-radius: 6px;
+}
+.settings-btn:hover { background: #f2f2f7; }
+@media (prefers-color-scheme: dark) {
+  .settings-btn:hover { background: #2c2c2e; }
 }
 
 .view { padding: 10px 12px; }

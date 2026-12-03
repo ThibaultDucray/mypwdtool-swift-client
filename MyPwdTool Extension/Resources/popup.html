@@ -11,10 +11,17 @@
     <img src="icon-32.png" alt="" class="logo" />
     <span class="title">My Pwd Tool</span>
     <span id="vault-name" class="vault-name hidden"></span>
+    <button id="open-settings" class="settings-btn" type="button" title="Settings" aria-label="Settings">⚙</button>
   </header>
 
   <div id="view-loading" class="view">
     <p class="muted">Loading…</p>
+  </div>
+
+  <div id="view-native-error" class="view hidden">
+    <p class="error">Couldn't reach MyPwdTool.</p>
+    <p class="muted">Make sure the MyPwdTool app is installed and running, and that this extension is enabled in Safari → Settings → Extensions (approve the one-time permission dialog if prompted).</p>
+    <p id="native-error-detail" class="muted"></p>
   </div>
 
   <div id="view-locked" class="view hidden">

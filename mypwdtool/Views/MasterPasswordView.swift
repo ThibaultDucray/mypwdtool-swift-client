@@ -21,6 +21,8 @@ struct MasterPasswordView: View {
 
     @State private var password        = ""
     @State private var confirmPassword = ""
+    @State private var showPassword        = false
+    @State private var showConfirmPassword = false
     @State private var errorMessage:   String?
     @State private var isLoading       = false
     @State private var isBioLoading    = false
@@ -140,13 +142,11 @@ struct MasterPasswordView: View {
             }
 
             VStack(spacing: 12) {
-                SecureField("Master password", text: $password)
-                    .textFieldStyle(.roundedBorder)
+                revealableField("Master password", text: $password, isRevealed: $showPassword)
                     .onSubmit(submit)
 
                 if isFirstSetup {
-                    SecureField("Confirm password", text: $confirmPassword)
-                        .textFieldStyle(.roundedBorder)
+                    revealableField("Confirm password", text: $confirmPassword, isRevealed: $showConfirmPassword)
                         .onSubmit(submit)
                 }
             }
@@ -213,6 +213,34 @@ struct MasterPasswordView: View {
         #endif
         .sheet(isPresented: $showVaultPicker) {
             LockedVaultPickerView()
+        }
+    }
+
+    // MARK: - Reveal toggle
+
+    @ViewBuilder
+    private func revealableField(_ titleKey: LocalizedStringKey, text: Binding<String>, isRevealed: Binding<Bool>) -> some View {
+        HStack {
+            Group {
+                if isRevealed.wrappedValue {
+                    TextField(titleKey, text: text)
+                } else {
+                    SecureField(titleKey, text: text)
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            #endif
+
+            Button {
+                isRevealed.wrappedValue.toggle()
+            } label: {
+                Image(systemName: isRevealed.wrappedValue ? "eye.slash" : "eye")
+                    .foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
         }
     }
 

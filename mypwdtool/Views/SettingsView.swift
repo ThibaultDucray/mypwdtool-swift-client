@@ -1,4 +1,10 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
+#if os(macOS)
+import AppKit
+#endif
 
 struct SettingsView: View {
 
@@ -117,7 +123,43 @@ struct SettingsView: View {
                     }
                 }
 
+                #if os(iOS)
+                // Added after feedback (2026-12) from a first-time user asking "will it fill in by
+                // itself?" — AutoFill and the Safari extension both need a one-time manual enable
+                // in iOS Settings that nothing in the app itself pointed to.
+                Section {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    } label: {
+                        Label("Open iOS Settings", systemImage: "gearshape")
+                    }
+                } header: {
+                    Text("AutoFill & Safari extension")
+                } footer: {
+                    Text("To have MyPwdTool fill passwords for you, turn it on once in Settings → General → AutoFill & Passwords → Password Options, and also enable the MyPwdTool extension in Settings → Apps → Safari → Extensions.")
+                }
+                #endif
+
                 #if os(macOS)
+                // Mirrors the iOS AutoFill section above (2026-12) — macOS has its own
+                // Password AutoFill provider extension (AutoFillProviderMac), which needs the
+                // same one-time manual enable, this time in System Settings → Passwords.
+                Section {
+                    Button {
+                        if let url = URL(string: "x-apple.systempreferences:") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        Label("Open System Settings", systemImage: "gearshape")
+                    }
+                } header: {
+                    Text("AutoFill")
+                } footer: {
+                    Text("To have MyPwdTool fill passwords for you, turn it on once in System Settings → Passwords → Password Options (or System Preferences → Passwords on older macOS).")
+                }
+
                 Section {
                     if ChromeExtensionInstaller.isHostBinaryBundled {
                         browserExtensionSection
@@ -132,7 +174,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Chrome / Edge Extension (macOS)")
                 } footer: {
-                    Text("Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button.")
+                    Text("Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button. Use \"Open extensions page…\" to pin or enable it afterward — Chrome and Edge jump straight to their extensions list; Firefox opens to its ≡ menu → Add-ons and themes, and Safari to Safari → Settings → Extensions.")
                 }
                 #endif
 
@@ -216,6 +258,16 @@ struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
             }
+            // A user who's already registered the native host still has to find the browser's
+            // own extensions page to actually enable/pin it — worth a direct shortcut rather than
+            // making them hunt for it, per explicit direction (2026-12).
+            Menu("Open extensions page…") {
+                ForEach(ChromeExtensionInstaller.Browser.allCases, id: \.self) { browser in
+                    Button(browser.displayName) { openExtensionsPage(browser) }
+                }
+                Button("Safari") { openSafariExtensionsPage() }
+            }
+            .font(.caption)
             Button(showExtensionAdvanced ? "Hide advanced" : "Advanced: use a different extension ID") {
                 showExtensionAdvanced.toggle()
             }
@@ -249,6 +301,35 @@ struct SettingsView: View {
         case .failure(let error):
             extensionStatuses[browser.rawValue] = String(localized: "Failed: \(error.localizedDescription)")
         }
+    }
+
+    /// Each Chromium-family browser registers its own internal extensions-page scheme — opening
+    /// it directly works as long as that browser is installed, no AppleScript or bundle-ID
+    /// guessing needed.
+    private func openExtensionsPage(_ browser: ChromeExtensionInstaller.Browser) {
+        switch browser {
+        case .chrome:
+            // Registers itself as the external handler for its own internal-page scheme, so
+            // opening it directly (same trick 1Password etc. use) jumps straight to the
+            // extensions list instead of just launching the browser.
+            if let url = URL(string: "chrome://extensions/") { NSWorkspace.shared.open(url) }
+        case .edge:
+            // "microsoft-edge:" (not "edge://") is Edge's own documented external URI scheme,
+            // the same one Windows uses for jump lists/pinned tiles — more reliable than guessing
+            // at an unregistered "edge://" scheme.
+            if let url = URL(string: "microsoft-edge:extensions") { NSWorkspace.shared.open(url) }
+        case .firefox:
+            // Firefox's "about:addons" is an internal-only page with no externally-registered
+            // scheme — opening it from outside the browser would silently do nothing. Just bring
+            // Firefox to the front; the footer text below points the user to the right menu.
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Firefox.app"))
+        }
+    }
+
+    /// Safari has no equivalent internal-scheme deep link to its Extensions pane — just bring
+    /// Safari to the front; the footer text below points the user to Settings → Extensions.
+    private func openSafariExtensionsPage() {
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Safari.app"))
     }
     #endif
 }

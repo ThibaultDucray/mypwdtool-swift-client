@@ -108,6 +108,8 @@ struct EntryListView: View {
     @EnvironmentObject private var vaultRegistry: VaultRegistry
     /// Entry to select once the health-audit sheet has fully dismissed.
     @State private var pendingHealthEntryID: UUID? = nil
+    @Environment(\.openURL) private var openURL
+    @AppStorage("appLanguage") private var appLanguage: String = ""
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -265,6 +267,14 @@ struct EntryListView: View {
                 )
                 // Force full recreation (incl. @StateObject) when the selected entry changes
                 .id(selectedEntryID)
+            } else if vaultIsEmpty {
+                // Reported live (2026-12): a brand-new vault's detail pane said "Select an entry",
+                // which makes no sense when there's nothing in the list yet to select.
+                ContentUnavailableView(
+                    "Your vault is empty",
+                    systemImage: "key.fill",
+                    description: Text("Create your first entry with the \"+\" button above.")
+                )
             } else {
                 ContentUnavailableView("Select an entry", systemImage: "key.fill")
             }
@@ -448,6 +458,11 @@ struct EntryListView: View {
                         Label(count > 0 ? "\(filter.rawValue)  (\(count))" : filter.rawValue,
                               systemImage: filter.systemImage)
                     }
+                    // A category with nothing in it (e.g. no cards yet) was previously just as
+                    // clickable as a populated one, which is exactly what confused a first-time
+                    // user into thinking the filter button was broken (feedback 2026-12).
+                    // Disabling empty ones still lets "All" through even on a brand-new vault.
+                    .disabled(count == 0 && filter != .all)
                 }
             } label: {
                 Image(systemName: typeFilter.systemImage)
@@ -495,8 +510,24 @@ struct EntryListView: View {
 
     // MARK: - Entry list
 
+    /// True once the vault has no live entries at all (ignoring Bin) — distinct from a search or
+    /// filter simply matching nothing. Drives the "create your first entry" empty state, which a
+    /// first-time user otherwise mistook for the app being broken or the filter button not working
+    /// (feedback 2026-12).
+    private var vaultIsEmpty: Bool {
+        !viewModel.entries.contains { $0.deletedAt == nil }
+    }
+
     private var entryList: some View {
         List(selection: $listSelection) {
+            if vaultIsEmpty && viewModel.searchText.isEmpty && typeFilter == .all {
+                ContentUnavailableView(
+                    "Your vault is empty",
+                    systemImage: "key.fill",
+                    description: Text("Create your first entry with the \"+\" button above.")
+                )
+                .listRowSeparator(.hidden)
+            }
             ForEach(displayedEntries) { entry in
                 EntryRowView(entry: entry, isBreached: viewModel.breachedEntryIDs.contains(entry.id))
                     .tag(entry.id)
@@ -605,6 +636,11 @@ struct EntryListView: View {
             }
             Button { showSettings = true } label: {
                 Label("Settings", systemImage: "gearshape")
+            }
+            Button {
+                openURL(WebsiteLink.url(path: "using-mypwdtool/", appLanguage: appLanguage))
+            } label: {
+                Label("Help", systemImage: "questionmark.circle")
             }
             Divider()
             Button { showVaultManager = true } label: {

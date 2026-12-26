@@ -2383,6 +2383,12 @@
         }
       }
     },
+    "AutoFill" : {
+
+    },
+    "AutoFill & Safari extension" : {
+
+    },
     "Backup & Export" : {
       "localizations" : {
         "de" : {
@@ -4575,6 +4581,9 @@
           }
         }
       }
+    },
+    "Create your first entry with the \"+\" button above." : {
+
     },
     "Create your vault" : {
       "localizations" : {
@@ -8695,6 +8704,7 @@
       }
     },
     "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8733,6 +8743,9 @@
           }
         }
       }
+    },
+    "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button. Use \"Open extensions page…\" to pin or enable it afterward — Chrome and Edge jump straight to their extensions list; Firefox opens to its ≡ menu → Add-ons and themes, and Safari to Safari → Settings → Extensions." : {
+
     },
     "Invalid Base64 data" : {
       "localizations" : {
@@ -10807,6 +10820,7 @@
       }
     },
     "MyPwdTool Help" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10885,6 +10899,9 @@
           }
         }
       }
+    },
+    "MyPwdTool Website" : {
+
     },
     "MyPwdToolChromeHost isn't bundled inside this app yet — see ChromeExtensionInstaller.swift." : {
       "localizations" : {
@@ -12681,6 +12698,15 @@
           }
         }
       }
+    },
+    "Open extensions page…" : {
+
+    },
+    "Open iOS Settings" : {
+
+    },
+    "Open System Settings" : {
+
     },
     "Options" : {
       "localizations" : {
@@ -15416,6 +15442,9 @@
           }
         }
       }
+    },
+    "Safari" : {
+
     },
     "Save" : {
       "localizations" : {
@@ -18418,6 +18447,12 @@
         }
       }
     },
+    "To have MyPwdTool fill passwords for you, turn it on once in Settings → General → AutoFill & Passwords → Password Options, and also enable the MyPwdTool extension in Settings → Apps → Safari → Extensions." : {
+
+    },
+    "To have MyPwdTool fill passwords for you, turn it on once in System Settings → Passwords → Password Options (or System Preferences → Passwords on older macOS)." : {
+
+    },
     "Transfer anyway" : {
       "localizations" : {
         "de" : {
@@ -19163,6 +19198,9 @@
           }
         }
       }
+    },
+    "Using MyPwdTool" : {
+
     },
     "Vault" : {
       "localizations" : {
@@ -20400,6 +20438,9 @@
           }
         }
       }
+    },
+    "Your vault is empty" : {
+
     },
     "Your vault is encrypted" : {
       "localizations" : {

@@ -9,8 +9,24 @@ extension Notification.Name {
 
 // MARK: - Commands
 
+/// Website links need to land on the right localized page — the site mirrors the app's own
+/// "appLanguage" setting (empty = follow system) at `mypwdtool.com/<lang>/...`, with English
+/// (the default content language) living at the bare root instead of `/en/...`.
+enum WebsiteLink {
+    static let supportedLanguageCodes: Set<String> = ["en", "fr", "de", "es", "it", "nl", "pt"]
+
+    static func url(path: String, appLanguage: String) -> URL {
+        let systemCode = Locale.current.language.languageCode?.identifier ?? "en"
+        let code = appLanguage.isEmpty ? systemCode : appLanguage
+        let lang = supportedLanguageCodes.contains(code) ? code : "en"
+        let prefix = lang == "en" ? "" : "\(lang)/"
+        return URL(string: "https://mypwdtool.com/\(prefix)\(path)")!
+    }
+}
+
 struct AppCommands: Commands {
     @Environment(\.openWindow) private var openWindow
+    @AppStorage("appLanguage") private var appLanguage: String = ""
 
     var body: some Commands {
         // MARK: File menu
@@ -50,11 +66,15 @@ struct AppCommands: Commands {
 
         // MARK: Help menu — SwiftUI's default entry tries to open a nonexistent AppleHelp
         // book (no CFBundleHelpBookName/Folder is set), which shows an error. Point it at the
-        // website instead.
+        // website instead. Two entries per explicit direction (2026-12): the site itself, and
+        // the "how to use the app" guide, both honoring the app's language setting.
         #if os(macOS)
         CommandGroup(replacing: .help) {
-            Button("MyPwdTool Help") {
-                NSWorkspace.shared.open(URL(string: "https://mypwdtool.com/")!)
+            Button("MyPwdTool Website") {
+                NSWorkspace.shared.open(WebsiteLink.url(path: "", appLanguage: appLanguage))
+            }
+            Button("Using MyPwdTool") {
+                NSWorkspace.shared.open(WebsiteLink.url(path: "using-mypwdtool/", appLanguage: appLanguage))
             }
         }
         #endif
